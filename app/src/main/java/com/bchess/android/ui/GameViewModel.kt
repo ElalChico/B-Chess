@@ -901,6 +901,13 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         if (piece != null && piece.color == _ui.value.localColor) {
             val targets = engine.legalMovesFrom(sq).map { it.to }.distinct()
             _ui.value = _ui.value.copy(selection = sel.copy(from = sq, legalTargets = targets, errorSquare = null))
+            // En modo premove, también intentar encolar premove si hay selección previa con objetivo legal
+            if (sel.from != null && sel.legalTargets.contains(sq)) {
+                _ui.value = _ui.value.copy(
+                    premoves = _ui.value.premoves + (sel.from to sq),
+                    selection = sel.copy(from = null, legalTargets = emptyList(), errorSquare = null)
+                )
+            }
             return
         }
         // Si hay selección y tocas un objetivo válido, encola premove
