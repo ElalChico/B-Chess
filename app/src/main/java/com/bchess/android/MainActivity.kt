@@ -505,13 +505,7 @@ class MainActivity : ComponentActivity() {
                     if (rec != null) ReplayScreen(
                         rec,
                         showCoordinates = prefs.showCoordinates,
-                        onBack = {
-                            screen = if (rec.gameType == com.bchess.android.data.GAME_TYPE_PRACTICE || rec.opponent.equals("Stockfish", true)) {
-                                Screen.PRACTICE
-                            } else {
-                                Screen.PROFILE
-                            }
-                        }
+                        onBack = { screen = Screen.PROFILE }
                     )
                     else LobbyScreen(
                         lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,

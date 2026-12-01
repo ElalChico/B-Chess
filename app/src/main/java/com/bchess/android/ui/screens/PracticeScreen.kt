@@ -829,10 +829,10 @@ private fun PracticeSetup(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
-                onClick = if (gameInProgress) onBackToGame else onBack,
+                onClick = { onBackToGame() },
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
             ) {
-                Text(if (gameInProgress) "← Volver" else "← Inicio", color = PracticeMuted, fontSize = 12.sp)
+                Text("← Volver", color = PracticeMuted, fontSize = 12.sp)
             }
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text("Configuración de Stockfish", color = PracticeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -1228,16 +1228,10 @@ private fun EngineStatusRow(
         Box(Modifier.size(7.dp).background(if (installed) PracticeGreen else PracticeMuted, CircleShape))
         Spacer(Modifier.width(7.dp))
         Text(
-            when (installState) {
-                EngineInstallState.Ready -> "Motor listo"
-                is EngineInstallState.Error -> installState.message
-                EngineInstallState.Idle -> "Stockfish integrado"
-            },
+            if (installed) "Listo" else "Instalando...",
             color = PracticeText,
             fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
-            maxLines = 1
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
