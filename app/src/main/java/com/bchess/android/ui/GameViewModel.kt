@@ -580,9 +580,9 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             showError("Conecta con el rival antes de comenzar")
             return
         }
-        // Resetea el estado para forzar que el observador detecte el cambio de gameStarted
-        backToRoom()
-        _ui.value = _ui.value.copy(isStartingGame = true)
+        // Solo marcar que se está iniciando la partida, no borrar el juego guardado
+        // Esto permite reanudar partidas anteriores cuando el invitado se reconecta
+        _ui.value = _ui.value.copy(isStartingGame = true, lobby = _ui.value.lobby.copy(gameStarted = true))
         try {
             if (!colorChosen) {
                 val randomColor = randomSide()
