@@ -827,18 +827,9 @@ private fun PracticeSetup(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(
-                onClick = { onBackToGame() },
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Text("← Volver", color = PracticeMuted, fontSize = 12.sp)
-            }
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text("Configuración de Stockfish", color = PracticeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(if (gameInProgress) "Partida en curso" else "Contra Stockfish", color = PracticeMuted, fontSize = 11.sp)
-            }
-        }
+        // Solo el título, sin botón "Volver" (el botón Home ya está en la pantalla)
+        Text("Configuración de Stockfish", color = PracticeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        
         if (gameInProgress) {
             Button(
                 onClick = onBackToGame,
@@ -1225,14 +1216,8 @@ private fun EngineStatusRow(
             contentScale = ContentScale.Crop
         )
         Spacer(Modifier.width(8.dp))
+        // Solo indicador de estado, sin texto "Listo"
         Box(Modifier.size(7.dp).background(if (installed) PracticeGreen else PracticeMuted, CircleShape))
-        Spacer(Modifier.width(7.dp))
-        Text(
-            if (installed) "Listo" else "Instalando...",
-            color = PracticeText,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 

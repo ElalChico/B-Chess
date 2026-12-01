@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -751,11 +753,44 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
         return
     }
 
-    // Calcular estadísticas completas (puede ser costoso, usar remember)
-    val stats by remember(records) {
-        mutableStateOf(StatsCalculator.computeAll(records))
+    // Calcular estadísticas con manejo de errores
+    var stats by remember(records) { mutableStateOf<StatsCalculator.Stats?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    
+    LaunchedEffect(records) {
+        try {
+            stats = StatsCalculator.computeAll(records)
+        } catch (e: Exception) {
+            error = "Error al calcular estadísticas: ${e.message}"
+        }
     }
 
+    if (error != null) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(error!!, color = Color(0xFFFF9B9B), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Intenta recargar la app o contacta al desarrollador.", color = Muted, fontSize = 12.sp)
+        }
+        return
+    }
+
+    if (stats == null) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Calculando estadísticas...", color = Muted, fontSize = 14.sp)
+            // Indicador de carga simple
+            Spacer(Modifier.size(24.dp).background(Color(0x33FFFFFF), CircleShape))
+        }
+        return
+    }
+
+    val s = stats!!
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -768,7 +803,7 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
             title = "Resumen general",
             subtitle = "Ganadas / Empatadas / Perdidas + Blancas / Negras / vs IA / En línea"
         ) {
-            StatsSummaryView(stats.summary)
+            StatsSummaryView(s.summary)
         }
 
         // 2. FLUJO (Sankey): Color -> Resultado -> Motivo
@@ -776,7 +811,7 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
             title = "Flujo de partidas",
             subtitle = "Tu color → Tu resultado → Cómo terminó (Mate, Tiempo, Abandono...)"
         ) {
-            StatsFlowView(stats.flow)
+            StatsFlowView(s.flow)
         }
 
         // 3. APERTURAS (Tree): w1 -> b1 -> w2 -> b2
@@ -784,7 +819,7 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
             title = "Aperturas más usadas",
             subtitle = "Primera y segunda jugada. Color = frecuencia (azul=poco, rojo=mucho)"
         ) {
-            StatsOpeningsView(stats.openings)
+            StatsOpeningsView(s.openings)
         }
 
         // 4. PROGRESO: % victorias acumulado
@@ -792,7 +827,7 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
             title = "Progreso de resultados",
             subtitle = "% victorias acumulado (P1, P2, P3...). Total / vs IA / En línea"
         ) {
-            StatsProgressView(stats.progress)
+            StatsProgressView(s.progress)
         }
 
         // 5. RESULTADOS POR COLOR: 6 series acumuladas
@@ -800,7 +835,7 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
             title = "Resultados por color",
             subtitle = "Acumulado de Ganadas/Empatadas/Perdidas con Blancas (sólido) y Negras (discontinuo)"
         ) {
-            StatsColorFormView(stats.colorForm)
+            StatsColorFormView(s.colorForm)
         }
     }
 }
