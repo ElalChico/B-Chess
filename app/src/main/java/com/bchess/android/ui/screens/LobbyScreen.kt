@@ -154,7 +154,7 @@ fun LobbyScreen(
     onNameChange: (String) -> Unit,
     onBioChange: (String) -> Unit = {},
     onProfileSaved: () -> Unit = {},
-    onReplay: (GameRecord, () -> Unit) -> Unit = {},
+    onReplay: (GameRecord) -> Unit = {},
     onDeleteGame: (GameRecord) -> Unit = {},
     onClearHistory: () -> Unit = {},
     onImportGames: (List<GameRecord>) -> Int = { 0 },
@@ -591,9 +591,7 @@ fun LobbyScreen(
                 )
             } else {
                 visibleHistory.forEach { rec ->
-                    HistoryItem(rec = rec, onReplay = { 
-                onReplay(rec) { screen = Screen.PROFILE } // Volver al perfil al reproducir desde historial
-            }, onDelete = { onDeleteGame(rec) })
+                    HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
                 }
             }
         }
@@ -755,44 +753,43 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
         return
     }
 
-    // Calcular estadísticas con manejo de errores
-    var stats by remember(records) { mutableStateOf<StatsCalculator.Stats?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    
+    // Calcular estadísticas con manejo de errores (evita crash si computeAll falla)
+    val statsState = remember(records) { mutableStateOf<ProfileStats?>(null) }
+    val errorState = remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(records) {
         try {
-            stats = StatsCalculator.computeAll(records)
+            statsState.value = StatsCalculator.computeAll(records)
         } catch (e: Exception) {
-            error = "Error al calcular estadísticas: ${e.message}"
+            errorState.value = "Error al calcular estadísticas: ${e.message}"
         }
     }
 
+    val error = errorState.value
     if (error != null) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(error!!, color = Color(0xFFFF9B9B), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(error, color = Color(0xFFFF9B9B), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text("Intenta recargar la app o contacta al desarrollador.", color = Muted, fontSize = 12.sp)
         }
         return
     }
 
-    if (stats == null) {
+    val s = statsState.value
+    if (s == null) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Calculando estadísticas...", color = Muted, fontSize = 14.sp)
-            // Indicador de carga simple
-            Spacer(Modifier.size(24.dp).background(Color(0x33FFFFFF), CircleShape))
+            CircularProgressIndicator(color = Gold, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
         }
         return
     }
-
-    val s = stats!!
     Column(
         modifier = Modifier
             .fillMaxWidth()
