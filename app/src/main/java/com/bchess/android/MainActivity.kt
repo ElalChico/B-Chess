@@ -182,6 +182,7 @@ class MainActivity : ComponentActivity() {
         var isHostMode by remember { mutableStateOf(false) }
         var profileNextScreen by remember { mutableStateOf(Screen.HOME) }
         var connectReturnScreen by remember { mutableStateOf(Screen.HOME) }
+        var replayReturnScreen by remember { mutableStateOf(Screen.HOME) } // Pantalla anterior cuando se abre Replay
         var fullscreen by remember { mutableStateOf(false) }
         var roomTournament by remember { mutableStateOf(false) }
         var internetInitialTab by remember { mutableStateOf("web") }
@@ -462,7 +463,7 @@ class MainActivity : ComponentActivity() {
                     onNameChange = { prefs.setProfileName(it); vm.setLocalName(it); vm.sendHello(); vm.sendProfile() },
                     onBioChange = { prefs.setProfileBio(it) },
                     onProfileSaved = { vm.sendProfile() },
-                    onReplay = { replayRecord = it; screen = Screen.REPLAY },
+                    onReplay = { rec, onBack -> replayRecord = rec; replayReturnScreen = screen; screen = Screen.REPLAY },
                     onDeleteGame = { rec -> GameHistoryStore.remove(activity, rec.id); history = GameHistoryStore.load(activity) },
                     onClearHistory = { GameHistoryStore.clear(activity); history = emptyList() },
                     onImportGames = { records ->
@@ -505,7 +506,7 @@ class MainActivity : ComponentActivity() {
                     if (rec != null) ReplayScreen(
                         rec,
                         showCoordinates = prefs.showCoordinates,
-                        onBack = { screen = Screen.PROFILE }
+                        onBack = { screen = replayReturnScreen }
                     )
                     else LobbyScreen(
                         lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,
@@ -519,7 +520,7 @@ class MainActivity : ComponentActivity() {
                         onNameChange = { prefs.setProfileName(it); vm.setLocalName(it); vm.sendHello(); vm.sendProfile() },
                         onBioChange = { prefs.setProfileBio(it) },
                         onProfileSaved = { vm.sendProfile() },
-                        onReplay = { replayRecord = it; screen = Screen.REPLAY },
+                        onReplay = { rec, onBack -> replayRecord = rec; replayReturnScreen = screen; screen = Screen.REPLAY },
                         onDeleteGame = { r -> GameHistoryStore.remove(activity, r.id); history = GameHistoryStore.load(activity) },
                         onClearHistory = { GameHistoryStore.clear(activity); history = emptyList() },
                         onImportGames = { records ->

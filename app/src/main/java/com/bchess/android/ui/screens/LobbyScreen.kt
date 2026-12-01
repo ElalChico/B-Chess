@@ -154,7 +154,7 @@ fun LobbyScreen(
     onNameChange: (String) -> Unit,
     onBioChange: (String) -> Unit = {},
     onProfileSaved: () -> Unit = {},
-    onReplay: (GameRecord) -> Unit = {},
+    onReplay: (GameRecord, () -> Unit) -> Unit = {},
     onDeleteGame: (GameRecord) -> Unit = {},
     onClearHistory: () -> Unit = {},
     onImportGames: (List<GameRecord>) -> Int = { 0 },
@@ -591,7 +591,9 @@ fun LobbyScreen(
                 )
             } else {
                 visibleHistory.forEach { rec ->
-                    HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
+                    HistoryItem(rec = rec, onReplay = { 
+                onReplay(rec) { screen = Screen.PROFILE } // Volver al perfil al reproducir desde historial
+            }, onDelete = { onDeleteGame(rec) })
                 }
             }
         }

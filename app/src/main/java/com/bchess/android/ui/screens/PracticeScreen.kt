@@ -126,7 +126,7 @@ fun PracticeScreen(
     onOpenSettings: () -> Unit,
     onOpenStockfishSettings: () -> Unit,
     prefs: AppPreferences,
-    onReplay: (GameRecord) -> Unit,
+    onReplay: (GameRecord, () -> Unit) -> Unit = { _, _ -> },
     sound: SoundManager? = null,
     onGameStateChange: ((Boolean) -> Unit)? = null
 ) {
@@ -740,7 +740,7 @@ fun PracticeScreen(
                     },
                     onReplayPgn = {
                         saveEndIfNeeded(end)
-                        onReplay(buildCurrentRecord(end))
+                        onReplay(buildCurrentRecord(end)) { onBack() } // Volver a la pantalla antes del dialog
                     },
                     onDismiss = { endDialogDismissed = true }
                 )

@@ -70,7 +70,7 @@ fun GameEndDialog(
     onNewGameRandom: () -> Unit,
     onTournamentNext: () -> Unit,
     onBackToRoom: () -> Unit,
-    onReplayPgn: () -> Unit,
+    onReplayPgn: (GameRecord) -> Unit,
     onDismiss: () -> Unit
 ) {
     val resultColorStr = if (end.winner == null) "draw" else

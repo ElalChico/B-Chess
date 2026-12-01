@@ -81,7 +81,7 @@ fun GameScreen(
     onBackToRoom: () -> Unit = {},
     onGameEndDismiss: () -> Unit = {},
     onNewTournament: () -> Unit = {},
-    onReplayPgn: () -> Unit = {},
+    onReplayPgn: (GameRecord) -> Unit = {},
     showEndDialog: Boolean = true,
     onViewEndResult: () -> Unit = {},
     onBackToHome: () -> Unit = {},
