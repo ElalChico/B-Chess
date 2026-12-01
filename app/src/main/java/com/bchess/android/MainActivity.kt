@@ -435,8 +435,8 @@ class MainActivity : ComponentActivity() {
                         vm.setIsHost(false)
                         vm.tcp.joinMatch("$ip:${port.ifBlank { TcpBridgeNetwork.DEFAULT_PORT.toString() }}")
                     },
-                    // onBack: navegar a HOME SIN desconectar (la sala P2P persiste 12h)
-                    onBack = { screen = Screen.HOME },
+                    // Volver a CONEXIONES en lugar de HOME
+                    onBack = { screen = Screen.CONEXIONES },
                     onFinishConnection = {
                         vm.sendDisconnect()
                         screen = Screen.HOME
@@ -496,9 +496,8 @@ class MainActivity : ComponentActivity() {
                     },
                     onStartGame = vm::startGameAsHost,
                     onStartTournament = { games -> vm.startTournament(games, ui.lobby.timeMs, ui.lobby.incrementMs) },
-                    // Volver al inicio NO corta la sesión: el badge del Home debe
-                    // mostrar "Conectado" y desde ahi se finaliza con el boton propio.
-                    onBack = { screen = Screen.HOME; roomTournament = false }
+                    // Volver a CONEXIONES en lugar de HOME
+                    onBack = { screen = Screen.CONEXIONES; roomTournament = false }
                 )
 
                 Screen.REPLAY -> {
