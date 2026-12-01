@@ -33,7 +33,12 @@ data class GameRecord(
     // Motivo de finalización: "CHECKMATE", "TIMEOUT", "RESIGNATION", "DRAW_AGREED", "STALEMATE", etc.
     val endReason: String? = null,
     // Modo de guardado para Stockfish: "auto" = siempre, "manual" = solo si usuario elige, "never" = nunca
-    val saveMode: String = "auto"
+    val saveMode: String = "auto",
+    // Identificador del torneo al que pertenece esta partida (para agrupar el historial).
+    // null en partidas individuales o en registros antiguos.
+    val tournamentId: String? = null,
+    val tournamentGameIndex: Int = 0, // número de partida dentro del torneo (1..N)
+    val tournamentTotalGames: Int = 0 // total de partidas configuradas en ese torneo
 ) {
     fun dateLabel(): String = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault()).format(Date(dateMs))
 }

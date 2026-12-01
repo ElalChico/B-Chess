@@ -562,7 +562,9 @@ class MainActivity : ComponentActivity() {
                     onGameEndDismiss = { vm.dismissEndDialog() },
                     showEndDialog = showEndDialog,
                     onViewEndResult = { vm.showEndDialog() },
-                    onNewTournament = { screen = Screen.ROOM },
+                    onNewTournament = { roomTournament = true; screen = Screen.ROOM },
+                    onViewProfile = { rivalProfileFromScreen = Screen.GAME; screen = Screen.RIVAL_PROFILE },
+                    onViewHistory = { screen = Screen.PROFILE },
                     onBackToHome = { fullscreen = false; screen = Screen.HOME },
                     onBackToConnections = { fullscreen = false; screen = Screen.CONEXIONES },
                     onReplayPgn = {
@@ -798,6 +800,27 @@ class MainActivity : ComponentActivity() {
                         else -> { /* ROOM not in bottom nav */ }
                     }
                 }, gameEnabled = (ui.lobby.gameStarted && ui.gameEnd == null) || practiceInProgress)
+            }
+
+            // Cartel sincronizado cuando la conexión se finaliza (por cualquiera de los dos lados)
+            // o cuando el rival se desconecta inesperadamente.
+            LaunchedEffect(ui.disconnectNotice) {
+                if (ui.disconnectNotice != null && screen == Screen.GAME) {
+                    fullscreen = false
+                    screen = Screen.CONEXIONES
+                }
+            }
+            ui.disconnectNotice?.let { notice ->
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { vm.clearDisconnectNotice() },
+                    confirmButton = {
+                        TextButton(onClick = { vm.clearDisconnectNotice() }) {
+                            Text("Aceptar", color = Color(0xFF3DDC97), fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    title = { Text("Conexión finalizada", fontWeight = FontWeight.Bold) },
+                    text = { Text(notice) }
+                )
             }
         }
 

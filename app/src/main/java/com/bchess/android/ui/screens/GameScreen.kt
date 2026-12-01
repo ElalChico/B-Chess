@@ -85,7 +85,9 @@ fun GameScreen(
     showEndDialog: Boolean = true,
     onViewEndResult: () -> Unit = {},
     onBackToHome: () -> Unit = {},
-    onBackToConnections: () -> Unit = {}
+    onBackToConnections: () -> Unit = {},
+    onViewProfile: () -> Unit = {},
+    onViewHistory: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -405,6 +407,14 @@ fun GameScreen(
                     remoteWins = ui.tournament.remoteWins,
                     draws = ui.tournament.draws,
                     timeControl = if (ui.tournament.config.timeMs == 0L) "Ilimitado" else "${ui.tournament.config.timeMs / 60000} + ${ui.tournament.config.incrementMs / 1000}",
+                    localName = ui.localName.ifBlank { localNameOverride },
+                    remoteName = ui.remoteName,
+                    localPhotoBase64 = localPhotoBase64,
+                    remotePhotoBase64 = remoteProfile?.photoBase64,
+                    isHost = ui.lobby.isHost,
+                    onViewProfile = onViewProfile,
+                    onViewHistory = onViewHistory,
+                    onNewGame = onNewGameSame,
                     onNewTournament = onNewTournament,
                     onBackToRoom = onBackToRoom,
                     onDismiss = onGameEndDismiss

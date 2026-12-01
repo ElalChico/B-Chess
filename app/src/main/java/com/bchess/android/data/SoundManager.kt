@@ -23,7 +23,18 @@ class SoundManager(private val context: Context, pack: SoundPack = SoundPack.DEF
     private var enabled: Boolean = true
     private var volumePercent: Int = 80
     private var soundPack: SoundPack = pack
-    private var vibrator: android.os.Vibrator? = (context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+    // Android 12+ recomienda VibratorManager; algunos OEM (Motorola) devuelven null
+    // con el servicio antiguo, por eso se intenta primero el manager y luego el legacy.
+    private val vibrator: android.os.Vibrator? = try {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
+                ?: (context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+        } else {
+            (context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+        }
+    } catch (_: Exception) {
+        null
+    }
 
     private val resourceIds: Map<SoundPack, Map<SoundType, Int>> = mapOf(
         SoundPack.LICHESS to mapOf(
@@ -145,17 +156,30 @@ class SoundManager(private val context: Context, pack: SoundPack = SoundPack.DEF
         // Los MediaPlayer se liberan al terminar cada sonido; nada queda reservado.
     }
 
-    /** Vibración para jaque. */
-    fun vibrateCheck() {
-        vibrator?.let {
-            if (it.hasVibrator()) it.vibrate(android.os.VibrationEffect.createOneShot(200, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+    /**
+     * Vibración robusta para todos los fabricantes.
+     * - Usa amplitud explícita (algunos Motorola ignoran DEFAULT_AMPLITUDE).
+     * - Si falla el efecto moderno, cae al método legacy.
+     */
+    private fun doVibrate(durationMs: Long, amplitude: Int) {
+        val v = vibrator ?: return
+        try {
+            if (!v.hasVibrator()) return
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val amp = if (v.hasAmplitudeControl()) amplitude else android.os.VibrationEffect.DEFAULT_AMPLITUDE
+                v.vibrate(android.os.VibrationEffect.createOneShot(durationMs, amp))
+            } else {
+                v.vibrate(durationMs)
+            }
+        } catch (e: Exception) {
+            Log.w("SoundManager", "vibrate failed, retrying legacy", e)
+            try { v.vibrate(durationMs) } catch (_: Exception) { }
         }
     }
 
+    /** Vibración para jaque. */
+    fun vibrateCheck() = doVibrate(250L, 255)
+
     /** Vibración para cuando es nuestro turno. */
-    fun vibrateMyTurn() {
-        vibrator?.let {
-            if (it.hasVibrator()) it.vibrate(android.os.VibrationEffect.createOneShot(150, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-        }
-    }
+    fun vibrateMyTurn() = doVibrate(200L, 200)
 }

@@ -56,7 +56,10 @@ object GameHistoryStore {
                         ),
                         localIsHost = if (o.has("role")) o.optBoolean("role") else null,
                         endReason = optStringOrNull(o, "endReason"),
-                        saveMode = optStringOrNull(o, "saveMode") ?: "auto"
+                        saveMode = optStringOrNull(o, "saveMode") ?: "auto",
+                        tournamentId = optStringOrNull(o, "tournamentId"),
+                        tournamentGameIndex = o.optInt("tournamentGameIndex", 0),
+                        tournamentTotalGames = o.optInt("tournamentTotalGames", 0)
                     )
                 )
             }
@@ -150,6 +153,9 @@ object GameHistoryStore {
             if (r.opponentPhotoBase64 != null) o.put("oppPhoto", r.opponentPhotoBase64)
             if (r.endReason != null) o.put("endReason", r.endReason)
             if (r.saveMode != "auto") o.put("saveMode", r.saveMode)
+            if (r.tournamentId != null) o.put("tournamentId", r.tournamentId)
+            if (r.tournamentGameIndex > 0) o.put("tournamentGameIndex", r.tournamentGameIndex)
+            if (r.tournamentTotalGames > 0) o.put("tournamentTotalGames", r.tournamentTotalGames)
             arr.put(o)
         }
         fun fits(): Boolean {

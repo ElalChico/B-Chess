@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -541,9 +542,14 @@ fun LobbyScreen(
             }
 
             // Contenido según pestaña
+            val tournamentGames = history.filter { it.gameType == "tournament" }
+            val tournamentGroups = tournamentGames.groupBy { it.tournamentId ?: "legacy" }
+            var selectedTournament by remember { mutableStateOf<String?>(null) } // null = todos
+            val tournamentVisible = if (selectedTournament == null) tournamentGames
+                else tournamentGames.filter { (it.tournamentId ?: "legacy") == selectedTournament }
             val visibleHistory = when (currentTab) {
                 ProfileTab.HISTORY -> history.filter { it.gameType != "tournament" }
-                ProfileTab.TOURNAMENTS -> history.filter { it.gameType == "tournament" }
+                ProfileTab.TOURNAMENTS -> tournamentVisible
                 ProfileTab.ANALYSIS -> history // para el análisis usamos todo el historial
             }
             val isTournamentTab = currentTab == ProfileTab.TOURNAMENTS
@@ -589,6 +595,38 @@ fun LobbyScreen(
                     color = Muted,
                     fontSize = 12.sp
                 )
+            } else if (isTournamentTab) {
+                // Selector de torneo: permite ver todos los torneos o uno concreto.
+                if (tournamentGroups.size > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TournamentChip(
+                            label = "Todos (${tournamentGames.size})",
+                            selected = selectedTournament == null
+                        ) { selectedTournament = null }
+                        tournamentGroups.forEach { (gid, games) ->
+                            TournamentChip(
+                                label = "${games.firstOrNull()?.opponent?.ifBlank { "Rival" } ?: "Rival"} · ${games.size}",
+                                selected = selectedTournament == gid
+                            ) { selectedTournament = gid }
+                        }
+                    }
+                }
+                // Partidas agrupadas por torneo (con cabecera resumen por grupo).
+                if (selectedTournament == null) {
+                    tournamentGroups.forEach { (gid, games) ->
+                        TournamentGroupHeader(games)
+                        games.forEach { rec ->
+                            HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
+                        }
+                    }
+                } else {
+                    tournamentVisible.forEach { rec ->
+                        HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
+                    }
+                }
             } else {
                 visibleHistory.forEach { rec ->
                     HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
@@ -1252,6 +1290,75 @@ fun decodePhoto(base64: String?): Bitmap? {
 @Composable
 private fun SectionLabel(text: String) {
     Text(text, color = Muted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+}
+
+@Composable
+private fun TournamentChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) Color(0x26E2B94E) else Card2)
+            .border(1.dp, if (selected) Gold else Line2, RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(
+            label,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) Gold else Muted,
+            maxLines = 1
+        )
+    }
+}
+
+/** Cabecera resumen de un torneo en el historial (marcador agregado del grupo). */
+@Composable
+private fun TournamentGroupHeader(games: List<GameRecord>) {
+    if (games.isEmpty()) return
+    val localWins = games.count { it.localWon == true }
+    val remoteWins = games.count { it.localWon == false }
+    val draws = games.count { it.localWon == null }
+    val total = games.size
+    val opponent = games.firstOrNull()?.opponent?.ifBlank { "Rival" } ?: "Rival"
+    val dateLabel = games.firstOrNull()?.dateLabel() ?: ""
+    val won = localWins > remoteWins
+    val lost = remoteWins > localWins
+    val accent = when {
+        won -> Green
+        lost -> Color(0xFFFF6B6B)
+        else -> Gold
+    }
+    val scoreText = when {
+        won -> "GANASTE EL TORNEO"
+        lost -> "PERDISTE EL TORNEO"
+        else -> "TORNEO EMPATADO"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF161C24), RoundedCornerShape(12.dp))
+            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("TORNEO vs $opponent", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Text1, modifier = Modifier.weight(1f))
+            Text("$total ${if (total == 1) "partida" else "partidas"}", fontSize = 10.5.sp, color = Muted)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "$localWins - $draws - $remoteWins",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(scoreText, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = accent)
+            Spacer(Modifier.weight(1f))
+            if (dateLabel.isNotBlank()) Text(dateLabel, fontSize = 10.sp, color = Muted)
+        }
+    }
 }
 
 @Composable

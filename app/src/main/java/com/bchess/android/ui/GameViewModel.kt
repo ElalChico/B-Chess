@@ -49,7 +49,8 @@ data class UiGameState(
     val disconnectedSide: String? = null, // "local" (tú) | "remote" (rival) | null
     val pendingReconnect: Boolean = false, // esperando reconexión para reanudar
     val savedGameState: String? = null, // JSON del estado para reanudar
-    val resumable: Boolean = false // hay una partida pausada lista para reanudar
+    val resumable: Boolean = false, // hay una partida pausada lista para reanudar
+    val disconnectNotice: String? = null // cartel persistente: rival finalizó o se perdió la conexión
 )
 
 /**
@@ -86,6 +87,8 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     private var pendingDrawOffer = false
     private var checkSignalEnabled: Boolean = true
     private var lastLocalColor: Color = Color.WHITE
+    // Identificador local del torneo en curso, para agrupar sus partidas en el historial.
+    private var tournamentSessionId: String? = null
 
     // Slot para partida pausa/reanudable (persistencia local)
     private val savedGamePrefs = appContext.getSharedPreferences("bchess_saved_game", Context.MODE_PRIVATE)
@@ -147,7 +150,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             override fun onMessageLine(line: String) { /* el flujo incoming ya dispara handleIncoming */ }
 
             override fun onDisconnected(reason: String) {
-                pauseGameOnDisconnect(hostDisconnect = true)
+                handleUnexpectedDisconnect()
             }
 
             override fun onError(error: String) {
@@ -192,7 +195,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             override fun onMessageLine(line: String) { /* el flujo incoming ya dispara handleIncoming */ }
 
             override fun onDisconnected(reason: String) {
-                pauseGameOnDisconnect(hostDisconnect = true)
+                handleUnexpectedDisconnect()
             }
 
             override fun onError(error: String) {
@@ -252,7 +255,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 btConnected = st == BtState.CONNECTED
                 // Si el rival se desconecta durante una partida, pausa y guarda
                 if (wasConnected && st == BtState.DISCONNECTED) {
-                    pauseGameOnDisconnect(hostDisconnect = true)
+                    handleUnexpectedDisconnect()
                 }
                 applyConnected()
             }
@@ -275,7 +278,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 val wasConnected = internetConnected
                 internetConnected = st == BtState.CONNECTED
                 if (wasConnected && st == BtState.DISCONNECTED) {
-                    pauseGameOnDisconnect(hostDisconnect = true)
+                    handleUnexpectedDisconnect()
                 }
                 applyConnected()
             }
@@ -368,8 +371,12 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             return
         }
         if (!_ui.value.lobby.gameStarted || _ui.value.gameEnd != null) {
-            _ui.value = _ui.value.copy(lastError = "Se perdió la conexión")
-            viewModelScope.launch { delay(3000); _ui.value = _ui.value.copy(lastError = null) }
+            _ui.value = _ui.value.copy(
+                lobby = _ui.value.lobby.copy(connected = false, gameStarted = false),
+                disconnectedSide = "remote",
+                pendingReconnect = false,
+                disconnectNotice = "${_ui.value.remoteName.ifBlank { "El rival" }} se desconectó"
+            )
             return
         }
         saveGameStateLocally()
@@ -380,8 +387,46 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             disconnectedSide = "remote",
             pendingReconnect = true,
             resumable = true,
-            savedGameState = savedGamePrefs.getString("fen", null)
+            savedGameState = savedGamePrefs.getString("fen", null),
+            lobby = _ui.value.lobby.copy(connected = false)
         )
+    }
+
+    /** Desconexión no intencional: pausa la partida o avisa si solo había conexión de sala. */
+    private fun handleUnexpectedDisconnect() {
+        if (intentionalDisconnect) return
+        if (_ui.value.lobby.gameStarted && _ui.value.gameEnd == null) {
+            pauseGameOnDisconnect()
+        } else {
+            _ui.value = _ui.value.copy(
+                lobby = _ui.value.lobby.copy(connected = false, gameStarted = false),
+                disconnectedSide = "remote",
+                pendingReconnect = false,
+                disconnectNotice = "${_ui.value.remoteName.ifBlank { "El rival" }} se desconectó"
+            )
+        }
+    }
+
+    /** El rival pulsó «Finalizar conexión»: cerrar la sesión y avisar con un cartel. */
+    private fun handlePeerFinished(byName: String) {
+        intentionalDisconnect = true
+        try { bluetooth.disconnect() } catch (_: Exception) {}
+        try { internet.disconnect() } catch (_: Exception) {}
+        try { tcp.disconnect() } catch (_: Exception) {}
+        try { clock.stop() } catch (_: Exception) {}
+        clearSavedGame()
+        resetForNewSession()
+        // Mantener el flag para ignorar callbacks tardíos de los canales ya cerrados;
+        // se restablece al iniciar una nueva sesión.
+        intentionalDisconnect = true
+        _ui.value = _ui.value.copy(
+            disconnectNotice = "${byName.ifBlank { "El rival" }} ha finalizado la conexión"
+        )
+    }
+
+    /** Cierra el cartel de desconexión. */
+    fun clearDisconnectNotice() {
+        _ui.value = _ui.value.copy(disconnectNotice = null)
     }
 
     fun clearSavedGame() {
@@ -399,7 +444,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 val wasConnected = tcpConnected
                 tcpConnected = st == BtState.CONNECTED
                 if (wasConnected && st == BtState.DISCONNECTED) {
-                    pauseGameOnDisconnect(hostDisconnect = true)
+                    handleUnexpectedDisconnect()
                 }
                 applyConnected()
             }
@@ -603,6 +648,12 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     fun requestNewGame(mode: String) {
         val lobby = _ui.value.lobby
         if (isHost && _ui.value.isStartingGame) return // evita clicks múltiples
+        // Si el torneo ya había terminado y se inicia una partida suelta,
+        // se limpia su estado para que no siga mostrándose el cuadro de fin de torneo.
+        if (mode != "tournament" && _ui.value.tournament.finished) {
+            _ui.value = _ui.value.copy(tournament = TournamentState())
+            tournamentSessionId = null
+        }
         when (mode) {
             "same" -> if (isHost) startGameInternal(lastLocalColor, lobby.timeMs, lobby.incrementMs)
                       else netSend(RematchMessage("same", localName))
@@ -638,6 +689,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             return
         }
         _ui.value = _ui.value.copy(isStartingGame = true)
+        tournamentSessionId = java.util.UUID.randomUUID().toString()
         try {
             val hostWhite = if (colorChosen) _ui.value.localColor == Color.WHITE else kotlin.random.Random.nextBoolean()
             _ui.value = _ui.value.copy(
@@ -664,6 +716,8 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     }
 
     private fun onTournamentStarted(msg: TournamentStartMessage) {
+        // El invitado también necesita un identificador local del torneo para agrupar sus partidas.
+        if (tournamentSessionId == null) tournamentSessionId = java.util.UUID.randomUUID().toString()
         _ui.value = _ui.value.copy(
             tournament = TournamentState(
                 config = TournamentConfig(msg.games, msg.timeMs, msg.incrementMs),
@@ -700,6 +754,8 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 ))
             } catch (_: Exception) { }
             _ui.value = _ui.value.copy(tournament = nt.copy(active = false))
+            // El torneo terminó: el siguiente torneo tendrá su propio identificador.
+            tournamentSessionId = null
         }
     }
 
@@ -1101,9 +1157,8 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             is PongMessage -> { /* latency could be measured here */ }
             is ErrorMessage -> showError(msg.text)
             is DisconnectMessage -> {
-                // El rival se desconectó: notificar y volver a inicio
-                showError("${msg.byName} ha finalizado la conexión")
-                disconnect()
+                // El rival pulsó «Finalizar conexión»: cerrar sesión y mostrar cartel.
+                handlePeerFinished(msg.byName)
             }
         }
     }
@@ -1113,7 +1168,12 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         try {
             netSend(DisconnectMessage(localName, "user_disconnect"))
         } catch (_: Exception) {}
-        disconnect()
+        // Pequeña espera para que el mensaje salga por el canal antes de cerrarlo.
+        // Así el rival también finaliza y recibe el cartel.
+        viewModelScope.launch {
+            delay(350)
+            disconnect()
+        }
     }
 
     private fun saveGameRecord(end: GameEnd) {
@@ -1144,6 +1204,16 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 else -> GAME_TYPE_BT
             }
 
+            // Si la partida pertenece a un torneo, se guarda su identificador y su posición
+            // dentro del torneo para poder agrupar el historial.
+            val inTournament = _ui.value.tournament.active
+            val tournamentId = if (inTournament) (tournamentSessionId ?: run {
+                tournamentSessionId = java.util.UUID.randomUUID().toString()
+                tournamentSessionId
+            }) else null
+            val tournamentGameIndex = if (inTournament) _ui.value.tournament.played + 1 else 0
+            val tournamentTotalGames = if (inTournament) _ui.value.tournament.totalGames else 0
+
             val base = GameRecord(
                 opponent = opp,
                 playerName = localName,
@@ -1159,7 +1229,10 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 opponentPhotoBase64 = opponentPhoto,
                 gameType = gameType,
                 localIsHost = lobby.isHost,
-                endReason = end.reason.name
+                endReason = end.reason.name,
+                tournamentId = tournamentId,
+                tournamentGameIndex = tournamentGameIndex,
+                tournamentTotalGames = tournamentTotalGames
             )
             GameHistoryStore.append(appContext, base.copy(pgn = buildPgn(base, whiteName, blackName)))
         } catch (_: Exception) { }
@@ -1231,6 +1304,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
 
     private fun resetForNewSession() {
         intentionalDisconnect = false
+        tournamentSessionId = null
         engine.reset()
         _ui.value = _ui.value.copy(
             snapshot = engine.snapshot,

@@ -337,21 +337,33 @@ fun TournamentEndDialog(
     remoteWins: Int,
     draws: Int,
     timeControl: String,
+    localName: String,
+    remoteName: String,
+    localPhotoBase64: String?,
+    remotePhotoBase64: String?,
+    isHost: Boolean,
+    onViewProfile: () -> Unit,
+    onViewHistory: () -> Unit,
+    onNewGame: () -> Unit,
     onNewTournament: () -> Unit,
     onBackToRoom: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val total = localWins + remoteWins + draws
+    val localWinner = localWins > remoteWins
+    val remoteWinner = remoteWins > localWins
     val winnerColor = when {
-        localWins > remoteWins -> Color(0xFF3DDC97)
-        remoteWins > localWins -> Color(0xFFFF6B6B)
+        localWinner -> Color(0xFF3DDC97)
+        remoteWinner -> Color(0xFFFF6B6B)
         else -> Color(0xFF5B9DF9)
     }
     val winnerText = when {
-        localWins > remoteWins -> "¡USTED GANA EL TORNEO!"
-        remoteWins > localWins -> "¡GANA EL RIVAL!"
+        localWinner -> "¡USTED GANA EL TORNEO!"
+        remoteWinner -> "¡GANA EL RIVAL!"
         else -> "TORNEO EMPATADO"
     }
+    val localDisplayName = localName.ifBlank { "Tú" }
+    val remoteDisplayName = remoteName.ifBlank { "Rival" }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -362,12 +374,12 @@ fun TournamentEndDialog(
                 .fillMaxWidth()
                 .background(Color(0xFF12141A), RoundedCornerShape(20.dp))
                 .border(2.dp, Color(0xFF3A3524), RoundedCornerShape(20.dp))
-                .padding(20.dp),
+                .padding(18.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
@@ -375,7 +387,7 @@ fun TournamentEndDialog(
                         .fillMaxWidth()
                         .background(Color(0xFF26200F), RoundedCornerShape(14.dp))
                         .border(1.dp, winnerColor, RoundedCornerShape(14.dp))
-                        .padding(16.dp),
+                        .padding(14.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -387,58 +399,157 @@ fun TournamentEndDialog(
                             color = Color(0xFFC9B15A),
                             textAlign = TextAlign.Center
                         )
+                        if (timeControl.isNotBlank()) {
+                            Text(timeControl, fontSize = 11.sp, color = Color(0xFF8B96A5), fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
 
+                // Tarjetas de ambos jugadores con nombre, foto real y victorias
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ScoreRow("NEGRAS", remoteWins, Color(0xFF141414), Color(0xFFECECF4), remoteWins > localWins)
-                    ScoreRow("BLANCAS", localWins, Color(0xFFECECF4), Color(0xFF141414), localWins > remoteWins)
+                    TournamentPlayerCard(
+                        name = localDisplayName,
+                        photo = localPhotoBase64,
+                        wins = localWins,
+                        isWinner = localWinner,
+                        accent = Color(0xFF3DDC97),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TournamentPlayerCard(
+                        name = remoteDisplayName,
+                        photo = remotePhotoBase64,
+                        wins = remoteWins,
+                        isWinner = remoteWinner,
+                        accent = Color(0xFFFF6B6B),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                Text("PARTIDAS: $total / $totalGames", fontSize = 12.sp, color = Color(0xFF8B96A5), fontWeight = FontWeight.SemiBold)
+                Text(
+                    "PARTIDAS: $total / $totalGames" + if (draws > 0) " · TABLAS: $draws" else "",
+                    fontSize = 12.sp, color = Color(0xFF8B96A5), fontWeight = FontWeight.SemiBold
+                )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = onNewTournament,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F0F0F), contentColor = Color(0xFFC9B15A))
-                    ) { Text("Nuevo torneo", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC9B15A)) }
-                    Button(
-                        onClick = onBackToRoom,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F0F0F), contentColor = Color(0xFFEEF1F5))
-                    ) { Text("Volver a la sala", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEEF1F5)) }
+                    TournamentActionButton("Ver perfil", Color(0xFF8AB4FF), Modifier.weight(1f), onViewProfile)
+                    TournamentActionButton("Ver historial", Color(0xFFC9B15A), Modifier.weight(1f), onViewHistory)
                 }
+                if (isHost) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        TournamentActionButton("Nueva partida", Color(0xFF3DDC97), Modifier.weight(1f), onNewGame)
+                        TournamentActionButton("Nuevo torneo", Color(0xFFC9B15A), Modifier.weight(1f), onNewTournament)
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF151C25), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color(0xFF232C38), RoundedCornerShape(12.dp))
+                            .padding(10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "El anfitrión puede configurar una nueva partida o torneo.",
+                            fontSize = 11.5.sp, color = Color(0xFF8B96A5), fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Button(
+                    onClick = onBackToRoom,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F0F0F), contentColor = Color(0xFFEEF1F5))
+                ) { Text("Volver a la sala", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEEF1F5)) }
             }
         }
     }
 }
 
 @Composable
-private fun ScoreRow(title: String, wins: Int, pieceColor: Color, badgeColor: Color, isWinning: Boolean) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (isWinning) Color(0xFF26200F) else Color(0xFF151C25), RoundedCornerShape(12.dp))
-            .border(1.dp, if (isWinning) Color(0xFFC9B15A) else Color(0xFF232C38), RoundedCornerShape(12.dp))
+private fun TournamentPlayerCard(
+    name: String,
+    photo: String?,
+    wins: Int,
+    isWinner: Boolean,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(if (isWinner) Color(0xFF20281C) else Color(0xFF151C25), RoundedCornerShape(14.dp))
+            .border(if (isWinner) 2.dp else 1.dp, if (isWinner) accent else Color(0xFF232C38), RoundedCornerShape(14.dp))
             .padding(12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column {
-            Text(title, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B96A5), letterSpacing = 0.5.sp)
+        TournamentAvatar(photo = photo, name = name, size = 52, accent = accent, isWinner = isWinner)
+        Text(
+            name,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFEEF1F5),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+        Box(
+            modifier = Modifier
+                .background(if (isWinner) accent else Color(0xFF232C38), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+        ) {
             Text(
-                if (title == "BLANCAS") "Tus victorias: $wins" else "Tus victorias: $wins",
-                fontSize = 10.5.sp,
-                color = Color(0xFF8B96A5)
+                if (wins == 1) "1 victoria" else "$wins victorias",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (isWinner) Color(0xFF10140F) else Color(0xFFC9D2DE)
             )
         }
-        Box(
-            modifier = Modifier.size(44.dp).background(badgeColor, RoundedCornerShape(7.dp)).border(1.dp, Color(0xFF232C38), RoundedCornerShape(7.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(wins.toString(), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = pieceColor)
+    }
+}
+
+@Composable
+private fun TournamentAvatar(photo: String?, name: String, size: Int, accent: Color, isWinner: Boolean) {
+    val bmp = remember(photo) { decodePhoto(photo)?.asImageBitmap() }
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF1B222C), CircleShape)
+            .border(if (isWinner) 3.dp else 1.dp, if (isWinner) accent else Color(0xFF2A3440), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bmp != null) {
+            Image(
+                bitmap = bmp,
+                contentDescription = name,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape)
+            )
+        } else {
+            Text(
+                name.trim().take(1).ifBlank { "?" }.uppercase(),
+                fontSize = (size / 2.6f).sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent
+            )
         }
+    }
+}
+
+@Composable
+private fun TournamentActionButton(
+    label: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F0F0F), contentColor = accent)
+    ) {
+        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = accent, maxLines = 1)
     }
 }
 
