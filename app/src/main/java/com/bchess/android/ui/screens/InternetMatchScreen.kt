@@ -325,7 +325,7 @@ fun InternetMatchScreen(
                                 )
                             )
                             Button(
-                                onClick = { onCreateMatch(customCode) },
+                                onClick = { onCreateMatch(customCode.ifBlank { "" }) },
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = ScreenGold, contentColor = Color(0xFF17130A))
@@ -333,12 +333,21 @@ fun InternetMatchScreen(
                                 Text("Crear sala", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                             }
                             Text(
-                                "El código personalizado se aplicará al pulsar \"Crear sala\". Si sales antes, no se creará ni se reservará ninguna sala.",
+                                "Déjalo vacío para generar un código automáticamente",
                                 color = ScreenMuted.copy(alpha = 0.7f),
                                 fontSize = 10.5.sp,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 15.sp
                             )
+                            OutlinedButton(
+                                onClick = { onCreateMatch("") },
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+                            ) {
+                                Text("Crear con código automático", fontSize = 13.sp)
+                            }
                             TextButton(onClick = { mode = null; customCode = "" }) {
                                 Text("Cancelar", color = ScreenMuted, fontSize = 13.sp)
                             }
