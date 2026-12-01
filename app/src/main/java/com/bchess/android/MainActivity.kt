@@ -594,6 +594,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     SettingsScreen(
                     prefs = prefs,
+                    gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null,
                     onDisconnectBt = { try { vm.disconnect() } catch (_: Exception) {} },
                     onOpenBtSettings = {
                         try { activity.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
@@ -917,6 +918,13 @@ private fun BottomNav(current: Screen, isEn: Boolean, gameEnabled: Boolean, onSe
             entries.forEach { entry ->
                 val active = current == entry.screen
                 val enabled = entry.screen != Screen.GAME || gameEnabled
+                var gameInProgress by remember { mutableStateOf(false) }
+                // Detectar si hay una partida activa para mostrar indicador
+                LaunchedEffect(entry.screen) {
+                    if (entry.screen == Screen.GAME) {
+                        gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null
+                    }
+                }
                 Column(
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                         .background(if (active) Color(0xFF1C232D) else Color.Transparent)
@@ -932,6 +940,17 @@ private fun BottomNav(current: Screen, isEn: Boolean, gameEnabled: Boolean, onSe
                     }
                     Icon(entry.icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
                     Text(if (isEn) entry.labelEn else entry.labelEs, color = tint, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    // Indicador de partida en curso solo en la pestaña GAME
+                    if (entry.screen == Screen.GAME && gameInProgress) {
+                        Box(
+                            modifier = Modifier
+                                .offset(x = -2.dp, y = -2.dp)
+                                .background(Color(0xFFFF6B6B), CircleShape)
+                                .padding(1.dp)
+                        ) {
+                            Text("•", color = Color.White, fontSize = 8.sp)
+                        }
+                    }
                 }
             }
         }

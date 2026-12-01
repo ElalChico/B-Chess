@@ -66,6 +66,7 @@ private val UpdatePanelDeep = Color(0xFF0F242C)
 @Composable
 fun SettingsScreen(
     prefs: AppPreferences,
+    gameInProgress: Boolean = false,
     onDisconnectBt: () -> Unit = {},
     onOpenBtSettings: () -> Unit = {},
     onExit: () -> Unit = {},
@@ -275,13 +276,36 @@ fun SettingsScreen(
         // ============ RELOJ POR DEFECTO ============
         Section(t("RELOJ POR DEFECTO", "DEFAULT CLOCK"))
         SectionBody {
+            // Advertencia: no se pueden cambiar ajustes cruciales mientras hay una partida en curso
+            if (gameInProgress) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF2A1A0F), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFFFF6B6B), RoundedCornerShape(8.dp))
+                        .padding(8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(androidx.compose.material.icons.Icons.WarningOutline, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(14.dp))
+                        Text(
+                            if (isEn) "Warning: Cannot change clock during game" else "¡Advertencia!: No se puede cambiar el reloj durante la partida",
+                            color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, fontSize = 11.sp
+                        )
+                        Button(
+                            onClick = { /* dismiss */ }),
+                    }
+                }
+            }
             var stMin by remember { mutableIntStateOf((if (prefs.defaultTimeMs > 0) prefs.defaultTimeMs / 60000 else 5).toInt().coerceIn(1, 120)) }
             var stInc by remember { mutableIntStateOf((prefs.defaultIncrementMs / 1000).toInt().coerceIn(0, 30)) }
+            // Deshabilitar steppers si hay partida en curso
+            val stepperEnabled = if (gameInProgress) false else true
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Stepper(t("Minutos", "Minutes"), stMin, 1, 120, Modifier.weight(1f)) { v ->
+                Stepper(t("Minutos", "Minutes"), stMin, 1, 120, Modifier.weight(1f), enabled = stepperEnabled) { v ->
                     stMin = v; prefs.setDefaultTime(v * 60_000L, stInc * 1000L)
                 }
-                Stepper(t("Incremento (s)", "Increment (s)"), stInc, 0, 30, Modifier.weight(1f)) { v ->
+                Stepper(t("Incremento (s)", "Increment (s)"), stInc, 0, 30, Modifier.weight(1f), enabled = stepperEnabled) { v ->
                     stInc = v; prefs.setDefaultTime(stMin * 60_000L, v * 1000L)
                 }
             }
