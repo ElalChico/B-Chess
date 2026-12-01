@@ -1,0 +1,916 @@
+package com.bchess.android
+
+import android.app.Activity
+import android.os.Bundle
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Context
+import android.util.Log
+import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bchess.android.data.AppLanguage
+import com.bchess.android.data.AppPreferences
+import com.bchess.android.data.BtState
+import com.bchess.android.data.GameHistoryStore
+import com.bchess.android.data.GameRecord
+import com.bchess.android.data.LocalChessEngine
+import com.bchess.android.data.UpdateManager
+import com.bchess.android.data.UpdateState
+import com.bchess.android.network.TcpBridgeNetwork
+import com.bchess.android.data.NetworkMode
+import com.bchess.android.data.discoverableIntent
+import com.bchess.android.data.requiredPermissions
+import com.bchess.android.ui.GameViewModel
+import com.bchess.android.ui.screens.ConnectionFlowScreen
+import com.bchess.android.ui.screens.ConnectionsHubScreen
+import com.bchess.android.ui.screens.GameScreen
+import com.bchess.android.ui.screens.HomeScreen
+import com.bchess.android.ui.screens.InternetMatchScreen
+import com.bchess.android.ui.screens.LobbyScreen
+import com.bchess.android.ui.screens.PracticeScreen
+import com.bchess.android.ui.screens.ReplayScreen
+import com.bchess.android.ui.screens.RivalProfileScreen
+import com.bchess.android.ui.screens.RoomScreen
+import com.bchess.android.ui.screens.SettingsScreen
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Screen { HOME, CONNECT, PROFILE, GAME, SETTINGS, REPLAY, ROOM, PRACTICE, INTERNET, RIVAL_PROFILE, CONEXIONES }
+
+private val NavGold = Color(0xFFC9B15A)
+private val NavMuted = Color(0xFF8B96A5)
+private val NavBg = Color(0xFF10141A)
+private val NavLine = Color(0xFF252E39)
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var vm: GameViewModel
+    private lateinit var prefs: AppPreferences
+
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+        val granted = results.values.all { it }
+        if (!granted) android.util.Log.w("Perms", "Some BT permissions denied: $results")
+    }
+
+    private val discoverableLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { _ ->
+        try { vm.bluetooth.hostListen() } catch (_: Exception) {}
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = AppPreferences(applicationContext)
+
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = GameViewModel(applicationContext) as T
+        }
+        vm = ViewModelProvider(this, factory)[GameViewModel::class.java]
+        vm.init()
+        requestPermissionsIfNeeded()
+
+        // Al volver del instalador del sistema: si la versión no cambió (el usuario
+        // canceló o falló el análisis del paquete), se libera el candado de descarga
+        // y se restaura "Actualización disponible" para poder reintentar.
+        lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                UpdateManager.getInstance(applicationContext).onAppResumedAfterInstall()
+            }
+        })
+
+        setContent {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    background = Color(0xFF090C10), surface = Color(0xFF121A22), surfaceVariant = Color(0xFF1B242D),
+                    primary = Color(0xFFC9B15A), onPrimary = Color(0xFF131313),
+                    onBackground = Color(0xFFEFF3F8), onSurface = Color(0xFFEFF3F8),
+                    onSurfaceVariant = Color(0xFF9CA8B4), outline = Color(0xFF2C3742)
+                )
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF0A0D12),
+                                Color(0xFF111821),
+                                Color(0xFF0B0D10)
+                            )
+                        )
+                    ),
+                    color = Color.Transparent
+                ) {
+                    ChessApp(vm, prefs, this@MainActivity, permissionLauncher, discoverableLauncher)
+                }
+            }
+        }
+    }
+
+    private fun requestPermissionsIfNeeded() {
+        val perms = requiredPermissions()
+        val toAsk = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (toAsk.isNotEmpty() && Build.VERSION.SDK_INT >= 23) permissionLauncher.launch(toAsk.toTypedArray())
+        try {
+            @Suppress("DEPRECATION")
+            val a = BluetoothAdapter.getDefaultAdapter()
+            if (a != null && !a.isEnabled) { try { @Suppress("DEPRECATION") a.enable() } catch (_: Exception) {} }
+        } catch (_: Exception) {}
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try { vm.onClearedCleanup() } catch (_: Exception) {}
+    }
+
+    @Composable
+    fun ChessApp(
+        vm: GameViewModel,
+        prefs: AppPreferences,
+        activity: Activity,
+        permissionLauncher: androidx.activity.result.ActivityResultLauncher<Array<String>>,
+        discoverableLauncher: androidx.activity.result.ActivityResultLauncher<Intent>
+    ) {
+        var screen by remember { mutableStateOf(Screen.HOME) }
+        var isHostMode by remember { mutableStateOf(false) }
+        var profileNextScreen by remember { mutableStateOf(Screen.HOME) }
+        var connectReturnScreen by remember { mutableStateOf(Screen.HOME) }
+        var fullscreen by remember { mutableStateOf(false) }
+        var roomTournament by remember { mutableStateOf(false) }
+        var internetInitialTab by remember { mutableStateOf("web") }
+        var practiceInProgress by remember { mutableStateOf(false) }
+        var history by remember { mutableStateOf(GameHistoryStore.load(activity)) }
+        var replayRecord by remember { mutableStateOf<GameRecord?>(null) }
+        var rivalProfileFromScreen by remember { mutableStateOf<Screen?>(null) }
+        var returnToPracticeFromSettings by remember { mutableStateOf(false) }
+        val updateScope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
+
+        LaunchedEffect(screen) { if (screen == Screen.PROFILE) history = GameHistoryStore.load(activity) }
+
+        val ui by vm.ui.collectAsState()
+        val btState by vm.bluetooth.state.collectAsState()
+        val devices by vm.bluetooth.devices.collectAsState()
+        val btError by vm.bluetooth.lastError.collectAsState()
+        val internetState by vm.internet.state.collectAsState()
+        val internetMatchId by vm.internet.currentMatchId.collectAsState()
+        val internetError by vm.internet.lastError.collectAsState()
+        val tcpState by vm.tcp.state.collectAsState()
+        val tcpMatchId by vm.tcp.currentMatchId.collectAsState()
+        val tcpError by vm.tcp.lastError.collectAsState()
+        val netConnected = btState == BtState.CONNECTED || internetState == BtState.CONNECTED || tcpState == BtState.CONNECTED
+        val showEndDialog by vm.showGameEndDialog.collectAsState()
+        val remoteProfile by vm.remoteProfile.collectAsState()
+        val isEn = prefs.language == AppLanguage.EN
+        val startHostListening: () -> Unit = {
+            vm.bluetooth.setVisibleDeviceName("B-Chess · ${prefs.profileName} · Anfitrión")
+            try {
+                discoverableLauncher.launch(discoverableIntent())
+            } catch (_: Exception) {
+                try { vm.bluetooth.hostListen() } catch (_: Exception) {}
+            }
+        }
+        val startGuestScanning: () -> Unit = {
+            vm.bluetooth.setVisibleDeviceName("B-Chess · ${prefs.profileName} · Invitado")
+            vm.bluetooth.startDiscovery()
+        }
+        val continueFromProfile: () -> Unit = {
+            prefs.completeProfile()
+            vm.sendProfile() // asegura que el rival reciba nombre + bio + foto
+            when (profileNextScreen) {
+                Screen.ROOM -> {
+                    screen = Screen.ROOM
+                    if (isHostMode) startHostListening()
+                }
+                Screen.CONNECT -> {
+                    screen = Screen.CONNECT
+                    if (isHostMode) startHostListening() else startGuestScanning()
+                }
+                Screen.GAME -> { screen = Screen.GAME; if (ui.lobby.gameStarted) fullscreen = true }
+                Screen.SETTINGS -> screen = Screen.SETTINGS
+                Screen.PRACTICE -> screen = Screen.PRACTICE
+                else -> screen = Screen.HOME
+            }
+            profileNextScreen = Screen.HOME
+        }
+
+        LaunchedEffect(prefs.soundEnabled, prefs.soundVolume) {
+            try { vm.sound.setEnabled(prefs.soundEnabled); vm.sound.setVolume(prefs.soundVolume) } catch (_: Exception) {}
+        }
+        LaunchedEffect(prefs.soundPack) {
+            try { vm.sound.setPack(prefs.soundPack) } catch (_: Exception) {}
+        }
+        LaunchedEffect(prefs.profileName) { vm.setLocalName(prefs.profileName) }
+
+        LaunchedEffect(fullscreen) {
+            try {
+                val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                if (fullscreen) {
+                    controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                } else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            } catch (_: Exception) {}
+        }
+
+        LaunchedEffect(btState) {
+            if (btState == BtState.CONNECTED) {
+                vm.sendHello()
+                vm.sendProfile()
+                if (ui.lobby.isHost) vm.sendLobbyConfig()
+                if (screen == Screen.CONNECT) screen = Screen.ROOM
+            }
+        }
+        // Internet (WebRTC): mismo protocolo de mensajes -> mismo flujo de inicio
+        LaunchedEffect(internetState) {
+            if (internetState == BtState.CONNECTED) {
+                vm.sendHello()
+                vm.sendProfile()
+                if (ui.lobby.isHost) vm.sendLobbyConfig()
+                if (screen == Screen.INTERNET) screen = Screen.ROOM
+            }
+        }
+        // Red local / cross-play PC: mismo protocolo de mensajes -> mismo flujo
+        LaunchedEffect(tcpState) {
+            if (tcpState == BtState.CONNECTED) {
+                vm.sendHello()
+                vm.sendProfile()
+                if (ui.lobby.isHost) vm.sendLobbyConfig()
+                if (screen == Screen.INTERNET) screen = Screen.ROOM
+            }
+        }
+        LaunchedEffect(ui.lobby.gameStarted) {
+            if (ui.lobby.gameStarted && (screen == Screen.PROFILE || screen == Screen.ROOM)) {
+                fullscreen = true // el tablero debe abrirse grande desde el inicio
+                screen = Screen.GAME
+            }
+        }
+
+        // Mantener pantalla encendida durante la partida
+        // Mantener pantalla encendida durante la partida: con FLAG_KEEP_SCREEN_ON
+        // (no requiere permiso WAKE_LOCK, a diferencia de los wake locks).
+        LaunchedEffect(ui.lobby.gameStarted, ui.gameEnd) {
+            val keepOn = ui.lobby.gameStarted && ui.gameEnd == null
+            try {
+                val attrs = activity.window.attributes
+                attrs.flags = if (keepOn) {
+                    attrs.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                } else {
+                    attrs.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+                }
+                activity.window.attributes = attrs
+            } catch (e: Exception) {
+                Log.e("BChess", "keep screen on failed", e)
+            }
+        }
+
+        val updateManager = remember { UpdateManager.getInstance(activity) }
+        val engineManager = remember { LocalChessEngine.getInstance(activity) }
+        val updateState by updateManager.updateState.collectAsStateWithLifecycle()
+        var dismissedUpdateCode by remember { mutableStateOf<Long?>(null) }
+        LaunchedEffect(Unit) {
+            updateScope.launch { updateManager.checkForUpdate() }
+        }
+
+        Column(Modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+            // La partida contra Stockfish sobrevive al paseo por Ajustes:
+            // se mantiene montada debajo (oculta) y se desmonta al salir de Ajustes/Práctica.
+            val keepPractice = screen == Screen.PRACTICE || screen == Screen.SETTINGS
+            if (keepPractice) {
+                PracticeScreen(
+                    engineManager = engineManager,
+                    boardTheme = prefs.boardTheme,
+                    pieceSet = prefs.pieceSet,
+                    showCoordinates = prefs.showCoordinates,
+                    moveIndicators = prefs.moveIndicators,
+                    checkSignal = prefs.checkSignal,
+                    initialTimeMs = prefs.defaultTimeMs,
+                    initialIncrementMs = prefs.defaultIncrementMs,
+                    onBack = {
+                        returnToPracticeFromSettings = false
+                        screen = Screen.HOME
+                    },
+                    onOpenSettings = {
+                        returnToPracticeFromSettings = true
+                        screen = Screen.SETTINGS
+                    },
+                    onOpenStockfishSettings = {
+                        returnToPracticeFromSettings = true
+                        screen = Screen.SETTINGS
+                    },
+                    prefs = prefs,
+                    sound = vm.sound,
+                    onReplay = { record ->
+                        replayRecord = record
+                        screen = Screen.REPLAY
+                    },
+                    onGameStateChange = { practiceInProgress = it }
+                )
+            }
+            when (screen) {
+                Screen.HOME -> HomeScreen(
+                    inSession = netConnected,
+                    isGuestSession = netConnected && !ui.lobby.isHost,
+                    profileConfigured = prefs.profileConfigured,
+                    profileName = prefs.profileName,
+                    profilePhotoBase64 = prefs.profilePhotoBase64,
+                    clockSummary = if (prefs.defaultTimeMs == 0L) "∞" else "${prefs.defaultTimeMs / 60_000} + ${prefs.defaultIncrementMs / 1_000}",
+                    onProfile = {
+                        profileNextScreen = Screen.HOME
+                        screen = Screen.PROFILE
+                    },
+                    onPractice = {
+                        if (prefs.profileConfigured) {
+                            screen = Screen.PRACTICE
+                        } else {
+                            profileNextScreen = Screen.PRACTICE
+                            screen = Screen.PROFILE
+                        }
+                    },
+                    onOpenConexiones = { screen = Screen.CONEXIONES },
+                    remoteName = ui.remoteName,
+                    onFinishConnection = {
+                        vm.sendDisconnect()
+                        screen = Screen.HOME
+                    },
+                    onExit = {
+                        try { vm.sendDisconnect() } catch (_: Exception) { }
+                        activity.finishAffinity()
+                    },
+                )
+
+                Screen.CONNECT -> ConnectionFlowScreen(
+                    isHost = isHostMode,
+                    state = btState,
+                    devices = devices,
+                    playerName = ui.localName.ifBlank { prefs.profileName },
+                    remoteName = ui.remoteName,
+                    error = btError,
+                    onListen = startHostListening,
+                    onSearch = startGuestScanning,
+                    onConnect = { addr -> vm.bluetooth.connectTo(addr) },
+                    onBack = { vm.disconnect(); screen = Screen.HOME },
+                    onCancel = { vm.disconnect(); screen = Screen.HOME },  // Cancelar conexión/escaneo
+                    remoteProfile = remoteProfile,
+                    onViewRivalProfile = { rivalProfileFromScreen = Screen.CONNECT; screen = Screen.RIVAL_PROFILE }
+                )
+
+                Screen.INTERNET -> InternetMatchScreen(
+                    state = internetState,
+                    matchId = internetMatchId,
+                    playerName = ui.localName.ifBlank { prefs.profileName },
+                    error = internetError,
+                    onCreateMatch = { customCode ->
+                        vm.setNetworkMode(NetworkMode.INTERNET)
+                        isHostMode = true
+                        vm.setIsHost(true)
+                        vm.internet.createMatch(customCode) { /* el código llega vía currentMatchId */ }
+                    },
+                    onJoinMatch = { code ->
+                        vm.setNetworkMode(NetworkMode.INTERNET)
+                        isHostMode = false
+                        vm.setIsHost(false)
+                        vm.internet.joinMatch(code)
+                    },
+                    onCancelCreate = { vm.internet.cancelCreate() },
+                    onCancelJoin = { vm.internet.cancelJoin() },
+                    tcpState = tcpState,
+                    tcpMatchId = tcpMatchId,
+                    tcpError = tcpError,
+                    onCreateTcp = { port ->
+                        vm.setNetworkMode(NetworkMode.TCP)
+                        isHostMode = true
+                        vm.setIsHost(true)
+                        vm.tcp.createMatch(port.toIntOrNull() ?: TcpBridgeNetwork.DEFAULT_PORT)
+                    },
+                    onJoinTcp = { ip, port ->
+                        vm.setNetworkMode(NetworkMode.TCP)
+                        isHostMode = false
+                        vm.setIsHost(false)
+                        vm.tcp.joinMatch("$ip:${port.ifBlank { TcpBridgeNetwork.DEFAULT_PORT.toString() }}")
+                    },
+                    // onBack: navegar a HOME SIN desconectar (la sala P2P persiste 12h)
+                    onBack = { screen = Screen.HOME },
+                    onFinishConnection = {
+                        vm.sendDisconnect()
+                        screen = Screen.HOME
+                    },
+                    initialTab = internetInitialTab
+                )
+
+                Screen.PROFILE -> LobbyScreen(
+                    lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,
+                    photoBase64 = prefs.profilePhotoBase64, history = history,
+                    profileSetupRequired = !prefs.profileConfigured,
+                    profileBio = prefs.profileBio,
+                    remoteProfile = remoteProfile,
+                    connected = netConnected,
+                    onViewRivalProfile = { rivalProfileFromScreen = screen; screen = Screen.RIVAL_PROFILE },
+                    continueLabel = when (profileNextScreen) {
+                        Screen.HOME -> if (!prefs.profileConfigured) "Guardar perfil y comenzar" else "Guardar cambios"
+                        Screen.CONNECT -> "Guardar perfil y conectar"
+                        Screen.ROOM -> "Continuar · configurar partida"
+                        else -> "Guardar perfil y continuar"
+                    },
+                    onContinue = continueFromProfile,
+                    onNameChange = { prefs.setProfileName(it); vm.setLocalName(it); vm.sendHello(); vm.sendProfile() },
+                    onBioChange = { prefs.setProfileBio(it) },
+                    onProfileSaved = { vm.sendProfile() },
+                    onReplay = { replayRecord = it; screen = Screen.REPLAY },
+                    onDeleteGame = { rec -> GameHistoryStore.remove(activity, rec.id); history = GameHistoryStore.load(activity) },
+                    onClearHistory = { GameHistoryStore.clear(activity); history = emptyList() },
+                    onImportGames = { records ->
+                        val imported = GameHistoryStore.importRecords(activity, records)
+                        history = GameHistoryStore.load(activity)
+                        imported
+                    },
+                    onPhotoCropped = { prefs.setProfilePhotoBase64(it); vm.sendProfile() },
+                    onBack = {
+                        screen = profileNextScreen
+                        profileNextScreen = Screen.HOME
+                    }
+                )
+
+                Screen.ROOM -> RoomScreen(
+                    lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,
+                    localPhotoBase64 = prefs.profilePhotoBase64,
+                    remoteProfile = remoteProfile,
+                    onViewRivalProfile = { rivalProfileFromScreen = screen; screen = Screen.RIVAL_PROFILE },
+                    onTimePick = { timeMs, inc -> vm.setTimeControl(timeMs, inc); if (ui.lobby.isHost) vm.sendLobbyConfig() },
+                    onColorPick = { color -> vm.setLocalColor(color) },
+                    onRandomColor = { vm.setRandomColor() },
+                    startInTournamentMode = roomTournament,
+                    isStartingGame = ui.isStartingGame,
+                    onConnect = {
+                        if (vm.networkMode != NetworkMode.INTERNET) {
+                            isHostMode = true
+                            vm.setIsHost(true)
+                            startHostListening()
+                        }
+                    },
+                    onStartGame = vm::startGameAsHost,
+                    onStartTournament = { games -> vm.startTournament(games, ui.lobby.timeMs, ui.lobby.incrementMs) },
+                    // Volver al inicio NO corta la sesión: el badge del Home debe
+                    // mostrar "Conectado" y desde ahi se finaliza con el boton propio.
+                    onBack = { screen = Screen.HOME; roomTournament = false }
+                )
+
+                Screen.REPLAY -> {
+                    val rec = replayRecord
+                    if (rec != null) ReplayScreen(
+                        rec,
+                        showCoordinates = prefs.showCoordinates,
+                        onBack = {
+                            screen = if (rec.gameType == com.bchess.android.data.GAME_TYPE_PRACTICE || rec.opponent.equals("Stockfish", true)) {
+                                Screen.PRACTICE
+                            } else {
+                                Screen.PROFILE
+                            }
+                        }
+                    )
+                    else LobbyScreen(
+                        lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,
+                        photoBase64 = prefs.profilePhotoBase64, history = history,
+                        remoteProfile = remoteProfile,
+                        connected = netConnected,
+                        profileBio = prefs.profileBio,
+                        onViewRivalProfile = { rivalProfileFromScreen = screen; screen = Screen.RIVAL_PROFILE },
+                        continueLabel = "Volver al perfil",
+                        onContinue = { screen = Screen.PROFILE },
+                        onNameChange = { prefs.setProfileName(it); vm.setLocalName(it); vm.sendHello(); vm.sendProfile() },
+                        onBioChange = { prefs.setProfileBio(it) },
+                        onProfileSaved = { vm.sendProfile() },
+                        onReplay = { replayRecord = it; screen = Screen.REPLAY },
+                        onDeleteGame = { r -> GameHistoryStore.remove(activity, r.id); history = GameHistoryStore.load(activity) },
+                        onClearHistory = { GameHistoryStore.clear(activity); history = emptyList() },
+                        onImportGames = { records ->
+                            val imported = GameHistoryStore.importRecords(activity, records)
+                            history = GameHistoryStore.load(activity)
+                            imported
+                        },
+                        onPhotoCropped = { prefs.setProfilePhotoBase64(it); vm.sendProfile() },
+                        onBack = { screen = connectReturnScreen }
+                    )
+                }
+
+                Screen.GAME -> GameScreen(
+                    ui = ui, isFullscreen = fullscreen, boardTheme = prefs.boardTheme,
+                    pieceSet = prefs.pieceSet,
+                    moveIndicators = prefs.moveIndicators,
+                    showCoordinates = prefs.showCoordinates,
+                    localPhotoBase64 = prefs.profilePhotoBase64,
+                    localNameOverride = prefs.profileName,
+                    remoteProfile = remoteProfile,
+                    onToggleFullscreen = { fullscreen = !fullscreen },
+                    onSquareTap = vm::onSquareTap,
+                    onClearSelection = vm::clearSelection,
+                    onTogglePause = vm::togglePause,
+                    onOfferDraw = vm::offerDraw,
+                    onAcceptDraw = { vm.respondDraw(true) },
+                    onRejectDraw = { vm.respondDraw(false) },
+                    onResign = vm::resign,
+                    onPromotion = vm::confirmPromotion,
+                    onCancelPromotion = vm::cancelPromotion,
+                    onToggleSound = { prefs.setSoundEnabled(!prefs.soundEnabled) },
+                    onTogglePremoveMode = vm::togglePremoveMode,
+                    onDisconnect = { fullscreen = false; vm.disconnect(); screen = Screen.HOME },
+                    onNewGameSame = { vm.requestNewGame("same") },
+                    onNewGameRandom = { vm.requestNewGame("random") },
+                    onTournamentNext = { vm.requestNewGame("tournament") },
+                    onBackToRoom = { vm.backToRoom() },
+                    onGameEndDismiss = { vm.dismissEndDialog() },
+                    showEndDialog = showEndDialog,
+                    onViewEndResult = { vm.showEndDialog() },
+                    onNewTournament = { screen = Screen.ROOM },
+                    onBackToHome = { fullscreen = false; screen = Screen.HOME },
+                    onBackToConnections = { fullscreen = false; screen = Screen.CONEXIONES },
+                    onReplayPgn = {
+                        // Get the last finished game record for replay
+                        val history = GameHistoryStore.load(activity)
+                        if (history.isNotEmpty()) {
+                            replayRecord = history[0]
+                            screen = Screen.REPLAY
+                        }
+                    },
+                )
+
+                Screen.SETTINGS -> Box(
+                    // Capa que consume toques sobrantes (sólo con partida detrás): no llegan al tablero oculto
+                    modifier = if (keepPractice) Modifier.fillMaxSize().pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
+                            }
+                        }
+                    } else Modifier
+                ) {
+                    SettingsScreen(
+                    prefs = prefs,
+                    onDisconnectBt = { try { vm.disconnect() } catch (_: Exception) {} },
+                    onOpenBtSettings = {
+                        try { activity.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
+                    },
+                    onExit = { activity.finish() },
+                    activity = activity,
+                    onBackToPractice = if (returnToPracticeFromSettings) {
+                        {
+                            returnToPracticeFromSettings = false
+                            screen = Screen.PRACTICE
+                        }
+                    } else {
+                        null
+                    },
+                    onBackToGame = if (ui.lobby.gameStarted && ui.gameEnd == null) {
+                        {
+                            fullscreen = true
+                            screen = Screen.GAME
+                        }
+                    } else {
+                        null
+                    },
+                    onPreviewSoundPack = { vm.sound.playPreview(it) }
+                    )
+                }
+
+                Screen.PRACTICE -> Unit
+
+                Screen.CONEXIONES -> ConnectionsHubScreen(
+                    connected = netConnected,
+                    networkModeName = when (vm.networkMode) {
+                        NetworkMode.INTERNET -> "Peer-to-Peer · Internet"
+                        NetworkMode.TCP -> "Red local / PC"
+                        else -> "Bluetooth"
+                    },
+                    isHost = ui.lobby.isHost,
+                    localName = ui.localName,
+                    remoteName = ui.remoteName,
+                    remoteProfile = remoteProfile,
+                    gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null,
+                    lobby = ui.lobby,
+                    onViewRivalProfile = { rivalProfileFromScreen = Screen.CONEXIONES; screen = Screen.RIVAL_PROFILE },
+                    onConfigureMatch = { screen = Screen.ROOM },
+                    onBackToGame = { fullscreen = true; screen = Screen.GAME },
+                    onFinishConnection = { vm.sendDisconnect(); screen = Screen.HOME },
+                    onCreateMatch = {
+                        vm.setNetworkMode(NetworkMode.BT)
+                        isHostMode = true
+                        vm.setIsHost(true)
+                        if (prefs.profileConfigured) {
+                            screen = Screen.CONNECT
+                            startHostListening()
+                        } else {
+                            profileNextScreen = Screen.CONNECT
+                            screen = Screen.PROFILE
+                        }
+                    },
+                    onSearchMatch = {
+                        vm.setNetworkMode(NetworkMode.BT)
+                        isHostMode = false
+                        vm.setIsHost(false)
+                        if (prefs.profileConfigured) {
+                            screen = Screen.CONNECT
+                            startGuestScanning()
+                        } else {
+                            profileNextScreen = Screen.CONNECT
+                            screen = Screen.PROFILE
+                        }
+                    },
+                    onPlayOnline = {
+                        internetInitialTab = "web"
+                        vm.setNetworkMode(NetworkMode.INTERNET)
+                        screen = Screen.INTERNET
+                    },
+                    onPlayLan = {
+                        internetInitialTab = "lan"
+                        screen = Screen.INTERNET
+                    },
+                    onTournamentHistory = {
+                        profileNextScreen = Screen.CONEXIONES
+                        screen = Screen.PROFILE
+                    },
+                    onStartTournament = { kind ->
+                        roomTournament = true
+                        when (kind) {
+                            "p2p" -> {
+                                internetInitialTab = "web"
+                                vm.setNetworkMode(NetworkMode.INTERNET)
+                                if (prefs.profileConfigured) screen = Screen.INTERNET
+                                else { profileNextScreen = Screen.INTERNET; screen = Screen.PROFILE }
+                            }
+                            "lan" -> {
+                                internetInitialTab = "lan"
+                                if (prefs.profileConfigured) screen = Screen.INTERNET
+                                else { profileNextScreen = Screen.INTERNET; screen = Screen.PROFILE }
+                            }
+                            else -> {
+                                vm.setNetworkMode(NetworkMode.BT)
+                                isHostMode = true
+                                vm.setIsHost(true)
+                                if (prefs.profileConfigured) {
+                                    screen = Screen.CONNECT
+                                    startHostListening()
+                                } else {
+                                    profileNextScreen = Screen.CONNECT
+                                    screen = Screen.PROFILE
+                                }
+                            }
+                        }
+                    },
+                    onBack = { screen = Screen.HOME }
+                )
+
+                Screen.RIVAL_PROFILE -> RivalProfileScreen(
+                    profile = remoteProfile?.takeUnless { it.name.isBlank() }
+                        ?: com.bchess.android.data.RemoteProfile(name = ui.remoteName.ifBlank { "Rival" }),
+                    prefs = prefs,
+                    onBack = {
+                        screen = rivalProfileFromScreen ?: Screen.HOME
+                        rivalProfileFromScreen = null
+                    },
+                    onReplayGame = { game ->
+                        replayRecord = GameRecord(
+                            id = "remote-${game.dateMs}-${game.moves}",
+                            dateMs = game.dateMs,
+                            opponent = game.opponent,
+                            result = game.result,
+                            localWon = game.won,
+                            localColorWhite = game.localColorWhite,
+                            timeLabel = game.timeLabel,
+                            movesSan = game.movesSan,
+                            pgn = game.pgn,
+                            finalFen = "",
+                            playerName = game.playerName,
+                            uciMoves = game.uciMoves
+                        )
+                        screen = Screen.REPLAY
+                    }
+                )
+            }
+
+            }
+
+            if (screen == Screen.HOME || screen == Screen.SETTINGS) {
+                UpdateFooter(
+                isEn = isEn,
+                currentVersion = updateManager.getCurrentVersion(),
+                latestVersion = updateManager.getLatestKnownVersion(),
+                updateState = updateState,
+                isDeferred = dismissedUpdateCode == (updateState as? UpdateState.UpdateAvailable)?.result?.remoteVersion?.versionCode,
+                onDefer = { dismissedUpdateCode = it.remoteVersion.versionCode },
+                onUpdate = { update ->
+                    dismissedUpdateCode = update.remoteVersion.versionCode
+                    update.apkUrl?.let { apkUrl ->
+                        updateScope.launch {
+                            val result = updateManager.downloadAndInstall(apkUrl, expectedSize = update.apkSize)
+                            if (result.isFailure) {
+                                withContext(Dispatchers.Main) {
+                                    android.widget.Toast.makeText(
+                                        activity,
+                                        "No se pudo instalar la actualización: ${result.exceptionOrNull()?.message ?: "error desconocido"}",
+                                        android.widget.Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+            }
+
+            if (!(screen == Screen.GAME && fullscreen) && screen != Screen.CONNECT && screen != Screen.ROOM) {
+                BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, onSelect = { target ->
+                    when (target) {
+                        Screen.HOME -> {
+                            fullscreen = false
+                            screen = Screen.HOME
+                        }
+                        Screen.PROFILE, Screen.REPLAY -> {
+                            fullscreen = false
+                            profileNextScreen = when (screen) {
+                                Screen.ROOM -> Screen.ROOM
+                                Screen.CONNECT -> Screen.CONNECT
+                                Screen.GAME -> Screen.GAME
+                                Screen.SETTINGS -> Screen.SETTINGS
+                                else -> Screen.HOME
+                            }
+                            screen = Screen.PROFILE
+                        }
+                        Screen.GAME -> {
+                            if (ui.lobby.gameStarted && ui.gameEnd == null) {
+                                fullscreen = true // vuelve a la partida en grande
+                                screen = Screen.GAME
+                            } else if (practiceInProgress) {
+                                // Partida contra Stockfish en curso: volver a ella
+                                fullscreen = false
+                                screen = Screen.PRACTICE
+                            }
+                        }
+                        Screen.CONEXIONES -> {
+                            fullscreen = false
+                            screen = Screen.CONEXIONES
+                        }
+                        Screen.SETTINGS -> {
+                            fullscreen = false
+                            screen = Screen.SETTINGS
+                        }
+                        else -> { /* ROOM not in bottom nav */ }
+                    }
+                }, gameEnabled = (ui.lobby.gameStarted && ui.gameEnd == null) || practiceInProgress)
+            }
+        }
+
+    }
+}
+
+@Composable
+private fun UpdateFooter(
+    isEn: Boolean,
+    currentVersion: com.bchess.android.data.VersionInfo,
+    latestVersion: com.bchess.android.data.VersionInfo,
+    updateState: UpdateState,
+    isDeferred: Boolean,
+    onDefer: (com.bchess.android.data.UpdateCheckResult) -> Unit,
+    onUpdate: (com.bchess.android.data.UpdateCheckResult) -> Unit
+) {
+    val available = (updateState as? UpdateState.UpdateAvailable)?.result
+    val latest = available?.remoteVersion ?: latestVersion
+    val status = when (updateState) {
+        UpdateState.Checking -> if (isEn) "Checking for updates…" else "Buscando actualizaciones…"
+        is UpdateState.Error -> if (isEn) "Last known" else "Última conocida"
+        else -> if (available != null) {
+            if (isEn) "Update available" else "Actualización disponible"
+        } else {
+            if (isEn) "Up to date" else "Al día"
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0E242C))
+            .border(1.dp, if (available != null) Color(0xFF2DD4BF) else Color(0xFF1E2A34))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(if (isEn) "Current ${currentVersion.versionName}" else "Actual ${currentVersion.versionName}", color = Color(0xFF8AA7AD), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "$status · ${latest.versionName}",
+                color = if (available != null) Color(0xFF5EEAD4) else Color(0xFF8AA7AD),
+                fontSize = 10.sp,
+                fontWeight = if (available != null) FontWeight.ExtraBold else FontWeight.Bold
+            )
+        }
+        if (available != null && !isDeferred) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    available.releaseName,
+                    modifier = Modifier.weight(1f), color = Color(0xFFD6F3EE), fontSize = 10.sp, maxLines = 1
+                )
+                Button(
+                    onClick = { onUpdate(available) },
+                    enabled = available.apkUrl != null,
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color(0xFFEDEEF0)),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                ) {
+                    Text(if (isEn) "Update" else "Actualizar", color = Color(0xFFF0FDFB), fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                }
+                TextButton(onClick = { onDefer(available) }) {
+                    Text(if (isEn) "Not now" else "Ahora no", color = Color(0xFF8AA7AD), fontSize = 10.sp)
+                }
+            }
+        } else if (available != null && isDeferred) {
+            Text(
+                if (isEn) "Update postponed · Ajustes → Actualizaciones" else "Actualización pospuesta · Ajustes → Actualizaciones",
+                color = Color(0xFF5EEAD4), fontSize = 10.sp, fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+private data class NavEntry(val screen: Screen, val labelEs: String, val labelEn: String, val icon: ImageVector)
+
+@Composable
+private fun BottomNav(current: Screen, isEn: Boolean, gameEnabled: Boolean, onSelect: (Screen) -> Unit) {
+    val entries = listOf(
+        NavEntry(Screen.HOME, "Inicio", "Home", Icons.Filled.Home),
+        NavEntry(Screen.GAME, "Partida", "Game", Icons.Filled.PlayArrow),
+        NavEntry(Screen.CONEXIONES, "Conexiones", "Link", Icons.Filled.Link),
+        NavEntry(Screen.PROFILE, "Perfil", "Profile", Icons.Filled.Person),
+        NavEntry(Screen.SETTINGS, "Ajustes", "Settings", Icons.Filled.Settings)
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(NavLine))
+        Row(
+            modifier = Modifier.fillMaxWidth().background(NavBg).padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            entries.forEach { entry ->
+                val active = current == entry.screen
+                val enabled = entry.screen != Screen.GAME || gameEnabled
+                Column(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(if (active) Color(0xFF1C232D) else Color.Transparent)
+                        .clickable(enabled = enabled) { onSelect(entry.screen) }
+                        .padding(vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    val tint = when {
+                        active -> NavGold
+                        enabled -> NavMuted
+                        else -> NavMuted.copy(alpha = 0.35f)
+                    }
+                    Icon(entry.icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+                    Text(if (isEn) entry.labelEn else entry.labelEs, color = tint, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+        }
+    }
+}
