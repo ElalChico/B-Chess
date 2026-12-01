@@ -235,15 +235,23 @@ class UpdateManager private constructor(context: Context) {
                 isPrerelease = false
             )
             lastCheckResult = if (result.hasUpdate) result else null
-            // No pisar el estado de una descarga/instalación en curso: si no, el temporizador
-            // silencioso de Ajustes (90 s) devolvería la UI a "Actualización disponible"
-            // mientras el instalador sigue trabajando. Se comprueba el estado además del
-            // candado por si un chequeo concurrente lo liberó a mitad de la transferencia.
-            val st = _updateState.value
-            if (!transferInProgress &&
-                st !is UpdateState.Downloading && st !is UpdateState.Downloaded && st !is UpdateState.Installing
-            ) {
-                _updateState.value = if (result.hasUpdate) UpdateState.UpdateAvailable(result) else UpdateState.UpToDate
+            // Siempre actualizar el estado cuando hay novedad: si la transferencia no está en curso,
+            // marcamos UpdateAvailable o UpToDate según corresponda. Si hay transferencia en curso,
+            // dejamos el estado intacto para no interferir con la instalación.
+            if (!transferInProgress) {
+                // Si el resultado tiene actualización, siempre marcamos UpdateAvailable paraforzar
+                // que la UI muestre el botón, aunque el estado anterior fuera UpToDate.
+                if (result.hasUpdate) {
+                    _updateState.value = UpdateState.UpdateAvailable(result)
+                } else {
+                    // Sin novedad: mantener o restaurar UpToDate
+                    if (_updateState.value !is UpdateState.Downloading &&
+                        _updateState.value !is UpdateState.Downloaded &&
+                        _updateState.value !is UpdateState.Installing
+                    ) {
+                        _updateState.value = UpdateState.UpToDate
+                    }
+                }
             }
             return Result.success(result)
         } catch (e: Exception) {
