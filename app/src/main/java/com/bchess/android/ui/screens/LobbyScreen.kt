@@ -413,36 +413,7 @@ fun LobbyScreen(
             }
         }
 
-        // Bio / Descripción
-        SectionLabel("DESCRIPCIÓN / BIO")
-        OutlinedTextField(
-            value = bioText,
-            onValueChange = {
-                if (it.length <= 160) {
-                    bioText = it
-                    onBioChange(it)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            maxLines = 3,
-            shape = RoundedCornerShape(12.dp),
-            label = { Text("Tu descripción", color = Muted) },
-            placeholder = { Text("Ej.: Maestro de ritmos rápidos, me gusta el juego posicional…", color = Muted) },
-            supportingText = { Text("${bioText.length}/160", color = Muted) },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Text1, unfocusedTextColor = Text1,
-                cursorColor = Gold, focusedBorderColor = Gold, unfocusedBorderColor = Line2,
-                focusedContainerColor = Color(0xFF0F141B), unfocusedContainerColor = Color(0xFF0F141B)
-            )
-        )
-        Text(
-            "Añade una frase sobre ti; la verán tus rivales en tu perfil compartido.",
-            color = Muted,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(start = 4.dp)
-        )
-
-        // Name field
+        // Name field (moved before bio)
         SectionLabel("NOMBRE DEL PERFIL")
         var hasChanges by remember { mutableStateOf(false) }
         OutlinedTextField(
@@ -475,6 +446,35 @@ fun LobbyScreen(
         if (hasChanges && nameText.isNotBlank()) {
             Text("Nombre guardado automáticamente", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
         }
+
+        // Bio / Descripción (moved after name)
+        SectionLabel("DESCRIPCIÓN / BIO")
+        OutlinedTextField(
+            value = bioText,
+            onValueChange = {
+                if (it.length <= 160) {
+                    bioText = it
+                    onBioChange(it)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 3,
+            shape = RoundedCornerShape(12.dp),
+            label = { Text("Tu descripción", color = Muted) },
+            placeholder = { Text("Ej.: Maestro de ritmos rápidos, me gusta el juego posicional…", color = Muted) },
+            supportingText = { Text("${bioText.length}/160", color = Muted) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Text1, unfocusedTextColor = Text1,
+                cursorColor = Gold, focusedBorderColor = Gold, unfocusedBorderColor = Line2,
+                focusedContainerColor = Color(0xFF0F141B), unfocusedContainerColor = Color(0xFF0F141B)
+            )
+        )
+        Text(
+            "Añade una frase sobre ti; la verán tus rivales en tu perfil compartido.",
+            color = Muted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(start = 4.dp)
+        )
 
         // Botón principal: solo dentro del engranaje (edición)
         val canContinue = nameText.isNotBlank() && (!profileSetupRequired || photoBase64.isNotBlank())

@@ -1407,6 +1407,7 @@ private fun PracticeGameStatus(
         gameEnd != null -> gameEnd.message
         paused -> "Partida en pausa"
         sideToMove == perspective -> null
+        thinking -> null  // Mantener sin mensaje para no afectar el layout del tablero
         else -> "Turno de Stockfish"
     }
     if (message == null && error == null) return
