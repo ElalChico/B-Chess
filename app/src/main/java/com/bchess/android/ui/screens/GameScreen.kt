@@ -60,6 +60,7 @@ fun GameScreen(
     moveIndicators: Boolean = true,
     showCoordinates: Boolean = true,
     localPhotoBase64: String = "",
+    localNameOverride: String = "", // nombre local fiable desde prefs (evita duplicados en invitado)
     remoteProfile: com.bchess.android.data.RemoteProfile? = null,
     onToggleFullscreen: () -> Unit,
     onSquareTap: (Int) -> Unit,
@@ -203,9 +204,9 @@ fun GameScreen(
             )
         }
 
-        // Tu barra abajo (con reloj, menú y opciones)
+        // Tu barra abajo (con reloj, menú y opciones) — usa localNameOverride (desde prefs) como fuente principal para evitar duplicados en invitado
         StackedBar(
-            name = ui.localName.ifBlank { "Jugador" },
+            name = localNameOverride.ifBlank { ui.localName.ifBlank { "Jugador" } },
             isYou = true,
             isTurn = ui.snapshot.sideToMove == ui.localColor,
             clockMs = localClockMs,

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.EmojiEvents
 import com.bchess.android.data.GameRecord
 import com.bchess.android.data.GameHistoryStore
 import com.bchess.android.data.LobbyState
@@ -260,11 +261,6 @@ fun LobbyScreen(
         photoError?.let {
             Text(it, color = Color(0xFFFF6B6B), fontSize = 12.sp)
         }
-        if (!profileSetupRequired) {
-            TextButton(onClick = onBack, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
-                Text("← Volver al inicio", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (profileSetupRequired) "Crea tu perfil" else "Perfil", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Text1)
@@ -304,14 +300,6 @@ fun LobbyScreen(
                 }
             }
         }
-        Text(
-            if (profileSetupRequired) "Paso 1 de 3 · El rival reconocerá tu nombre y foto."
-            else if (remoteName.isBlank()) "Foto, nombre e historial. Conecta para jugar."
-            else "Rival: $remoteName · abre la sala para jugar.",
-            color = Muted,
-            fontSize = 12.sp
-        )
-
         if (!profileSetupRequired && connected && remoteProfile != null) {
             Box(
                 modifier = Modifier
@@ -1280,15 +1268,6 @@ private fun HistoryItem(rec: GameRecord, onReplay: () -> Unit, onDelete: () -> U
         }
     }
 
-    // Rol local en la partida: Anfitrión (principal) / Invitado.
-    // Null = práctica vs IA o partida importada sin rol conocido.
-    val roleLabel = when (rec.localIsHost) {
-        true -> "Anfitrión"
-        false -> "Invitado"
-        null -> null
-    }
-    val roleColor = if (rec.localIsHost == true) Gold else Color(0xFF8B96A5)
-
     // Color con el que se jugó (chips con color, como en Desktop)
     val sideLabel = if (rec.localColorWhite) "Blancas" else "Negras"
     val sideColor = if (rec.localColorWhite) Color(0xFF58A6FF) else Color(0xFFA371F7)
@@ -1358,16 +1337,27 @@ private fun HistoryItem(rec: GameRecord, onReplay: () -> Unit, onDelete: () -> U
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Resultado local en grande
-                Text(
-                    localResultLabel,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = localResultColor,
-                    modifier = Modifier.padding(end = 8.dp)
-                )
+                // Resultado local en grande con icono de victoria
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        localResultLabel,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = localResultColor
+                    )
+                    if (rec.localWon == true) {
+                        Icon(
+                            imageVector = Icons.Outlined.EmojiEvents,
+                            contentDescription = "Victoria",
+                            tint = Green,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
                 HistoryChip(resultLabel, resultColor)
-                if (roleLabel != null) HistoryChip(roleLabel, roleColor)
                 HistoryChip(sideLabel, sideColor)
             }
             // Fila 2: Motivo de fin (si existe)
@@ -1387,6 +1377,7 @@ private fun HistoryItem(rec: GameRecord, onReplay: () -> Unit, onDelete: () -> U
                 maxLines = 1
             )
         }
+        Spacer(Modifier.width(8.dp))
         IconButton(onClick = onReplay, modifier = Modifier.size(30.dp)) {
             Icon(
                 imageVector = Icons.Default.PlayArrow,

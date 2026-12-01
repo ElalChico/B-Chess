@@ -29,12 +29,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddCircle
+import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -86,6 +88,7 @@ fun ConnectionsHubScreen(
     remoteName: String,
     remoteProfile: RemoteProfile?,
     gameInProgress: Boolean,
+    lobby: com.bchess.android.data.LobbyState = com.bchess.android.data.LobbyState(),
     onViewRivalProfile: () -> Unit,
     onConfigureMatch: () -> Unit,
     onBackToGame: () -> Unit,
@@ -143,55 +146,49 @@ fun ConnectionsHubScreen(
                 onFinishConnection = onFinishConnection
             )
         } else {
-            // ===== BLUETOOTH =====
-            SectionLabel("BLUETOOTH")
+            // ===== CONEXIONES =====
+            SectionLabel("CONEXIONES")
 
-            // ===== Acción principal: crear partida =====
+            // ===== Bluetooth (prioridad alta) =====
             BigAction(
-                icon = Icons.Outlined.AddCircle,
-                title = "Crear sala",
-                subtitle = "Bluetooth · sé anfitrión y comparte la conexión",
+                icon = Icons.Outlined.Bluetooth,
+                title = "Bluetooth",
+                subtitle = if (connected) {
+                    "Conectado · ${if (lobby.isHost) "Anfitrión" else "Invitado"}"
+                } else {
+                    "Sé anfitrión o únete a una sala cercana"
+                },
                 accent = Green,
                 filled = true,
-                onClick = onCreateMatch
-            )
-
-            // ===== Acción secundaria: unirse =====
-            BigAction(
-                icon = Icons.Outlined.Groups,
-                title = "Unirme a una sala",
-                subtitle = "Bluetooth · busca al anfitrión cercano",
-                accent = ScreenText,
-                filled = false,
-                onClick = onSearchMatch
-            )
-
-            // ===== Otros transportes =====
-            SectionLabel("OTROS TRANSPORTES")
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = CardShape,
-                color = Card,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
-            ) {
-                Column {
-                    ListRow(
-                        icon = Icons.Outlined.Link,
-                        accent = Blue,
-                        title = "Peer-to-Peer · Internet",
-                        subtitle = "Juega a distancia con un código de sala",
-                        onClick = onPlayOnline
-                    )
-                    HorizontalDivider(color = LineSoft)
-                    ListRow(
-                        icon = Icons.Outlined.Computer,
-                        accent = Gold,
-                        title = "PC · Red local",
-                        subtitle = "Cross-play con B-Chess Desktop (IP:puerto)",
-                        onClick = onPlayLan
-                    )
+                onClick = {
+                    if (connected) {
+                        // Si ya está conectado, dirige a configurar partida o volver a juego
+                        if (gameInProgress) onBackToGame() else onConfigureMatch()
+                    } else {
+                        // Si no está conectado, iniciar proceso de conexión
+                        onCreateMatch()
+                    }
                 }
-            }
+            )
+
+            // ===== Peer-to-Peer (Internet) =====
+            ListRow(
+                icon = Icons.Outlined.Public,
+                accent = Blue,
+                title = "Peer-to-Peer",
+                subtitle = "Juega en línea con un código de sala",
+                onClick = onPlayOnline
+            )
+
+            // ===== Red local / PC =====
+            HorizontalDivider(color = LineSoft)
+            ListRow(
+                icon = Icons.Outlined.Lan,
+                accent = Gold,
+                title = "Red local",
+                subtitle = "Cross-play con B-Chess Desktop (IP:puerto)",
+                onClick = onPlayLan
+            )
 
             // ===== Torneos =====
             SectionLabel("TORNEOS")

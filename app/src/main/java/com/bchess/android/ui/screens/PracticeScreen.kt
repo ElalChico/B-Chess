@@ -1412,7 +1412,6 @@ private fun PracticeGameStatus(
     val message = when {
         gameEnd != null -> gameEnd.message
         paused -> "Partida en pausa"
-        thinking -> "Stockfish está pensando…"
         sideToMove == perspective -> null
         else -> "Turno de Stockfish"
     }
@@ -1426,17 +1425,14 @@ private fun PracticeGameStatus(
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
             if (message != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        message,
-                        color = if (gameEnd != null) PracticeGold else PracticeText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1
-                    )
-                    if (thinking) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PracticeGold)
-                }
+                Text(
+                    message,
+                    color = if (gameEnd != null) PracticeGold else PracticeText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1
+                )
             }
             if (error != null) {
                 Text(error, color = PracticeRed, fontSize = 10.sp, maxLines = 2)
