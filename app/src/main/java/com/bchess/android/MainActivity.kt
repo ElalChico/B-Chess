@@ -314,8 +314,12 @@ class MainActivity : ComponentActivity() {
         val engineManager = remember { LocalChessEngine.getInstance(activity) }
         val updateState by updateManager.updateState.collectAsStateWithLifecycle()
         var dismissedUpdateCode by remember { mutableStateOf<Long?>(null) }
-        LaunchedEffect(Unit) {
-            updateScope.launch { updateManager.checkForUpdate() }
+        // Se vuelve a comprobar la actualización cada vez que el usuario llega a la pantalla principal (Home),
+        // para que la animación y el estado "Actualización disponible" siempre estén sincronizados.
+        LaunchedEffect(screen) {
+            if (screen == Screen.HOME) {
+                updateScope.launch { updateManager.checkForUpdate() }
+            }
         }
 
         Column(Modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
