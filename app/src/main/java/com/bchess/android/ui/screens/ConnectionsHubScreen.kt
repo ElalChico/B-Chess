@@ -475,7 +475,7 @@ private fun TournamentConnectionDialog(
                     )
                 }
                 ChoiceRow(Icons.Outlined.AddCircle, Green, "Bluetooth", "Dispositivos cercanos") { onSelect("bt") }
-                ChoiceRow(Icons.Outlined.Link, Blue, "Peer-to-Peer", "Internet con código de sala") { onSelect("p2p") }
+                ChoiceRow(Icons.Outlined.Public, Blue, "Peer-to-Peer", "Internet con código de sala") { onSelect("p2p") }
                 ChoiceRow(Icons.Outlined.Computer, Gold, "Red local / PC", "IP:puerto") { onSelect("lan") }
                 TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text("Cancelar", color = ScreenMuted, fontSize = 13.sp)
