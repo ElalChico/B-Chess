@@ -349,6 +349,7 @@ class MainActivity : ComponentActivity() {
                     sound = vm.sound,
                     onReplay = { record ->
                         replayRecord = record
+                        replayReturnScreen = Screen.PRACTICE
                         screen = Screen.REPLAY
                     },
                     onGameStateChange = { practiceInProgress = it }
@@ -463,7 +464,7 @@ class MainActivity : ComponentActivity() {
                     onNameChange = { prefs.setProfileName(it); vm.setLocalName(it); vm.sendHello(); vm.sendProfile() },
                     onBioChange = { prefs.setProfileBio(it) },
                     onProfileSaved = { vm.sendProfile() },
-                    onReplay = { rec, onBack -> replayRecord = rec; replayReturnScreen = screen; screen = Screen.REPLAY },
+                    onReplay = { rec -> replayRecord = rec; replayReturnScreen = Screen.PROFILE; screen = Screen.REPLAY },
                     onDeleteGame = { rec -> GameHistoryStore.remove(activity, rec.id); history = GameHistoryStore.load(activity) },
                     onClearHistory = { GameHistoryStore.clear(activity); history = emptyList() },
                     onImportGames = { records ->
@@ -520,7 +521,7 @@ class MainActivity : ComponentActivity() {
                         onNameChange = { prefs.setProfileName(it); vm.setLocalName(it); vm.sendHello(); vm.sendProfile() },
                         onBioChange = { prefs.setProfileBio(it) },
                         onProfileSaved = { vm.sendProfile() },
-                        onReplay = { rec, onBack -> replayRecord = rec; replayReturnScreen = screen; screen = Screen.REPLAY },
+                        onReplay = { rec -> replayRecord = rec; replayReturnScreen = Screen.PROFILE; screen = Screen.REPLAY },
                         onDeleteGame = { r -> GameHistoryStore.remove(activity, r.id); history = GameHistoryStore.load(activity) },
                         onClearHistory = { GameHistoryStore.clear(activity); history = emptyList() },
                         onImportGames = { records ->
@@ -569,6 +570,7 @@ class MainActivity : ComponentActivity() {
                         val history = GameHistoryStore.load(activity)
                         if (history.isNotEmpty()) {
                             replayRecord = history[0]
+                            replayReturnScreen = Screen.CONEXIONES
                             screen = Screen.REPLAY
                         }
                     },
