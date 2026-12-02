@@ -287,7 +287,7 @@ fun SettingsScreen(
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Warning, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(14.dp))
+                        Text("!", color = Color(0xFFFF6B6B), fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                         Text(
                             if (isEn) "Warning: Cannot change clock during game" else "¡Advertencia!: No se puede cambiar el reloj durante la partida",
                             color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, fontSize = 11.sp
