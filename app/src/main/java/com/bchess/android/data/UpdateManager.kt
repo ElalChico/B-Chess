@@ -117,52 +117,126 @@ class UpdateManager private constructor(context: Context) {
 
     /**
      * Verifica si hay actualización disponible en GitHub
+     *
+     * Estrategia anti-rate-limit (sin token en el APK):
+     * 1. Cache local 24h: solo 1 petición real/día por dispositivo.
+     * 2. ETag + If-None-Match: si no hay cambios, GitHub devuelve 304
+     *    (Not Modified) que **NO consume cuota** de la API pública.
+     * 3. Si 403/429 (rate limit) → usa versión cacheada y reintenta mañana.
      */
     suspend fun checkForUpdate(quiet: Boolean = false): Result<UpdateCheckResult> {
-        // Auto-sanación: si el bandeja no está en una transferencia real, libera el candado
-        // (evita quedar bloqueado si una descarga se interrumpió de forma inesperada).
+        // Auto-sanación: si el estado no es una transferencia real, libera el candado
         val st = _updateState.value
         if (st !is UpdateState.Downloading && st !is UpdateState.Downloaded && st !is UpdateState.Installing) {
             transferInProgress = false
-            // Limpia APKs de actualizaciones que quedaran de sesiones anteriores
             cleanupStaleDownloads()
         }
-        // Nunca pisar el estado de una transferencia en curso con "Buscando…"
         if (!quiet && !transferInProgress) _updateState.value = UpdateState.Checking
+
+        // ---------- 1) Rate-limit local: 1 petición real / 24 h ----------
+        val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
+        val lastCheckMs = prefs.getLong("last_check_ms", 0L)
+        val now = System.currentTimeMillis()
+        val cachedEtag = prefs.getString("releases_etag", "")
+        val cachedResultJson = prefs.getString("last_check_result_json", "")
+
+        // Si ya chequeamos hace <24h y tenemos caché, úsala SIN llamar a la red
+        if (now - lastCheckMs < TimeUnit.DAYS.toMillis(1) && cachedResultJson.isNotBlank()) {
+            Log.d("UpdateManager", "Usando cache local (<24h), sin petición a GitHub")
+            return try {
+                val cached = parseReleaseJson(cachedResultJson, quiet)
+                if (cached.isSuccess) cont?.resume(cached)
+                cached
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+        // ---------- 2) Petición condicional con ETag ----------
         return suspendCoroutine { cont ->
             val request = Request.Builder()
                 .url(apiUrl)
                 .header("Accept", "application/vnd.github.v3+json")
                 .header("User-Agent", "B-Chess-Android")
+                .header("If-None-Match", cachedEtag)   // ← clave: 304 = sin cuota
                 .build()
 
             client.newCall(request).enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    Log.e("UpdateManager", "checkForUpdate failed", e)
-                    if (!quiet) _updateState.value = UpdateState.Error(e.message ?: "Error de red")
-                    cont.resume(Result.failure(e))
+                    Log.e("UpdateManager", "checkForUpdate network failure", e)
+                    // Red caída → usa cache si existe
+                    if (cachedResultJson.isNotBlank()) {
+                        try { cont.resume(parseReleaseJson(cachedResultJson, quiet)) }
+                        catch (_: Exception) { cont.resume(Result.failure(e)) }
+                    } else {
+                        if (!quiet) _updateState.value = UpdateState.Error(e.message ?: "Error de red")
+                        cont.resume(Result.failure(e))
+                    }
                 }
 
                 override fun onResponse(call: Call, response: Response) {
                     try {
-                        if (!response.isSuccessful) {
-                            if (!quiet) _updateState.value = UpdateState.Error("HTTP ${response.code}")
-                            cont.resume(Result.failure(Exception("HTTP ${response.code}")))
-                        } else {
-                            val json = response.body?.string() ?: "{}"
-                            response.close()
-                            val result = parseReleaseJson(json, quiet)
-                            if (result.isSuccess) {
-                                ctx.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putLong("last_auto_check_ms", System.currentTimeMillis())
+                        when (response.code) {
+                            200 -> {
+                                val json = response.body?.string() ?: "{}"
+                                val newEtag = response.header("ETag") ?: ""
+                                response.close()
+
+                                // Guarda ETag + JSON + timestamp
+                                prefs.edit()
+                                    .putString("releases_etag", newEtag)
+                                    .putString("last_check_result_json", json)
+                                    .putLong("last_check_ms", now)
                                     .apply()
+
+                                val result = parseReleaseJson(json, quiet)
+                                if (result.isSuccess) {
+                                    prefs.edit().putLong("last_auto_check_ms", now).apply()
+                                }
+                                cont.resume(result)
                             }
-                            cont.resume(result)
+
+                            304 -> {
+                                // Sin cambios: actualiza timestamp y usa cache
+                                Log.d("UpdateManager", "304 Not Modified — usando cache")
+                                response.close()
+                                prefs.edit().putLong("last_check_ms", now).apply()
+                                if (cachedResultJson.isNotBlank()) {
+                                    cont.resume(parseReleaseJson(cachedResultJson, quiet))
+                                } else {
+                                    // Primera vez que vemos 304 sin cache (raro): fuerza refresh
+                                    checkForUpdate(quiet).also { cont.resume(it) }
+                                }
+                            }
+
+                            403, 429 -> {
+                                // Rate limit GitHub: usa cache y no molestes al usuario
+                                Log.w("UpdateManager", "Rate limit (${response.code}) — usando cache")
+                                response.close()
+                                prefs.edit().putLong("last_check_ms", now).apply()
+                                if (cachedResultJson.isNotBlank()) {
+                                    cont.resume(parseReleaseJson(cachedResultJson, quiet))
+                                } else {
+                                    if (!quiet) _updateState.value = UpdateState.Error("Límite de consultas GitHub")
+                                    cont.resume(Result.failure(Exception("Rate limit: ${response.code}")))
+                                }
+                            }
+
+                            else -> {
+                                Log.e("UpdateManager", "checkForUpdate HTTP ${response.code}")
+                                response.close()
+                                // En error genérico, intenta cache
+                                if (cachedResultJson.isNotBlank()) {
+                                    cont.resume(parseReleaseJson(cachedResultJson, quiet))
+                                } else {
+                                    if (!quiet) _updateState.value = UpdateState.Error("HTTP ${response.code}")
+                                    cont.resume(Result.failure(Exception("HTTP ${response.code}")))
+                                }
+                            }
                         }
                     } catch (e: Exception) {
                         Log.e("UpdateManager", "checkForUpdate parsing failed", e)
-                        _updateState.value = UpdateState.Error(e.message ?: "Error parseando")
+                        if (!quiet) _updateState.value = UpdateState.Error(e.message ?: "Error parseando")
                         cont.resume(Result.failure(e))
                     }
                 }
