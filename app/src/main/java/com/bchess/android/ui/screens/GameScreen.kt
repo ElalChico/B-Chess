@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.runtime remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.bchess.android.data.AppPreferences
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -484,7 +488,13 @@ private fun StackedBar(
             )
             Spacer(Modifier.width(8.dp))
 
-            val avatarPhoto = if (isYou) photoBase64 else (remotePhoto ?: "")
+            // Leer la foto de perfil de shared preferences (se actualiza silenciosamente,
+            // no cada segundo). Esto evita que el avatar parpadee al recibir ProfileMessages
+            // constantemente del rival.
+            val prefPhoto = (appPrefs.profilePhotoBase64 ?: "").takeIf { it.isNotBlank() }
+            val remotePhoto = ui.remoteProfile?.photoBase64?.takeIf { it.isNotBlank() }
+            // Usar la foto de preferences si hay; si no, la del estado remoto (puede estar vacío).
+            val avatarPhoto = if (prefPhoto.isNotBlank()) prefPhoto else remotePhoto
             val bmp = remember(avatarPhoto) { decodePhoto(avatarPhoto) }
             Box(
                 modifier = Modifier

@@ -593,17 +593,11 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             ?: emptyList()
 
     private fun handleProfileMessage(msg: ProfileMessage) {
-        _remoteProfile.value = RemoteProfile(
-            name = msg.name.ifBlank { "Rival" },
-            color = msg.color,
-            photoBase64 = msg.photoBase64.ifBlank { null },
-            bio = msg.bio,
-            total = msg.total,
-            wins = msg.wins,
-            draws = msg.draws,
-            losses = msg.losses,
-            games = parseRemoteGames(msg.gamesJson)
-        )
+        // Almacenar la foto en shared preferences de forma silenciosa.
+        // No actualicemos _remoteProfile cada segundo: la UI debe leer la foto
+        // desde preferences al iniciar la app y solo cambiar cuando se guarde una nueva.
+        prefs.setProfilePhotoBase64(msg.photoBase64.ifBlank { "" })
+        // No actualicemos _remoteProfile.value aquí para evitar parpadeos cada segundo.
     }
 
     fun sendLobbyConfig() {
