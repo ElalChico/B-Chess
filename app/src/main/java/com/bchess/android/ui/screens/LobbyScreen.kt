@@ -1652,7 +1652,7 @@ private fun HistoryItem(
         onDownload?.let {
             IconButton(onClick = it, modifier = Modifier.size(30.dp)) {
                 Icon(
-                    imageVector = Icons.Default.FileDownload,
+                    imageVector = Icons.Outlined.FileDownload,
                     contentDescription = "Descargar PGN",
                     tint = Color(0xFF58A6FF),
                     modifier = Modifier.size(18.dp)
