@@ -57,7 +57,7 @@ App de ajedrez simple y directa para partidas entre dos dispositivos. Un móvil 
 
 Creado por **[Elal Chico](https://github.com/ElalChico)**.
 
-Desarrollador autodidacta | Hacking ético & software libre | Comprometido con la justicia, el antiespecismo y la tecnología al servicio de la crítica social.
+Hacking ético & OpenSource | Soberanía tecnológica al alcance de todos: herramientas propias, sin ataduras ni permisos ocultos | Comprometido con la justicia, el antiespecismo y el conocimiento al servicio de la crítica social.
 
 [![Perfil de GitHub](https://img.shields.io/badge/GitHub-ElalChico-181717?style=for-the-badge&logo=github)](https://github.com/ElalChico)
 
