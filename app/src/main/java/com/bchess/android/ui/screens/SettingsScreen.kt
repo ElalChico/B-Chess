@@ -286,14 +286,12 @@ fun SettingsScreen(
                         .padding(8.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(androidx.compose.material.icons.Icons.WarningOutline, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Warning, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(14.dp))
                         Text(
                             if (isEn) "Warning: Cannot change clock during game" else "¡Advertencia!: No se puede cambiar el reloj durante la partida",
                             color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, fontSize = 11.sp
                         )
-                        Button(
-                            onClick = { /* dismiss */ }),
                     }
                 }
             }
@@ -505,24 +503,24 @@ private fun ActionRow(title: String, subtitle: String, danger: Boolean = false, 
 }
 
 @Composable
-private fun Stepper(label: String, value: Int, min: Int, max: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+private fun Stepper(label: String, value: Int, min: Int, max: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Int) -> Unit) {
     Column(modifier.background(Card2, RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 10.sp, color = Muted, fontWeight = FontWeight.SemiBold)
+        Text(label, fontSize = 10.sp, color = if (enabled) Muted else Muted.copy(alpha = 0.4f), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallBtn("−") { if (value > min) onChange(value - 1) }
-            Text("$value", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Text1)
-            SmallBtn("+") { if (value < max) onChange(value + 1) }
+            SmallBtn("−", enabled) { if (value > min) onChange(value - 1) }
+            Text("$value", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (enabled) Text1 else Text1.copy(alpha = 0.4f))
+            SmallBtn("+", enabled) { if (value < max) onChange(value + 1) }
         }
     }
 }
 
 @Composable
-private fun SmallBtn(text: String, onClick: () -> Unit) {
+private fun SmallBtn(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(30.dp).background(Color(0xFF10151C), RoundedCornerShape(8.dp)).border(1.dp, Line2, RoundedCornerShape(8.dp)).clickable { onClick() },
+        Modifier.size(30.dp).background(Color(0xFF10151C), RoundedCornerShape(8.dp)).border(1.dp, Line2, RoundedCornerShape(8.dp)).clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Text1, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+    ) { Text(text, color = if (enabled) Text1 else Text1.copy(alpha = 0.35f), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
 }
 
 @Composable

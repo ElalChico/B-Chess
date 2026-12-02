@@ -18,6 +18,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -767,7 +768,7 @@ class MainActivity : ComponentActivity() {
             }
 
             if (!(screen == Screen.GAME && fullscreen) && screen != Screen.CONNECT && screen != Screen.ROOM) {
-                BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, onSelect = { target ->
+                BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {
                             fullscreen = false
@@ -901,7 +902,7 @@ private fun UpdateFooter(
 private data class NavEntry(val screen: Screen, val labelEs: String, val labelEn: String, val icon: ImageVector)
 
 @Composable
-private fun BottomNav(current: Screen, isEn: Boolean, gameEnabled: Boolean, onSelect: (Screen) -> Unit) {
+private fun BottomNav(current: Screen, isEn: Boolean, gameEnabled: Boolean, gameInProgress: Boolean, onSelect: (Screen) -> Unit) {
     val entries = listOf(
         NavEntry(Screen.HOME, "Inicio", "Home", Icons.Filled.Home),
         NavEntry(Screen.GAME, "Partida", "Game", Icons.Filled.PlayArrow),
@@ -918,13 +919,6 @@ private fun BottomNav(current: Screen, isEn: Boolean, gameEnabled: Boolean, onSe
             entries.forEach { entry ->
                 val active = current == entry.screen
                 val enabled = entry.screen != Screen.GAME || gameEnabled
-                var gameInProgress by remember { mutableStateOf(false) }
-                // Detectar si hay una partida activa para mostrar indicador
-                LaunchedEffect(entry.screen) {
-                    if (entry.screen == Screen.GAME) {
-                        gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null
-                    }
-                }
                 Column(
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                         .background(if (active) Color(0xFF1C232D) else Color.Transparent)
