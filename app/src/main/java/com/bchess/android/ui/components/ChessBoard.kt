@@ -7,10 +7,11 @@ package com.bchess.android.ui.components
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +38,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
@@ -116,6 +116,10 @@ internal fun displayToSquare(row: Int, col: Int, perspective: ChessColor): Int =
 /**
  * Tablero cuadrado: las piezas se dibujan con los SVG oficiales; al pulsar una
  * casilla se invoca [onSquareTap] con el índice 0..63 (0 = a1).
+ *
+ * El arrastre de piezas se gestiona con detectDragGestures y los toques simples
+ * con detectTapGestures dentro del mismo pointerInput del Layout, por encima
+ * de los BoardSquare, para que no haya conflicto de consumo de gestos.
  */
 @Composable
 fun ChessBoard(
@@ -139,6 +143,22 @@ fun ChessBoard(
             .then(
                 if (interactionEnabled) {
                     Modifier.pointerInput(perspective, snapshot) {
+                        // 1) detectTapGestures para toques simples (pieza -> casilla)
+                        detectTapGestures { offset ->
+                            val cell = size.width / 8f
+                            val row = (offset.y / cell).toInt().coerceIn(0, 7)
+                            val col = (offset.x / cell).toInt().coerceIn(0, 7)
+                            val sq = displayToSquare(row, col, perspective)
+                            val piece = snapshot.board.getOrNull(sq)
+                            // Solo seleccionar/mover piezas propias
+                            if (piece != null && piece.color == perspective) {
+                                onSquareTap(sq)
+                            } else {
+                                // Casilla vacía o pieza rival: si hay selección previa, intentar movimiento
+                                onSquareTap(sq)
+                            }
+                        }
+                        // 2) detectDragGestures para arrastre libre de piezas
                         detectDragGestures(
                             onDragStart = { pos ->
                                 val cell = size.width / 8f
@@ -149,6 +169,7 @@ fun ChessBoard(
                                 if (piece != null && piece.color == perspective) {
                                     dragSquare = sq
                                     dragPosition = pos
+                                    // Marcar la pieza como seleccionada para el feedback visual
                                     onSquareTap(sq)
                                 }
                             },
@@ -163,8 +184,7 @@ fun ChessBoard(
                                     val row = (target.y / (size.width / 8f)).toInt().coerceIn(0, 7)
                                     val col = (target.x / (size.width / 8f)).toInt().coerceIn(0, 7)
                                     val to = displayToSquare(row, col, perspective)
-                                    // Emitir el destino del arrastre (from ya se seleccionó en onDragStart).
-                                    // Los toques simples los cubre el clickable de cada casilla.
+                                    // Emitir el destino del arrastre
                                     if (to != from) onSquareTap(to)
                                 }
                                 dragSquare = null
@@ -284,8 +304,7 @@ private fun BoardSquare(
     val base = if (isLight) theme.lightSquare else theme.darkSquare
     BoxWithConstraints(
         modifier = modifier
-            .background(base)
-            .clickable(enabled = true) { onSquareTap(index) },
+            .background(base),
         contentAlignment = Alignment.Center
     ) {
         val ctx = LocalContext.current
