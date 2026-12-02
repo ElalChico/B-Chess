@@ -205,7 +205,7 @@ class UpdateManager private constructor(context: Context) {
                                     // en el scope del UpdateManager (no es suspend, usa callback).
                                     scope.launch {
                                         checkForUpdate(quiet).onSuccess { fresh ->
-                                            cont.resume(fresh)
+                                            cont.resume(Result.success(fresh))
                                         }.onFailure { err ->
                                             cont.resume(Result.failure(err))
                                         }
