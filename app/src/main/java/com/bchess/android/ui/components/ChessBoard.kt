@@ -8,6 +8,7 @@ package com.bchess.android.ui.components
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -136,48 +137,54 @@ fun ChessBoard(
     Layout(
         modifier = modifier
             .background(theme.boardBackground)
-            .then(
-                if (interactionEnabled) {
-                    Modifier.pointerInput(perspective, snapshot) {
-                        detectDragGestures(
-                            onDragStart = { pos ->
-                                val cell = size.width / 8f
-                                val row = (pos.y / cell).toInt().coerceIn(0, 7)
-                                val col = (pos.x / cell).toInt().coerceIn(0, 7)
-                                val sq = displayToSquare(row, col, perspective)
-                                val piece = snapshot.board.getOrNull(sq)
-                                if (piece != null && piece.color == perspective) {
-                                    dragSquare = sq
-                                    dragPosition = pos
-                                    onSquareTap(sq)
-                                }
-                            },
-                            onDrag = { change, _ ->
-                                // Solo seguir el arrastre si empezó en una pieza propia
-                                if (dragSquare != null) dragPosition = change.position
-                            },
-                            onDragEnd = {
-                                val from = dragSquare
-                                val target = dragPosition
-                                if (from != null && target != null) {
-                                    val row = (target.y / (size.width / 8f)).toInt().coerceIn(0, 7)
-                                    val col = (target.x / (size.width / 8f)).toInt().coerceIn(0, 7)
-                                    val to = displayToSquare(row, col, perspective)
-                                    // Emitir el destino del arrastre (from ya se seleccionó en onDragStart).
-                                    // Los toques simples los cubre el clickable de cada casilla.
-                                    if (to != from) onSquareTap(to)
-                                }
-                                dragSquare = null
-                                dragPosition = null
-                            },
-                            onDragCancel = {
-                                dragSquare = null
-                                dragPosition = null
-                            }
-                        )
+            .pointerInput(perspective, snapshot) {
+                // Detectar toques y arrastres de piezas
+                detectTapGestures { offset ->
+                    val cell = size.width / 8f
+                    val row = (offset.y / cell).toInt().coerceIn(0, 7)
+                    val col = (offset.x / cell).toInt().coerceIn(0, 7)
+                    val sq = displayToSquare(row, col, perspective)
+                    val piece = snapshot.board.getOrNull(sq)
+                    if (piece != null && piece.color == perspective) {
+                        onSquareTap(sq)
                     }
-                } else Modifier
-            ),
+                }
+                awaitPointerEventScope {
+                    // Detectar arrastres de piezas (requiere movimiento > 18dp)
+                    detectDragGestures(
+                        onDragStart = { pos ->
+                            val cell = size.width / 8f
+                            val row = (pos.y / cell).toInt().coerceIn(0, 7)
+                            val col = (pos.x / cell).toInt().coerceIn(0, 7)
+                            val sq = displayToSquare(row, col, perspective)
+                            val piece = snapshot.board.getOrNull(sq)
+                            if (piece != null && piece.color == perspective) {
+                                dragSquare = sq
+                                dragPosition = pos
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            if (dragSquare != null) dragPosition = change.position
+                        },
+                        onDragEnd = {
+                            val from = dragSquare
+                            val target = dragPosition
+                            if (from != null && target != null) {
+                                val row = (target.y / (size.width / 8f)).toInt().coerceIn(0, 7)
+                                val col = (target.x / (size.width / 8f)).toInt().coerceIn(0, 7)
+                                val to = displayToSquare(row, col, perspective)
+                                if (to != from) onSquareTap(to)
+                            }
+                            dragSquare = null
+                            dragPosition = null
+                        },
+                        onDragCancel = {
+                            dragSquare = null
+                            dragPosition = null
+                        }
+                    )
+                }
+            },
         content = {
             for (row in 0 until 8) {
                 for (col in 0 until 8) {
@@ -284,8 +291,7 @@ private fun BoardSquare(
     val base = if (isLight) theme.lightSquare else theme.darkSquare
     BoxWithConstraints(
         modifier = modifier
-            .background(base)
-            .clickable(enabled = true) { onSquareTap(index) },
+            .background(base),
         contentAlignment = Alignment.Center
     ) {
         val ctx = LocalContext.current
