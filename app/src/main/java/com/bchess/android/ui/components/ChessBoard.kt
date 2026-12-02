@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Path
@@ -284,7 +285,7 @@ private fun BoardSquare(
     BoxWithConstraints(
         modifier = modifier
             .background(base)
-            .clickable { onSquareTap(index) },
+            .clickable(enabled = true) { onSquareTap(index) },
         contentAlignment = Alignment.Center
     ) {
         val ctx = LocalContext.current
@@ -301,7 +302,7 @@ private fun BoardSquare(
                         color = GreenDot.copy(alpha = 0.75f),
                         radius = size.minDimension / 2f - 2.dp.toPx(),
                         center = Offset(size.width / 2f, size.height / 2f),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx())
+                        style = Stroke(width = 3.dp.toPx())
                     )
                 } else {
                     // Destino libre: punto central

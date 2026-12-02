@@ -580,7 +580,7 @@ private fun DeveloperCard(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("Creado por Elal Chico", color = Text1, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("Desarrollador autodidacta · Software libre", color = Muted, fontSize = 10.5.sp, maxLines = 1)
+                Text("Hacking ético & OpenSource · Soberanía tecnológica", color = Muted, fontSize = 10.5.sp, maxLines = 1)
             }
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,

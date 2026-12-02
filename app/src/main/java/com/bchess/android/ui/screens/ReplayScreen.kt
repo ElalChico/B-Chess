@@ -10,7 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +33,9 @@ import com.bchess.android.data.GameRecord
 import com.bchess.android.data.formatClock
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.ChessBoard
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -70,6 +75,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
     val localIsWhite = record.localColorWhite
     val localName = record.playerName
     val oppName = record.opponent
+    val oppPhoto = record.opponentPhotoBase64
     val whiteClock = clockAfter(record, idx, true)
     val blackClock = clockAfter(record, idx, false)
     val localClock = if (localIsWhite) whiteClock else blackClock
@@ -135,7 +141,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
                 Text(record.result, color = Gold3, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
-        HudBar(oppName, false, remoteClock, record)
+        HudBar(oppName, false, remoteClock, record, oppPhoto)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val boardSize = minOf(maxWidth, maxHeight)
             ChessBoard(
@@ -147,7 +153,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
                 showCoordinates = showCoordinates
             )
         }
-        HudBar(localName, true, localClock, record)
+        HudBar(localName, true, localClock, record, oppPhoto)
 
         // ==== CONTROLES DE REPRODUCCIÓN - BARRA COMPACTA ====
         Surface(
@@ -281,26 +287,45 @@ private fun clockAfter(record: GameRecord, idx: Int, white: Boolean): Long {
 }
 
 @Composable
-private fun HudBar(name: String, isYou: Boolean, clockMs: Long, record: GameRecord) {
+private fun HudBar(name: String, isYou: Boolean, clockMs: Long, record: GameRecord, photoBase64: String? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().background(Card3, RoundedCornerShape(12.dp))
             .border(1.dp, Line3, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val avatarPhoto = photoBase64 ?: ""
+        val bmp = remember(avatarPhoto) { decodePhoto(avatarPhoto) }
         Box(
             Modifier.size(30.dp).background(
                 if (isYou) Color(0xFF15251D) else Color(0xFF251A1A), androidx.compose.foundation.shape.CircleShape
             ),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                (name.firstOrNull() ?: 'T').uppercaseChar().toString(),
-                fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
-                color = if (isYou) Green3 else Color(0xFFFF9B9B)
-            )
+            if (bmp != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Foto de perfil",
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            } else {
+                Text(
+                    (name.firstOrNull() ?: 'T').uppercaseChar().toString(),
+                    fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                    color = if (isYou) Green3 else Color(0xFFFF9B9B)
+                )
+            }
         }
         Spacer(Modifier.width(10.dp))
         Text(name, color = Text13, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
         Text(formatClock(clockMs), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Text13)
     }
+}
+
+private fun decodePhoto(base64: String?): Bitmap? {
+    if (base64.isNullOrBlank()) return null
+    val raw = base64.substringAfter("base64,", base64)
+    return runCatching {
+        val bytes = Base64.decode(raw, Base64.DEFAULT)
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }.getOrNull()
 }

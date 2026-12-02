@@ -845,15 +845,7 @@ private fun UpdateFooter(
 ) {
     val available = (updateState as? UpdateState.UpdateAvailable)?.result
     val latest = available?.remoteVersion ?: latestVersion
-    val status = when (updateState) {
-        UpdateState.Checking -> if (isEn) "Checking for updates…" else "Buscando actualizaciones…"
-        is UpdateState.Error -> if (isEn) "Last known" else "Última conocida"
-        else -> if (available != null) {
-            if (isEn) "Update available" else "Actualización disponible"
-        } else {
-            if (isEn) "Up to date" else "Al día"
-        }
-    }
+    
     Column(
         Modifier
             .fillMaxWidth()
@@ -863,13 +855,22 @@ private fun UpdateFooter(
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(if (isEn) "Current ${currentVersion.versionName}" else "Actual ${currentVersion.versionName}", color = Color(0xFF8AA7AD), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "$status · ${latest.versionName}",
-                color = if (available != null) Color(0xFF5EEAD4) else Color(0xFF8AA7AD),
-                fontSize = 10.sp,
-                fontWeight = if (available != null) FontWeight.ExtraBold else FontWeight.Bold
-            )
+            Text(if (isEn) "Actual ${currentVersion.versionName}" else "Ver. ${currentVersion.versionName}", color = Color(0xFF8AA7AD), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            if (available != null) {
+                Text(
+                    "${if (isEn) "Update" else "Nuevo"} · ${latest.versionName}",
+                    color = Color(0xFF5EEAD4),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            } else {
+                Text(
+                    if (isEn) "Actualizado" else "Al día",
+                    color = Color(0xFF8AA7AD),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
         if (available != null && !isDeferred) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -884,15 +885,15 @@ private fun UpdateFooter(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color(0xFFEDEEF0)),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
                 ) {
-                    Text(if (isEn) "Update" else "Actualizar", color = Color(0xFFF0FDFB), fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                    Text(if (isEn) "Actualizar" else "Actualizar", color = Color(0xFFF0FDFB), fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                 }
                 TextButton(onClick = { onDefer(available) }) {
-                    Text(if (isEn) "Not now" else "Ahora no", color = Color(0xFF8AA7AD), fontSize = 10.sp)
+                    Text(if (isEn) "Ahora no" else "Ahora no", color = Color(0xFF8AA7AD), fontSize = 10.sp)
                 }
             }
         } else if (available != null && isDeferred) {
             Text(
-                if (isEn) "Update postponed · Ajustes → Actualizaciones" else "Actualización pospuesta · Ajustes → Actualizaciones",
+                if (isEn) "Pospuesto · Ajustes → Actualizaciones" else "Pospuesto",
                 color = Color(0xFF5EEAD4), fontSize = 10.sp, fontWeight = FontWeight.SemiBold
             )
         }

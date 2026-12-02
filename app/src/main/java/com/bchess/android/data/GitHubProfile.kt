@@ -21,7 +21,5 @@ object GitHubProfile {
 
     /** Descripcion corta del desarrollador. */
     const val BIO =
-        "Desarrollador autodidacta | Hacking ético & software libre | " +
-            "Comprometido con la justicia, el antiespecismo y la tecnología " +
-            "al servicio de la crítica social."
+        "Hacking ético & OpenSource | Soberanía tecnológica al alcance de todos: herramientas propias, sin ataduras ni permisos ocultos | Comprometido con la justicia, el antiespecismo y el conocimiento al servicio de la crítica social."
 }
