@@ -553,6 +553,16 @@ class UpdateManager private constructor(context: Context) {
     }
 
     /**
+     * Abre el repositorio principal de B-Chess en GitHub.
+     */
+    fun openRepoPage(activity: Activity) {
+        val uri = Uri.parse("https://github.com/$repoOwner/$repoName")
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        activity.startActivity(intent)
+    }
+
+    /**
      * Verifica si la app fue actualizada recientemente (para mostrar "novedades")
      */
     fun checkIfUpdated(): Boolean {

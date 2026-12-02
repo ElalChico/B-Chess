@@ -362,6 +362,7 @@ fun SettingsScreen(
                 onCheckClick = { scope.launch { updateManager.checkForUpdate() } },
                 onDownloadClick = { downloading = true },
                 onOpenReleasesClick = { activity?.let { updateManager.openReleasesPage(it) } },
+                onOpenRepoClick = { activity?.let { updateManager.openRepoPage(it) } },
                 translate = { es, en -> t(es, en) },
                 scope = scope,
                 onResetFlags = { checking = false; downloading = false }
@@ -533,6 +534,7 @@ private fun UpdateSection(
     onCheckClick: () -> Unit,
     onDownloadClick: () -> Unit,
     onOpenReleasesClick: () -> Unit,
+    onOpenRepoClick: () -> Unit,
     translate: (String, String) -> String,
     scope: CoroutineScope,
     onResetFlags: () -> Unit
@@ -673,6 +675,19 @@ private fun UpdateSection(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                         ) {
                             Text(translate("Ver en GitHub", "View on GitHub"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = onOpenRepoClick,
+                            modifier = Modifier.weight(1f).padding(top = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2A36), contentColor = Color(0xFF8AB4FF)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8AB4FF)),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                Text("📦 ", fontSize = 12.sp)
+                                Text(translate("Ver repositorio B-Chess", "View B-Chess repository"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
                         }
                     }
                 }

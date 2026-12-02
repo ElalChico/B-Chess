@@ -7,9 +7,14 @@ conexión directa entre los dos dispositivos, sin cuentas ni servidores en la
 partida. También practica contra Stockfish con fuerza ajustable.
 
 [![Descargar B-Chess APK](https://img.shields.io/github/v/release/ElalChico/B-Chess?label=Descargar%20APK&color=0078D4&logo=github)](https://github.com/ElalChico/B-Chess/releases/latest)
-[![B-Chess Desktop](https://img.shields.io/github/v/release/ElalChico/B-Chess-Desktop?label=%E2%9C%8B%20Desktop&color=2ea043&logo=github)](https://github.com/ElalChico/B-Chess-Desktop)
+[![B-Chess Desktop](https://img.shields.io/github/v/release/ElalChico/B-Chess-Desktop?label=💻%20Desktop&color=2ea043&logo=github)](https://github.com/ElalChico/B-Chess-Desktop)
+[![B-Chess Web](https://img.shields.io/badge/Web-Online-blue?logo=google-chrome)](https://elalchico.github.io/B-Chess-Desktop/)
 
-> 💻 **B-Chess Desktop** — también existe la **versión para PC** (instalador nativo Windows y PWA) en el repositorio [ElalChico/B-Chess-Desktop](https://github.com/ElalChico/B-Chess-Desktop). Mismo juego, mismo motor Stockfish y online P2P entre PC y APK.
+> 💻 **B-Chess Desktop** — también existe la **versión para PC** (instalador nativo Windows y PWA) en el repositorio [ElalChico/B-Chess-Desktop](https://github.com/ElalChico/B-Chess-Desktop).
+> 
+> 🌐 **B-Chess Web** — versión online que corre en el navegador: [elalchico.github.io/B-Chess-Desktop/](https://elalchico.github.io/B-Chess-Desktop/).
+> 
+> **Compatibilidad:** El APK de Android, el Desktop de Windows y la Web usan el mismo protocolo P2P y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
 
 ## Qué es
 
