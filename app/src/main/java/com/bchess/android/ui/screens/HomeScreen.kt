@@ -268,7 +268,7 @@ fun HomeScreen(
 
             // ================= FIRMA DEL DESARROLLADOR =================
             DeveloperCard(
-                githubAvatar = githubAvatar,
+                githubAvatar = githubAvatar.value,
                 onAbout = { showAboutDeveloper = true },
                 onProfile = { openUrl(GitHubProfile.PROFILE_URL) }
             )
@@ -291,7 +291,7 @@ fun HomeScreen(
 
     if (showAboutDeveloper) {
         AboutDeveloperDialog(
-            githubAvatar = githubAvatar,
+            githubAvatar = githubAvatar.value,
             onProfile = { openUrl(GitHubProfile.PROFILE_URL) },
             onDismiss = { showAboutDeveloper = false }
         )

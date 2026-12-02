@@ -62,6 +62,7 @@ import com.bchess.android.data.BtState
 import com.bchess.android.data.GameHistoryStore
 import com.bchess.android.data.GameRecord
 import com.bchess.android.data.LocalChessEngine
+import com.bchess.android.data.DeveloperAvatarCache
 import com.bchess.android.data.UpdateManager
 import com.bchess.android.data.UpdateState
 import com.bchess.android.network.TcpBridgeNetwork

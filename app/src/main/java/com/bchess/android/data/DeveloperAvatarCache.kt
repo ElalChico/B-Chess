@@ -105,14 +105,14 @@ object DeveloperAvatarCache {
         // Fallback a lo que haya en disco
         val bmp = if (cacheFile.exists()) loadBitmap(cacheFile) else null
         state?.value = bmp
-        return bmp
+        return@withContext bmp
     }
 
     /** Fuerza refresco (p.ej., desde Ajustes → "Actualizar foto desarrollador"). */
     suspend fun forceRefresh(context: Context, state: androidx.compose.runtime.MutableState<Bitmap?>? = null): Bitmap? = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putLong(KEY_FETCHED_AT, 0).apply() // invalida tiempo
-        return getOrRefresh(context, state)
+        return@withContext getOrRefresh(context, state)
     }
 
     private fun getCurrentVersionCode(context: Context): Long {
