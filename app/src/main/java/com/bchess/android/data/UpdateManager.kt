@@ -118,14 +118,13 @@ class UpdateManager private constructor(context: Context) {
     /**
      * Verifica si hay actualización disponible en GitHub
      *
-     * Estrategia anti-rate-limit (sin token en el APK):
+     * Estrategia anti-rate-limit (sin token en el APK → seguro):
      * 1. Cache local 24h: solo 1 petición real/día por dispositivo.
-     * 2. ETag + If-None-Match: si no hay cambios, GitHub devuelve 304
-     *    (Not Modified) que **NO consume cuota** de la API pública.
-     * 3. Si 403/429 (rate limit) → usa versión cacheada y reintenta mañana.
+     * 2. ETag + If-None-Match: 304 Not Modified NO consume cuota API pública.
+     * 3. 403/429 rate limit → usa cache silenciosamente, sin error al usuario.
      */
     suspend fun checkForUpdate(quiet: Boolean = false): Result<UpdateCheckResult> {
-        // Auto-sanación: si el estado no es una transferencia real, libera el candado
+        // Auto-sanación: si no hay transferencia real, libera candado
         val st = _updateState.value
         if (st !is UpdateState.Downloading && st !is UpdateState.Downloaded && st !is UpdateState.Installing) {
             transferInProgress = false
@@ -137,16 +136,14 @@ class UpdateManager private constructor(context: Context) {
         val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
         val lastCheckMs = prefs.getLong("last_check_ms", 0L)
         val now = System.currentTimeMillis()
-        val cachedEtag = prefs.getString("releases_etag", "")
-        val cachedResultJson = prefs.getString("last_check_result_json", "")
+        val cachedEtag = prefs.getString("releases_etag", "") ?: ""
+        val cachedResultJson = prefs.getString("last_check_result_json", "") ?: ""
 
         // Si ya chequeamos hace <24h y tenemos caché, úsala SIN llamar a la red
         if (now - lastCheckMs < TimeUnit.DAYS.toMillis(1) && cachedResultJson.isNotBlank()) {
             Log.d("UpdateManager", "Usando cache local (<24h), sin petición a GitHub")
             return try {
-                val cached = parseReleaseJson(cachedResultJson, quiet)
-                if (cached.isSuccess) cont?.resume(cached)
-                cached
+                parseReleaseJson(cachedResultJson, quiet)
             } catch (e: Exception) {
                 Result.failure(e)
             }
