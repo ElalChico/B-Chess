@@ -201,8 +201,15 @@ class UpdateManager private constructor(context: Context) {
                                 if (cachedResultJson.isNotBlank()) {
                                     cont.resume(parseReleaseJson(cachedResultJson, quiet))
                                 } else {
-                                    // Primera vez que vemos 304 sin cache (raro): fuerza refresh
-                                    checkForUpdate(quiet).also { cont.resume(it) }
+                                    // Primera vez que vemos 304 sin cache (raro): lanza request fresca
+                                    // en el scope del UpdateManager (no es suspend, usa callback).
+                                    scope.launch {
+                                        checkForUpdate(quiet).onSuccess { fresh ->
+                                            cont.resume(fresh)
+                                        }.onFailure { err ->
+                                            cont.resume(Result.failure(err))
+                                        }
+                                    }
                                 }
                             }
 
