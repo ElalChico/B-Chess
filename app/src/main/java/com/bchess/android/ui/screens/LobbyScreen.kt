@@ -1662,7 +1662,7 @@ private fun HistoryItem(
         onCopy?.let {
             IconButton(onClick = it, modifier = Modifier.size(30.dp)) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = Icons.Outlined.ContentCopy,
                     contentDescription = "Copiar PGN",
                     tint = Color(0xFF58A6FF),
                     modifier = Modifier.size(18.dp)
