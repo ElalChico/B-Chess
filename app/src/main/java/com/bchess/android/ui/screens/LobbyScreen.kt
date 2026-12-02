@@ -81,6 +81,7 @@ import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.nio.charset.StandardCharsets
 
 private val Bg = Color(0xFF0B0D10)
@@ -648,7 +649,7 @@ fun LobbyScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = "Copiar", tint = Text1, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copiar", tint = Text1, modifier = Modifier.size(16.dp))
                         Text("Copiar PGN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -1464,12 +1465,12 @@ private fun TournamentGroupHeader(
             // Botones de descarga/copia para el torneo completo
             onDownload?.let {
                 IconButton(onClick = it, modifier = Modifier.size(30.dp).padding(start = 8.dp)) {
-                    Icon(Icons.Default.FileDownload, contentDescription = "Descargar torneo", tint = Color(0xFF58A6FF), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.FileDownload, contentDescription = "Descargar torneo", tint = Color(0xFF58A6FF), modifier = Modifier.size(18.dp))
                 }
             }
             onCopy?.let {
                 IconButton(onClick = it, modifier = Modifier.size(30.dp).padding(start = 4.dp)) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = "Copiar torneo", tint = Color(0xFF58A6FF), modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = "Copiar torneo", tint = Color(0xFF58A6FF), modifier = Modifier.size(18.dp))
                 }
             }
         }
