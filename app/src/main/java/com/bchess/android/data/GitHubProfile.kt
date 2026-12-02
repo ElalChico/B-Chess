@@ -11,6 +11,9 @@ object GitHubProfile {
     /** Perfil de GitHub del desarrollador. */
     const val PROFILE_URL = "https://github.com/ElalChico"
 
+    /** Repositorio oficial del proyecto. */
+    const val REPO_URL = "https://github.com/ElalChico/B-Chess"
+
     /** Avatar publico de GitHub (se actualiza solo, sin cache en el repo). */
     const val AVATAR_URL = "https://github.com/ElalChico.png?size=460"
 

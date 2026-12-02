@@ -31,6 +31,7 @@ import okio.sink
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -65,6 +66,8 @@ class UpdateManager private constructor(context: Context) {
     private val repoOwner = "ElalChico"
     private val repoName = "B-Chess"
     private val apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases?per_page=20"
+    // Manifiesto estático en GitHub Pages: sin cuota de API (60/h por IP) y servido por CDN.
+    private val manifestUrl = "https://elalchico.github.io/B-Chess/update.json"
     private val apkPrefixes = listOf("B-Chess-", "Chess-X-")
     // URL oficial de la API para descargar assets (evita el 302 a URLs firmadas del browser_download_url)
     private fun apiAssetUrl(id: Long) =
@@ -147,6 +150,18 @@ class UpdateManager private constructor(context: Context) {
             } catch (e: Exception) {
                 Result.failure(e)
             }
+        }
+
+        // ---------- 1.5) Manifiesto estático en GitHub Pages ----------
+        // Se intenta ANTES que la API: no consume cuota, no necesita token y va por CDN.
+        // Si falla (offline, aún no publicado), se continúa con la API como respaldo.
+        val manifestResult = tryFetchManifest(quiet)
+        if (manifestResult != null) {
+            prefs.edit()
+                .putLong("last_check_ms", now)
+                .putLong("last_auto_check_ms", now)
+                .apply()
+            return manifestResult
         }
 
         // ---------- 2) Petición condicional con ETag ----------
@@ -245,6 +260,74 @@ class UpdateManager private constructor(context: Context) {
                     }
                 }
             })
+        }
+    }
+
+    /**
+     * Lee el manifiesto estático publicado en GitHub Pages:
+     *   https://elalchico.github.io/B-Chess/update.json
+     *
+     * Devuelve null si el manifiesto no está disponible o no es válido, para que
+     * el llamador use la API de GitHub como respaldo.
+     */
+    private suspend fun tryFetchManifest(quiet: Boolean): Result<UpdateCheckResult>? =
+        withContext(Dispatchers.IO) {
+            try {
+                val request = Request.Builder()
+                    .url(manifestUrl)
+                    .header("User-Agent", githubUserAgent)
+                    .header("Cache-Control", "no-cache")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        Log.w("UpdateManager", "Manifiesto estático HTTP ${response.code}")
+                        return@withContext null
+                    }
+                    val body = response.body?.string() ?: return@withContext null
+                    parseManifestJson(body, quiet)
+                }
+            } catch (e: Exception) {
+                Log.w("UpdateManager", "Manifiesto estático no disponible", e)
+                null
+            }
+        }
+
+    /** Convierte el JSON del manifiesto estático en un resultado de actualización. */
+    private fun parseManifestJson(json: String, quiet: Boolean): Result<UpdateCheckResult>? {
+        return try {
+            val o = org.json.JSONObject(json)
+            val versionName = o.optString("version").trim().removePrefix("v")
+            if (versionName.isBlank()) return null
+            val remote = parseVersionName(versionName)
+            val current = getCurrentVersion()
+            val apkUrl = o.optString("apkUrl").takeIf { it.isNotBlank() }
+            val hasUpdate = remote.versionCode > current.versionCode && apkUrl != null
+            val result = UpdateCheckResult(
+                hasUpdate = hasUpdate,
+                currentVersion = current,
+                remoteVersion = remote,
+                releaseName = "B-Chess $versionName",
+                releaseNotes = o.optString("notes", ""),
+                apkUrl = apkUrl,
+                apkSize = o.optLong("size", 0L),
+                isPrerelease = o.optBoolean("prerelease", false),
+                sha256 = o.optString("sha256").takeIf { it.isNotBlank() }
+            )
+            lastCheckResult = if (hasUpdate) result else null
+            if (!transferInProgress) {
+                _updateState.value =
+                    if (hasUpdate) UpdateState.UpdateAvailable(result) else UpdateState.UpToDate
+            }
+            if (hasUpdate) {
+                updatePrefs.edit()
+                    .putLong("latest_version_code", remote.versionCode)
+                    .putString("latest_version_name", remote.versionName)
+                    .apply()
+            }
+            Result.success(result)
+        } catch (e: Exception) {
+            Log.e("UpdateManager", "parseManifestJson failed", e)
+            null
         }
     }
 
@@ -354,7 +437,8 @@ class UpdateManager private constructor(context: Context) {
     }
 
     fun shouldCheckForUpdateAutomatically(): Boolean {
-        val prefs = ctx.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
+        // Mismo almacén que escribe checkForUpdate() ("bchess_update_prefs").
+        val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
         val lastCheckMs = prefs.getLong("last_auto_check_ms", 0L)
         val now = System.currentTimeMillis()
         return now - lastCheckMs >= TimeUnit.DAYS.toMillis(1)
@@ -404,7 +488,8 @@ class UpdateManager private constructor(context: Context) {
     suspend fun downloadAndInstall(
         apkUrl: String,
         onProgress: (Float) -> Unit = {},
-        expectedSize: Long = 0L
+        expectedSize: Long = 0L,
+        expectedSha256: String? = null
     ): Result<Unit> {
         // Evita dos descargas simultáneas escribiendo el mismo archivo (APK corrupto).
         // Se comprueba también el estado: cierra la pequeña ventana de carrera en la que
@@ -478,7 +563,7 @@ class UpdateManager private constructor(context: Context) {
 
                         // Verificación de integridad: un APK truncado/corrompido provoca
                         // "se produjo un error durante el análisis del paquete" en el instalador.
-                        val valid = verifyApk(file, downloaded, total, expectedSize)
+                        val valid = verifyApk(file, downloaded, total, expectedSize, expectedSha256)
                         if (valid != null) {
                             transferInProgress = false
                             file.delete()
@@ -505,9 +590,16 @@ class UpdateManager private constructor(context: Context) {
 
     /**
      * Devuelve null si el APK es válido o un mensaje de error si no lo es.
-     * Comprueba cabecera ZIP ("PK"), tamaño esperado y longitud descargada.
+     * Comprueba integridad ZIP, tamaño, SHA-256 (si el manifiesto lo publica),
+     * paquete, versión y clave de firma del APK descargado.
      */
-    private fun verifyApk(file: File, downloaded: Long, contentLength: Long, expectedSize: Long): String? {
+    private fun verifyApk(
+        file: File,
+        downloaded: Long,
+        contentLength: Long,
+        expectedSize: Long,
+        expectedSha256: String?
+    ): String? {
         if (!file.exists() || file.length() == 0L) return "Descarga vacía: el archivo no se guardó"
         if (downloaded <= 0L) return "Descarga vacía: no se recibió ningún dato"
         if (contentLength > 0 && downloaded != contentLength) {
@@ -527,7 +619,106 @@ class UpdateManager private constructor(context: Context) {
         } catch (e: Exception) {
             return "No se pudo leer el APK descargado"
         }
+        if (!expectedSha256.isNullOrBlank()) {
+            val actual = sha256Of(file)
+                ?: return "No se pudo calcular el SHA-256 del APK descargado"
+            if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
+                return "El APK descargado está dañado (SHA-256 no coincide con el publicado). Borra la caché y reintenta"
+            }
+        }
+        return validateArchive(file)
+    }
+
+    /**
+     * Diagnóstico real antes de instalar. Android rechaza la actualización sin
+     * decir por qué; aquí se detecta y se explica:
+     *  - paquete distinto
+     *  - versión igual o inferior
+     *  - firma distinta a la app instalada (obliga a desinstalar)
+     */
+    @Suppress("DEPRECATION")
+    private fun validateArchive(file: File): String? {
+        val pm = ctx.packageManager
+        val current = getCurrentVersion()
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val archive = try {
+            pm.getPackageArchiveInfo(file.absolutePath, flags)
+        } catch (e: Exception) {
+            Log.e("UpdateManager", "getPackageArchiveInfo failed", e)
+            null
+        } ?: return "El APK descargado no se puede leer (archivo corrupto o incompleto)"
+
+        if (archive.packageName != ctx.packageName) {
+            return "El APK pertenece a otro paquete (${archive.packageName}) y no puede actualizar B-Chess"
+        }
+
+        val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archive.longVersionCode
+        } else {
+            archive.versionCode.toLong()
+        }
+        if (archiveCode < current.versionCode) {
+            return "El APK es anterior a la versión instalada (${archiveCode} < ${current.versionCode})"
+        }
+        if (archiveCode == current.versionCode) {
+            return "Ya tienes instalada la versión ${current.versionName}. No hace falta reinstalar"
+        }
+
+        val installed = try {
+            pm.getPackageInfo(ctx.packageName, flags)
+        } catch (e: Exception) {
+            Log.e("UpdateManager", "getPackageInfo failed", e)
+            null
+        }
+        val installedHashes = installed?.let { signaturesOf(it) }.orEmpty()
+            .mapNotNull { sha256(it) }.toSet()
+        val archiveHashes = signaturesOf(archive).mapNotNull { sha256(it) }.toSet()
+        if (installedHashes.isEmpty() || archiveHashes.isEmpty()) {
+            return "No se pudo comprobar la firma del APK descargado"
+        }
+        if (installedHashes.intersect(archiveHashes).isEmpty()) {
+            return "El APK está firmado con otra clave distinta a la app instalada. " +
+                "Android no permite actualizar sin desinstalar. Exporta antes una copia de seguridad " +
+                "(Ajustes → Copia de seguridad), desinstala B-Chess e instala este APK"
+        }
         return null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signaturesOf(info: PackageInfo): List<ByteArray> {
+        val sigs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            info.signatures
+        }
+        return sigs?.map { it.toByteArray() }.orEmpty()
+    }
+
+    private fun sha256(bytes: ByteArray): String? = try {
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun sha256Of(file: File): String? = try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    } catch (e: Exception) {
+        Log.e("UpdateManager", "sha256Of failed", e)
+        null
     }
 
     /**
@@ -687,7 +878,8 @@ data class UpdateCheckResult(
     val releaseNotes: String,
     val apkUrl: String?,
     val apkSize: Long,
-    val isPrerelease: Boolean
+    val isPrerelease: Boolean,
+    val sha256: String? = null
 ) {
     fun formattedSize(): String {
         return when {

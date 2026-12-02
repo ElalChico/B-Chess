@@ -3,6 +3,11 @@ package com.bchess.android.ui.screens
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,10 +27,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -270,7 +278,8 @@ fun HomeScreen(
             DeveloperCard(
                 githubAvatar = githubAvatar.value?.asImageBitmap(),
                 onAbout = { showAboutDeveloper = true },
-                onProfile = { openUrl(GitHubProfile.PROFILE_URL) }
+                onProfile = { openUrl(GitHubProfile.PROFILE_URL) },
+                onRepo = { openUrl(GitHubProfile.REPO_URL) }
             )
 
             // ================= SALIR =================
@@ -293,6 +302,7 @@ fun HomeScreen(
         AboutDeveloperDialog(
             githubAvatar = githubAvatar.value?.asImageBitmap(),
             onProfile = { openUrl(GitHubProfile.PROFILE_URL) },
+            onRepo = { openUrl(GitHubProfile.REPO_URL) },
             onDismiss = { showAboutDeveloper = false }
         )
     }
@@ -517,7 +527,8 @@ private fun SessionCard(
 private fun DeveloperCard(
     githubAvatar: ImageBitmap?,
     onAbout: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    onRepo: () -> Unit
 ) {
     Surface(
         shape = ShapeCard,
@@ -525,40 +536,110 @@ private fun DeveloperCard(
         border = androidx.compose.foundation.BorderStroke(1.dp, LineSoft),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onAbout)
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                Modifier.size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF1A2429), CircleShape)
-                    .border(1.dp, Accent.copy(alpha = 0.6f), CircleShape),
-                contentAlignment = Alignment.Center
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (githubAvatar != null) {
-                    Image(
-                        githubAvatar,
-                        contentDescription = "Foto de GitHub de Elal Chico",
-                        modifier = Modifier.fillMaxSize().clip(CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Text("EC", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    Modifier.size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF1A2429), CircleShape)
+                        .border(1.dp, Accent.copy(alpha = 0.6f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (githubAvatar != null) {
+                        Image(
+                            githubAvatar,
+                            contentDescription = "Foto de GitHub de Elal Chico",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text("EC", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("Creado por Elal Chico", color = Text1, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Hacking ético & OpenSource · Soberanía tecnológica", color = Muted, fontSize = 10.5.sp, maxLines = 1)
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = "Ver información",
+                    tint = Muted2,
+                    modifier = Modifier.size(17.dp)
+                )
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Creado por Elal Chico", color = Text1, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("Hacking ético & OpenSource · Soberanía tecnológica", color = Muted, fontSize = 10.5.sp, maxLines = 1)
+            Spacer(Modifier.height(9.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                HackSignature()
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "Repositorio oficial ↗",
+                    color = Accent,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onRepo)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                )
             }
-            Icon(
-                imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = "Ver información",
-                tint = Muted2,
-                modifier = Modifier.size(17.dp)
-            )
         }
+    }
+}
+
+/**
+ * Firma "s4møth" con estética de terminal: monoespaciada, verde fósforo,
+ * glow suave y cursor parpadeante. Puro Compose, sin assets externos.
+ */
+@Composable
+private fun HackSignature(modifier: Modifier = Modifier) {
+    val cursorAlpha by rememberInfiniteTransition(label = "smooth-cursor").animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 620),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "cursor-alpha"
+    )
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xFF07110C))
+            .border(1.dp, Green.copy(alpha = 0.28f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "> ",
+            color = Green.copy(alpha = 0.65f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "s4møth",
+            color = Green,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp,
+            style = TextStyle(shadow = Shadow(color = Green, blurRadius = 12f))
+        )
+        Text(
+            "_",
+            color = Green.copy(alpha = cursorAlpha),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -567,6 +648,7 @@ private fun DeveloperCard(
 private fun AboutDeveloperDialog(
     githubAvatar: ImageBitmap?,
     onProfile: () -> Unit,
+    onRepo: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -627,14 +709,26 @@ private fun AboutDeveloperDialog(
                     lineHeight = 24.sp
                 )
 
+                HackSignature()
+
                 Button(
-                    onClick = onProfile,
+                    onClick = onRepo,
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF0C1411)),
                     contentPadding = PaddingValues(vertical = 13.dp)
                 ) {
-                    Text("Más detalles en GitHub", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Repositorio oficial", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = onProfile,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Text1),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Text("Más detalles en GitHub", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

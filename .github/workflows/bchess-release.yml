@@ -109,6 +109,46 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Publica el manifiesto estático que lee la app (sin cuota de API).
+      # Se escribe en main porque GitHub Pages sirve desde la raíz de main.
+      - name: Publish update manifest to GitHub Pages
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          version="${GITHUB_REF_NAME#v}"
+          apk="app/build/outputs/apk/release/B-Chess-${version}.apk"
+          size=$(stat -c%s "$apk")
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          published=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          cat > update.json <<JSON
+          {
+            "format": 1,
+            "version": "${version}",
+            "apkUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/B-Chess-${version}.apk",
+            "size": ${size},
+            "sha256": "${sha}",
+            "notes": "B-Chess ${version}: actualización publicada automáticamente.",
+            "prerelease": false,
+            "publishedAt": "${published}"
+          }
+          JSON
+          existing_sha=$(gh api "repos/${GITHUB_REPOSITORY}/contents/update.json" --jq .sha 2>/dev/null || true)
+          if [ -n "$existing_sha" ]; then
+            gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/update.json" \
+              -f message="chore: update manifest v${version}" \
+              -f content="$(base64 -w0 update.json)" \
+              -f sha="$existing_sha" \
+              -f branch=main > /dev/null
+          else
+            gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/update.json" \
+              -f message="chore: update manifest v${version}" \
+              -f content="$(base64 -w0 update.json)" \
+              -f branch=main > /dev/null
+          fi
+
       - name: Upload assets (manual run)
         if: github.event_name == 'workflow_dispatch'
         shell: bash

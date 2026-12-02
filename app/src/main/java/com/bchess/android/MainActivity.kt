@@ -751,7 +751,11 @@ class MainActivity : ComponentActivity() {
                     dismissedUpdateCode = update.remoteVersion.versionCode
                     update.apkUrl?.let { apkUrl ->
                         updateScope.launch {
-                            val result = updateManager.downloadAndInstall(apkUrl, expectedSize = update.apkSize)
+                            val result = updateManager.downloadAndInstall(
+                                apkUrl,
+                                expectedSize = update.apkSize,
+                                expectedSha256 = update.sha256
+                            )
                             if (result.isFailure) {
                                 withContext(Dispatchers.Main) {
                                     android.widget.Toast.makeText(

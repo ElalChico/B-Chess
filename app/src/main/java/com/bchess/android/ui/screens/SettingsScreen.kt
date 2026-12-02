@@ -31,8 +31,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.bchess.android.data.AppLanguage
 import com.bchess.android.data.AppPreferences
+import com.bchess.android.data.BackupManager
 import com.bchess.android.data.BoardTheme
 import com.bchess.android.data.PieceSet
 import com.bchess.android.data.UpdateManager
@@ -48,6 +51,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF0B0D10)
 private val Card = Color(0xFF12141A)
@@ -84,6 +88,42 @@ fun SettingsScreen(
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // ---- Copia de seguridad (perfil + historial + ajustes) ----
+    var backupStatus by remember { mutableStateOf("") }
+    val exportBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupStatus = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val payload = BackupManager.exportJson(context, prefs)
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(payload.toByteArray(Charsets.UTF_8))
+                        } ?: throw IllegalStateException("No se pudo escribir el archivo")
+                        "Copia guardada. Guárdala fuera del móvil antes de desinstalar."
+                    }.getOrElse { "No se pudo guardar la copia: ${it.message ?: "error"}" }
+                }
+            }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupStatus = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = context.contentResolver.openInputStream(uri)
+                            ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                            ?: throw IllegalStateException("No se pudo leer el archivo")
+                        BackupManager.importJson(context, prefs, json).message
+                    }.getOrElse { "No se pudo importar la copia: ${it.message ?: "error"}" }
+                }
+            }
+        }
+    }
 
     // Detección de actualización en tiempo real mientras Ajustes está abierto:
     // chequeo inmediato al entrar y uno silencioso cada 90 s hasta salir.
@@ -403,6 +443,25 @@ fun SettingsScreen(
             )
         }
 
+        // ============ COPIA DE SEGURIDAD ============
+        // Permite desinstalar y reinstalar sin perder perfil, foto, historial ni ajustes.
+        Section(t("COPIA DE SEGURIDAD", "BACKUP"))
+        SectionBody {
+            ActionRow(
+                title = t("Exportar copia de seguridad", "Export backup"),
+                subtitle = t("Perfil, foto, historial y ajustes en un archivo JSON", "Profile, photo, history and settings in a JSON file"),
+                onClick = { exportBackup.launch(BackupManager.suggestedFileName()) }
+            )
+            ActionRow(
+                title = t("Importar copia de seguridad", "Import backup"),
+                subtitle = t("Restaura tus datos después de reinstalar la app", "Restore your data after reinstalling the app"),
+                onClick = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+            )
+            if (backupStatus.isNotBlank()) {
+                Text(backupStatus, color = Green, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
         // ==== BADGE DE VERSIÓN (configuración) ====
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -655,7 +714,7 @@ private fun UpdateSection(
                     // Botones de acción
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { onDownloadClick(); scope.launch { updateManager.downloadAndInstall(apkUrl = result.apkUrl!!, onProgress = { }, expectedSize = result.apkSize) } },
+                            onClick = { onDownloadClick(); scope.launch { updateManager.downloadAndInstall(apkUrl = result.apkUrl!!, onProgress = { }, expectedSize = result.apkSize, expectedSha256 = result.sha256) } },
                             modifier = Modifier.weight(1f).padding(bottom = 4.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color(0xFFF0FDFB)),
                             border = androidx.compose.foundation.BorderStroke(1.dp, UpdateAccent),

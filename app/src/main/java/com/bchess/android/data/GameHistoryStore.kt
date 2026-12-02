@@ -26,46 +26,94 @@ object GameHistoryStore {
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                val times = mutableListOf<Long>()
-                val ta = o.optJSONArray("clocks")
-                if (ta != null) for (j in 0 until ta.length()) times.add(ta.optLong(j, 0))
-                val ucis = mutableListOf<String>()
-                val ua = o.optJSONArray("uci")
-                if (ua != null) for (j in 0 until ua.length()) ucis.add(ua.optString(j, ""))
-                out.add(
-                    GameRecord(
-                        id = o.optString("id", "${o.optLong("d", 0)}"),
-                        dateMs = o.optLong("d", System.currentTimeMillis()),
-                        opponent = o.optString("opp", "Rival"),
-                        result = o.optString("res", "1/2-1/2"),
-                        localWon = if (o.has("won")) o.optBoolean("won") else null,
-                        localColorWhite = o.optBoolean("lw", true),
-                        timeLabel = o.optString("tc", "5 + 0"),
-                        movesSan = ucisSan(o),
-                        pgn = o.optString("pgn", ""),
-                        finalFen = o.optString("fen", ""),
-                        playerName = o.optString("me", "Jugador"),
-                        uciMoves = ucis,
-                        moveClocks = times,
-                        opponentPhotoBase64 = o.optString("oppPhoto", "").takeIf { it.isNotBlank() },
-                        localPhotoBase64 = o.optString("localPhoto", "").takeIf { it.isNotBlank() },
-                        // Historial antiguo sin gameType: se infiere (Stockfish => práctica, resto => BT)
-                        gameType = o.optString(
-                            "gameType",
-                            if (o.optString("opp", "").equals("Stockfish", ignoreCase = true)) GAME_TYPE_PRACTICE else GAME_TYPE_BT
-                        ),
-                        localIsHost = if (o.has("role")) o.optBoolean("role") else null,
-                        endReason = optStringOrNull(o, "endReason"),
-                        saveMode = optStringOrNull(o, "saveMode") ?: "auto",
-                        tournamentId = optStringOrNull(o, "tournamentId"),
-                        tournamentGameIndex = o.optInt("tournamentGameIndex", 0),
-                        tournamentTotalGames = o.optInt("tournamentTotalGames", 0)
-                    )
-                )
+                out.add(recordFromJson(arr.getJSONObject(i)))
             }
         } catch (_: Exception) { }
         return out
+    }
+
+    /** Serializa una lista de partidas a JSON (copia de seguridad). */
+    fun toJsonArray(records: List<GameRecord>): JSONArray {
+        val arr = JSONArray()
+        records.forEach { arr.put(recordToJson(it)) }
+        return arr
+    }
+
+    /** Lee partidas desde un array JSON (restauración de copia de seguridad). */
+    fun recordsFromJson(raw: String): List<GameRecord> {
+        val out = mutableListOf<GameRecord>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(recordFromJson(o))
+            }
+        } catch (_: Exception) { }
+        return out
+    }
+
+    private fun recordFromJson(o: JSONObject): GameRecord {
+        val times = mutableListOf<Long>()
+        val ta = o.optJSONArray("clocks")
+        if (ta != null) for (j in 0 until ta.length()) times.add(ta.optLong(j, 0))
+        val ucis = mutableListOf<String>()
+        val ua = o.optJSONArray("uci")
+        if (ua != null) for (j in 0 until ua.length()) ucis.add(ua.optString(j, ""))
+        return GameRecord(
+            id = o.optString("id", "${o.optLong("d", 0)}"),
+            dateMs = o.optLong("d", System.currentTimeMillis()),
+            opponent = o.optString("opp", "Rival"),
+            result = o.optString("res", "1/2-1/2"),
+            localWon = if (o.has("won")) o.optBoolean("won") else null,
+            localColorWhite = o.optBoolean("lw", true),
+            timeLabel = o.optString("tc", "5 + 0"),
+            movesSan = ucisSan(o),
+            pgn = o.optString("pgn", ""),
+            finalFen = o.optString("fen", ""),
+            playerName = o.optString("me", "Jugador"),
+            uciMoves = ucis,
+            moveClocks = times,
+            opponentPhotoBase64 = o.optString("oppPhoto", "").takeIf { it.isNotBlank() },
+            localPhotoBase64 = o.optString("localPhoto", "").takeIf { it.isNotBlank() },
+            // Historial antiguo sin gameType: se infiere (Stockfish => práctica, resto => BT)
+            gameType = o.optString(
+                "gameType",
+                if (o.optString("opp", "").equals("Stockfish", ignoreCase = true)) GAME_TYPE_PRACTICE else GAME_TYPE_BT
+            ),
+            localIsHost = if (o.has("role")) o.optBoolean("role") else null,
+            endReason = optStringOrNull(o, "endReason"),
+            saveMode = optStringOrNull(o, "saveMode") ?: "auto",
+            tournamentId = optStringOrNull(o, "tournamentId"),
+            tournamentGameIndex = o.optInt("tournamentGameIndex", 0),
+            tournamentTotalGames = o.optInt("tournamentTotalGames", 0)
+        )
+    }
+
+    private fun recordToJson(r: GameRecord): JSONObject {
+        val o = JSONObject()
+        o.put("id", r.id)
+        o.put("d", r.dateMs)
+        o.put("opp", r.opponent)
+        o.put("me", r.playerName)
+        o.put("res", r.result)
+        if (r.localWon != null) o.put("won", r.localWon)
+        o.put("lw", r.localColorWhite)
+        o.put("tc", r.timeLabel)
+        o.put("pgn", r.pgn)
+        o.put("fen", r.finalFen)
+        o.put("san", JSONArray(r.movesSan))
+        o.put("uci", JSONArray(r.uciMoves))
+        o.put("clocks", JSONArray(r.moveClocks))
+        o.put("gameType", r.gameType)
+        if (r.localIsHost != null) o.put("role", r.localIsHost)
+        if (r.opponentPhotoBase64 != null) o.put("oppPhoto", r.opponentPhotoBase64)
+        if (r.localPhotoBase64 != null) o.put("localPhoto", r.localPhotoBase64)
+        if (r.endReason != null) o.put("endReason", r.endReason)
+        if (r.saveMode != "auto") o.put("saveMode", r.saveMode)
+        if (r.tournamentId != null) o.put("tournamentId", r.tournamentId)
+        if (r.tournamentGameIndex > 0) o.put("tournamentGameIndex", r.tournamentGameIndex)
+        if (r.tournamentTotalGames > 0) o.put("tournamentTotalGames", r.tournamentTotalGames)
+        return o
     }
 
     private fun ucisSan(o: JSONObject): List<String> {
