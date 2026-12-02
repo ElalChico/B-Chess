@@ -238,6 +238,10 @@ class AppPreferences(context: Context) {
     private var _showCoordinates by mutableStateOf(p.getBoolean("show_coordinates", true))
     val showCoordinates: Boolean get() = _showCoordinates
 
+    /** Modo premove global: estado inicial del botón PREMOVE en todas las partidas. */
+    private var _premoveEnabled by mutableStateOf(p.getBoolean("premove_enabled", false))
+    val premoveEnabled: Boolean get() = _premoveEnabled
+
     fun setSoundEnabled(v: Boolean) { _soundEnabled = v; p.edit().putBoolean("sound", v).apply() }
     fun setSoundVolume(v: Int) { val c = v.coerceIn(0, 100); _soundVolume = c; p.edit().putInt("volume", c).apply() }
     fun setSoundPack(v: SoundPack) { _soundPack = v; p.edit().putString("sound_pack", v.name).apply() }
@@ -281,6 +285,7 @@ class AppPreferences(context: Context) {
     fun setCheckSignal(v: Boolean) { _checkSignal = v; p.edit().putBoolean("check_sig", v).apply() }
     fun setMoveIndicators(v: Boolean) { _moveIndicators = v; p.edit().putBoolean("move_ind", v).apply() }
     fun setShowCoordinates(v: Boolean) { _showCoordinates = v; p.edit().putBoolean("show_coordinates", v).apply() }
+    fun setPremoveEnabled(v: Boolean) { _premoveEnabled = v; p.edit().putBoolean("premove_enabled", v).apply() }
 
     fun t(es: String, en: String): String = if (language == AppLanguage.EN) en else es
 }

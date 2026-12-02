@@ -178,6 +178,11 @@ fun SettingsScreen(
                 t("Solo en jaque o jaque mate", "Only on check or checkmate"),
                 prefs.checkSignal
             ) { prefs.setCheckSignal(it) }
+            ToggleRow(
+                t("Modo premove", "Premove mode"),
+                t("Activa el premove en todas las partidas (botón PREMOVE)", "Enable premove in every match (PREMOVE button)"),
+                prefs.premoveEnabled
+            ) { prefs.setPremoveEnabled(it) }
         }
 
         // ============ SONIDOS ============

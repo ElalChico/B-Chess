@@ -146,6 +146,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
                 perspective = if (localIsWhite) ChessColor.WHITE else ChessColor.BLACK,
                 selection = BoardSelection(null),
                 onSquareTap = {},
+                interactionEnabled = false,
                 modifier = Modifier.size(boardSize),
                 showCoordinates = showCoordinates
             )

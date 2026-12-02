@@ -70,7 +70,11 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     var networkMode: NetworkMode = NetworkMode.BT
         private set
 
-    private val _ui = MutableStateFlow(UiGameState(engine.snapshot))
+    // Preferencias de la app (para acceso a vibración, sonido, etc.)
+    private val prefs = AppPreferences(appContext)
+
+    // El modo premove arranca con el valor global configurado en Ajustes.
+    private val _ui = MutableStateFlow(UiGameState(engine.snapshot).copy(premoveMode = prefs.premoveEnabled))
     val ui: StateFlow<UiGameState> = _ui.asStateFlow()
 
     /** Perfil del rival, recibido por Bluetooth (nombre, foto, historial resumido). */
@@ -102,9 +106,6 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
 
     private val _promotionPending = MutableStateFlow<Pair<Int, Int>?>(null)
     val promotionPending: StateFlow<Pair<Int, Int>?> = _promotionPending.asStateFlow()
-
-    // Preferencias de la app (para acceso a vibración, sonido, etc.)
-    private val prefs = AppPreferences(appContext)
 
     // Callbacks para diálogos
     var onGameEndOptionSameGame: (() -> Unit)? = null
@@ -841,7 +842,11 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
 
     // ---------- Moves ----------
     fun togglePremoveMode() {
-        _ui.value = _ui.value.copy(premoveMode = !_ui.value.premoveMode)
+        val next = !_ui.value.premoveMode
+        _ui.value = _ui.value.copy(premoveMode = next)
+        // El estado es global: se persiste para que Ajustes y el botón en
+        // partida compartan siempre el mismo valor.
+        prefs.setPremoveEnabled(next)
     }
 
     /** Limpia la selección y los premueves encolados (clic fuera del tablero). */
@@ -1324,7 +1329,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             tournament = TournamentState(),
             promotionPending = null,
             premoves = emptyList(),
-            premoveMode = false,
+            premoveMode = prefs.premoveEnabled,
             pendingReconnect = false,
             resumable = false,
             savedGameState = null,

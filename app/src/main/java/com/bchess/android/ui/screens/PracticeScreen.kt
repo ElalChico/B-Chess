@@ -145,7 +145,8 @@ fun PracticeScreen(
     var gameStarted by remember { mutableStateOf(false) }
     var forceSetup by remember { mutableStateOf(false) }
     var premoves by remember { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
-    var premoveMode by remember { mutableStateOf(false) }
+    // El modo premove se inicializa con la preferencia global (Ajustes).
+    var premoveMode by remember { mutableStateOf(prefs.premoveEnabled) }
     var saveHistory by remember { mutableStateOf(true) }
     var paused by remember { mutableStateOf(false) }
     var endSaved by remember { mutableStateOf(false) }
@@ -386,15 +387,20 @@ fun PracticeScreen(
         if (premoves.isEmpty() || !gameStarted || gameEnd != null || paused) Unit else {
             val currentColor = playerColor
             if (currentColor != null && engine.sideToMove() == currentColor) {
-                val (from, to) = premoves.first()
-                premoves = premoves.drop(1)
-                val piece = engine.pieceAt(from)
-                if (piece != null && piece.color == currentColor) {
-                    val legalTargets = engine.legalMovesFrom(from).map { it.to }.distinct()
-                    if (to in legalTargets) {
-                        val move = engine.legalMoves().firstOrNull {
+                // Si quedamos en jaque, los premoves encolados son inválidos: se descartan.
+                if (engine.isInCheck(currentColor)) {
+                    premoves = emptyList()
+                } else {
+                    val (from, to) = premoves.first()
+                    premoves = premoves.drop(1)
+                    val piece = engine.pieceAt(from)
+                    if (piece != null && piece.color == currentColor) {
+                        // legalMovesFor: valida contra la posición actual (el premove se
+                        // comprueba en el momento de ejecutarse, no al encolarlo).
+                        val legal = engine.legalMovesFor(currentColor, from)
+                        val move = legal.firstOrNull {
                             it.from == from && it.to == to && (it.promotion == null || it.promotion == PieceType.QUEEN)
-                        } ?: engine.legalMoves().firstOrNull { it.from == from && it.to == to }
+                        } ?: legal.firstOrNull { it.from == from && it.to == to }
                         if (move != null) {
                             val captured = engine.pieceAt(move.to) != null
                             val san = try { engine.toSAN(move) } catch (_: Exception) { move.uci() }
@@ -460,10 +466,13 @@ fun PracticeScreen(
             if (!engineManager.isInstalled()) return
             val piece = engine.pieceAt(square)
             val selected = selection
-            if (piece?.color == playerColor) {
+            if (piece?.color == currentColor) {
+                // legalMovesFor (no legalMovesFrom): fuera de nuestro turno el motor
+                // solo genera jugadas del bando en turno y la lista vendría vacía,
+                // haciendo imposible encolar premoves.
                 selection = BoardSelection(
                     from = square,
-                    legalTargets = engine.legalMovesFrom(square).map { it.to }.distinct(),
+                    legalTargets = engine.legalMovesFor(currentColor, square).map { it.to }.distinct(),
                     lastMove = lastMove
                 )
                 return
@@ -472,6 +481,10 @@ fun PracticeScreen(
             if (from != null && square in selected.legalTargets) {
                 premoves = premoves + (from to square)
                 selection = BoardSelection(null, lastMove = lastMove)
+                sound?.play(SoundType.CLICK)
+                // Si ya es nuestro turno, el premove se ejecuta al instante;
+                // si no, queda en cola hasta que vuelva a tocarnos.
+                executePremoveIfAnyRef?.invoke()
             }
             return
         }
@@ -577,7 +590,10 @@ fun PracticeScreen(
                             timeLabel = timeControl.label,
                             onOpenSettings = { forceSetup = true },
                             premoveMode = premoveMode,
-                            onTogglePremoveMode = { premoveMode = !premoveMode },
+                            onTogglePremoveMode = {
+                                premoveMode = !premoveMode
+                                prefs.setPremoveEnabled(premoveMode)
+                            },
                             premoveCount = premoves.size
                         )
                         PracticeControlRow(
@@ -651,7 +667,10 @@ fun PracticeScreen(
                         timeLabel = timeControl.label,
                         onOpenSettings = { forceSetup = true },
                         premoveMode = premoveMode,
-                        onTogglePremoveMode = { premoveMode = !premoveMode },
+                        onTogglePremoveMode = {
+                            premoveMode = !premoveMode
+                            prefs.setPremoveEnabled(premoveMode)
+                        },
                         premoveCount = premoves.size
                     )
                     PracticeClockCard(

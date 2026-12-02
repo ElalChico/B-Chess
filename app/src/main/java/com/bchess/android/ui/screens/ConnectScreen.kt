@@ -121,6 +121,7 @@ fun ConnectScreen(
                     pieceSet = pieceSet,
                     showMoveIndicators = false,
                     showCoordinates = showCoordinates,
+                    interactionEnabled = false,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(4.dp)
