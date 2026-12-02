@@ -219,11 +219,6 @@ class UpdateManager private constructor(context: Context) {
                 }
             }
 
-            updatePrefs.edit()
-                .putLong("latest_version_code", latestVersion.versionCode)
-                .putString("latest_version_name", latestVersion.versionName)
-                .apply()
-
             val result = latest ?: UpdateCheckResult(
                 hasUpdate = false,
                 currentVersion = current,
@@ -234,6 +229,14 @@ class UpdateManager private constructor(context: Context) {
                 apkSize = 0L,
                 isPrerelease = false
             )
+            // Solo recordar la "última versión" cuando de verdad hay APK descargable;
+            // si no, la UI mostraría una versión fantasma junto a "app actualizada".
+            if (result.hasUpdate) {
+                updatePrefs.edit()
+                    .putLong("latest_version_code", result.remoteVersion.versionCode)
+                    .putString("latest_version_name", result.remoteVersion.versionName)
+                    .apply()
+            }
             lastCheckResult = if (result.hasUpdate) result else null
             // Siempre actualizar el estado cuando hay novedad: si la transferencia no está en curso,
             // marcamos UpdateAvailable o UpToDate según corresponda. Si hay transferencia en curso,

@@ -896,26 +896,25 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             }
             return
         }
-        // MODO PREMOVE: selecciona pieza para premove (también en tu turno)
+        // MODO PREMOVE: selecciona pieza para premove (también en tu turno).
+        // Tras encolar, la selección se limpia para poder encadenar muchos premoves seguidos.
+        // NOTA: legalMovesFor(localColor) porque fuera de nuestro turno legalMovesFrom
+        // devolvería vacío (el motor solo genera movimientos del bando al que le toca).
         val piece = engine.pieceAt(sq)
         if (piece != null && piece.color == _ui.value.localColor) {
-            val targets = engine.legalMovesFrom(sq).map { it.to }.distinct()
+            val targets = engine.legalMovesFor(_ui.value.localColor, sq).map { it.to }.distinct()
             _ui.value = _ui.value.copy(selection = sel.copy(from = sq, legalTargets = targets, errorSquare = null))
-            // En modo premove, también intentar encolar premove si hay selección previa con objetivo legal
-            if (sel.from != null && sel.legalTargets.contains(sq)) {
-                _ui.value = _ui.value.copy(
-                    premoves = _ui.value.premoves + (sel.from to sq),
-                    selection = sel.copy(from = null, legalTargets = emptyList(), errorSquare = null)
-                )
-            }
             return
         }
-        // Si hay selección y tocas un objetivo válido, encola premove
+        // Si hay selección y tocas un objetivo válido, encola premove (pieza -> casilla)
         if (sel.from != null && sel.legalTargets.contains(sq)) {
             _ui.value = _ui.value.copy(
                 premoves = _ui.value.premoves + (sel.from to sq),
                 selection = sel.copy(from = null, legalTargets = emptyList(), errorSquare = null)
             )
+            sound.play(SoundType.CLICK)
+            // Si ya es mi turno, el premove se ejecuta al instante; si no, espera al rival.
+            executePremoveIfAny()
             return
         }
         if (sel.from != null) {
@@ -924,15 +923,18 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     }
 
     private fun executePremoveIfAny() {
-        if (_ui.value.premoves.isEmpty() || !isMyTurn() || _ui.value.gameEnd != null) return
-        val (from, to) = _ui.value.premoves.first()
-        _ui.value = _ui.value.copy(premoves = _ui.value.premoves.drop(1))
-        val piece = engine.pieceAt(from)
-        if (piece == null || piece.color != _ui.value.localColor) return
-        val legal = engine.legalMovesFrom(from).map { it.to }.distinct()
-        if (!legal.contains(to)) return
-        attemptMove(from, to)
-        executePremoveIfAny()
+        // Bucle (no recursión) para soportar muchos premoves encolados sin agotar la pila.
+        while (_ui.value.premoves.isNotEmpty() && isMyTurn() && _ui.value.gameEnd == null && _ui.value.promotionPending == null) {
+            val (from, to) = _ui.value.premoves.first()
+            _ui.value = _ui.value.copy(premoves = _ui.value.premoves.drop(1))
+            val piece = engine.pieceAt(from)
+            if (piece == null || piece.color != _ui.value.localColor) break
+            val legal = engine.legalMovesFor(_ui.value.localColor, from)
+            val move = legal.firstOrNull { it.to == to } ?: break
+            // Premove de promoción: por defecto dama para no quedarse atascado en el diálogo
+            val promo = if (move.promotion != null) PieceType.QUEEN else null
+            attemptMove(from, to, promo)
+        }
     }
 
     private fun isMyTurn(): Boolean = engine.sideToMove() == _ui.value.localColor

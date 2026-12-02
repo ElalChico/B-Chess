@@ -243,6 +243,22 @@ class ChessEngine {
     fun legalMovesFrom(sq: Int): List<Move> =
         if (sq !in 0..63) emptyList() else legalMoves().filter { it.from == sq }
 
+    /**
+     * Movimientos legales de la pieza en [sq] perteneciente a [color], aunque NO sea el turno
+     * de ese color. Imprescindible para el modo premove: durante el turno del rival hay que
+     * poder resaltar y encolar movimientos de nuestras propias piezas.
+     */
+    fun legalMovesFor(color: Color, sq: Int): List<Move> {
+        if (sq !in 0..63) return emptyList()
+        val p = snapshot.board[sq] ?: return emptyList()
+        if (p.color != color) return emptyList()
+        // Position hipotética con [color] al mover para generar sus movimientos
+        val hyp = snapshot.copy(sideToMove = color)
+        return pseudoLegalMoves(hyp).filter { m ->
+            m.from == sq && !isInCheck(color, applyMove(hyp, m, dryRun = true))
+        }
+    }
+
     fun validateMove(from: Int, to: Int, promotion: PieceType? = null): MoveValidation {
         if (from !in 0..63 || to !in 0..63) return MoveValidation.ILLEGAL_MOVE
         val p = snapshot.board[from]

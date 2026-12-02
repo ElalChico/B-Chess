@@ -152,7 +152,8 @@ fun ChessBoard(
                                 }
                             },
                             onDrag = { change, _ ->
-                                dragPosition = change.position
+                                // Solo seguir el arrastre si empezó en una pieza propia
+                                if (dragSquare != null) dragPosition = change.position
                             },
                             onDragEnd = {
                                 val from = dragSquare
@@ -161,6 +162,8 @@ fun ChessBoard(
                                     val row = (target.y / (size.width / 8f)).toInt().coerceIn(0, 7)
                                     val col = (target.x / (size.width / 8f)).toInt().coerceIn(0, 7)
                                     val to = displayToSquare(row, col, perspective)
+                                    // Emitir el destino del arrastre (from ya se seleccionó en onDragStart).
+                                    // Los toques simples los cubre el clickable de cada casilla.
                                     if (to != from) onSquareTap(to)
                                 }
                                 dragSquare = null
