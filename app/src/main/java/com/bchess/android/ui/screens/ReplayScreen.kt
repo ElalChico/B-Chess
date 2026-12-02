@@ -33,9 +33,6 @@ import com.bchess.android.data.GameRecord
 import com.bchess.android.data.formatClock
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.ChessBoard
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.Base64
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -319,13 +316,4 @@ private fun HudBar(name: String, isYou: Boolean, clockMs: Long, record: GameReco
         Text(name, color = Text13, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
         Text(formatClock(clockMs), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Text13)
     }
-}
-
-private fun decodePhoto(base64: String?): Bitmap? {
-    if (base64.isNullOrBlank()) return null
-    val raw = base64.substringAfter("base64,", base64)
-    return runCatching {
-        val bytes = Base64.decode(raw, Base64.DEFAULT)
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-    }.getOrNull()
 }
