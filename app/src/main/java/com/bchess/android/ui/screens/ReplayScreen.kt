@@ -73,6 +73,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
     val localName = record.playerName
     val oppName = record.opponent
     val oppPhoto = record.opponentPhotoBase64
+    val localPhoto = record.localPhotoBase64
     val whiteClock = clockAfter(record, idx, true)
     val blackClock = clockAfter(record, idx, false)
     val localClock = if (localIsWhite) whiteClock else blackClock
@@ -151,7 +152,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
                 showCoordinates = showCoordinates
             )
         }
-        HudBar(localName, true, localClock, record, oppPhoto)
+        HudBar(localName, true, localClock, record, localPhoto)
 
         // ==== CONTROLES DE REPRODUCCIÓN - BARRA COMPACTA ====
         Surface(

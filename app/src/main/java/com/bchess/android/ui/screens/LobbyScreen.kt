@@ -54,6 +54,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.ui.platform.LocalClipboardManager
 import com.bchess.android.data.GameRecord
 import com.bchess.android.data.GameHistoryStore
 import com.bchess.android.data.LobbyState
@@ -75,6 +78,7 @@ import com.bchess.android.ui.components.PhotoCropDialog
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import kotlinx.coroutines.Dispatchers
 import java.nio.charset.StandardCharsets
 
 private val Bg = Color(0xFF0B0D10)
@@ -184,6 +188,9 @@ fun LobbyScreen(
             }
         }
     }
+    val clipboard = LocalClipboardManager.current
+    // Export launcher genérico: recibe la lista de partidas a exportar
+    var pendingExportGames by remember { mutableStateOf<List<GameRecord>>(emptyList()) }
     val exportPgn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-chess-pgn")) { uri ->
         pgnMessage = null
         if (uri != null) {
@@ -191,7 +198,7 @@ fun LobbyScreen(
                 val output = context.contentResolver.openOutputStream(uri)
                     ?: throw IOException("No se pudo crear el archivo PGN.")
                 output.bufferedWriter(StandardCharsets.UTF_8).use {
-                    it.write(GameHistoryStore.exportPgn(history))
+                    it.write(GameHistoryStore.exportPgn(pendingExportGames))
                 }
                 pgnMessage = "Partidas guardadas en el documento seleccionado."
             } catch (e: IOException) {
@@ -200,6 +207,7 @@ fun LobbyScreen(
                 pgnMessage = "Error: no se concedió permiso para guardar el archivo PGN."
             }
         }
+        pendingExportGames = emptyList()
     }
     val importPgn = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pgnMessage = null
@@ -225,6 +233,35 @@ fun LobbyScreen(
                 pgnMessage = "Error: la fecha de una partida PGN no es válida."
             }
         }
+    }
+
+    // Helper para descargar una partida individual
+    fun downloadSingleGame(rec: GameRecord) {
+        pendingExportGames = listOf(rec)
+        val fileName = "B-Chess_${SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(java.util.Date(rec.dateMs))}_vs_${rec.opponent.replace(" ", "_")}.pgn"
+        exportPgn.launch(fileName)
+    }
+
+    // Helper para copiar una partida individual al portapapeles
+    fun copySingleGame(rec: GameRecord) {
+        val pgn = GameHistoryStore.exportPgn(listOf(rec))
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(pgn))
+        pgnMessage = "PGN copiado al portapapeles"
+    }
+
+    // Helper para descargar todas las partidas de un torneo
+    fun downloadTournamentGames(games: List<GameRecord>) {
+        pendingExportGames = games
+        val first = games.firstOrNull()
+        val fileName = "B-Chess_Torneo_${SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(java.util.Date(first?.dateMs ?: System.currentTimeMillis()))}_vs_${first?.opponent?.replace(" ", "_") ?: "Rival"}_${games.size}.pgn"
+        exportPgn.launch(fileName)
+    }
+
+    // Helper para copiar todas las partidas de un torneo al portapapeles
+    fun copyTournamentGames(games: List<GameRecord>) {
+        val pgn = GameHistoryStore.exportPgn(games)
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(pgn))
+        pgnMessage = "PGN del torneo copiado al portapapeles (${games.size} partidas)"
     }
 
     pendingCrop?.let { bmp ->
@@ -521,7 +558,10 @@ fun LobbyScreen(
         if (!profileSetupRequired) {
             // Pestañas: Historial, Torneos, Análisis
             var currentTab by remember { mutableStateOf(ProfileTab.HISTORY) }
-            val tournamentCount = history.count { it.gameType == "tournament" }
+            val tournamentGames = history.filter { it.gameType == "tournament" }
+            val tournamentGroups = tournamentGames.groupBy { it.tournamentId ?: "legacy" }
+            // Contar torneos (grupos), no partidas
+            val tournamentCount = tournamentGroups.size
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HistoryTab(
                     label = "Historial",
@@ -542,9 +582,10 @@ fun LobbyScreen(
             }
 
             // Contenido según pestaña
-            val tournamentGames = history.filter { it.gameType == "tournament" }
-            val tournamentGroups = tournamentGames.groupBy { it.tournamentId ?: "legacy" }
-            var selectedTournament by remember { mutableStateOf<String?>(null) } // null = todos
+            // Ordenar grupos por fecha descendente (más reciente primero)
+            val sortedGroups = tournamentGroups.toList().sortedByDescending { (_, games) -> games.firstOrNull()?.dateMs ?: 0L }
+            // Por defecto seleccionar el torneo más reciente, no "todos"
+            var selectedTournament by remember { mutableStateOf<String?>(sortedGroups.firstOrNull()?.first) }
             val tournamentVisible = if (selectedTournament == null) tournamentGames
                 else tournamentGames.filter { (it.tournamentId ?: "legacy") == selectedTournament }
             val visibleHistory = when (currentTab) {
@@ -575,7 +616,10 @@ fun LobbyScreen(
                     Text("Cargar PGN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 OutlinedButton(
-                    onClick = { exportPgn.launch(if (isTournamentTab) "b-chess-torneos.pgn" else "chess-x-partidas.pgn") },
+                    onClick = {
+                        pendingExportGames = visibleHistory
+                        exportPgn.launch(if (isTournamentTab) "b-chess-torneos.pgn" else "chess-x-partidas.pgn")
+                    },
                     modifier = Modifier.weight(1f),
                     enabled = visibleHistory.isNotEmpty(),
                     shape = RoundedCornerShape(10.dp),
@@ -584,6 +628,27 @@ fun LobbyScreen(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                 ) {
                     Text("Guardar PGN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = {
+                        val pgn = GameHistoryStore.exportPgn(visibleHistory)
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(pgn))
+                        pgnMessage = "PGN copiado al portapapeles (${visibleHistory.size} partidas)"
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = visibleHistory.isNotEmpty(),
+                    shape = RoundedCornerShape(10.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Text1),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = "Copiar", tint = Text1, modifier = Modifier.size(16.dp))
+                        Text("Copiar PGN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
             Text("${visibleHistory.size}/${GameHistoryStore.MAX_RECORDS} partidas mostradas. Se reemplazan automáticamente las más antiguas.", color = Muted, fontSize = 11.sp)
@@ -602,13 +667,18 @@ fun LobbyScreen(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        // Chip "Ver todos"
                         TournamentChip(
-                            label = "Todos (${tournamentGames.size})",
+                            label = "Ver todos (${tournamentGames.size})",
                             selected = selectedTournament == null
                         ) { selectedTournament = null }
-                        tournamentGroups.forEach { (gid, games) ->
+                        // Torneos ordenados por fecha (más reciente primero)
+                        sortedGroups.forEach { (gid, games) ->
+                            val firstGame = games.firstOrNull()
+                            val dateStr = firstGame?.dateLabel()?.take(5) ?: ""
+                            val opponent = firstGame?.opponent?.ifBlank { "Rival" } ?: "Rival"
                             TournamentChip(
-                                label = "${games.firstOrNull()?.opponent?.ifBlank { "Rival" } ?: "Rival"} · ${games.size}",
+                                label = "$dateStr · $opponent · ${games.size}",
                                 selected = selectedTournament == gid
                             ) { selectedTournament = gid }
                         }
@@ -617,19 +687,41 @@ fun LobbyScreen(
                 // Partidas agrupadas por torneo (con cabecera resumen por grupo).
                 if (selectedTournament == null) {
                     tournamentGroups.forEach { (gid, games) ->
-                        TournamentGroupHeader(games)
+                        TournamentGroupHeader(
+                            games = games,
+                            onDownload = { downloadTournamentGames(games) },
+                            onCopy = { copyTournamentGames(games) }
+                        )
                         games.forEach { rec ->
-                            HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
+                            HistoryItem(
+                                rec = rec,
+                                onReplay = { onReplay(rec) },
+                                onDelete = { onDeleteGame(rec) },
+                                onDownload = { downloadSingleGame(rec) },
+                                onCopy = { copySingleGame(rec) }
+                            )
                         }
                     }
                 } else {
                     tournamentVisible.forEach { rec ->
-                        HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
+                        HistoryItem(
+                            rec = rec,
+                            onReplay = { onReplay(rec) },
+                            onDelete = { onDeleteGame(rec) },
+                            onDownload = { downloadSingleGame(rec) },
+                            onCopy = { copySingleGame(rec) }
+                        )
                     }
                 }
             } else {
                 visibleHistory.forEach { rec ->
-                    HistoryItem(rec = rec, onReplay = { onReplay(rec) }, onDelete = { onDeleteGame(rec) })
+                    HistoryItem(
+                        rec = rec,
+                        onReplay = { onReplay(rec) },
+                        onDelete = { onDeleteGame(rec) },
+                        onDownload = { downloadSingleGame(rec) },
+                        onCopy = { copySingleGame(rec) }
+                    )
                 }
             }
         }
@@ -797,7 +889,11 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
 
     LaunchedEffect(records) {
         try {
-            statsState.value = StatsCalculator.computeAll(records)
+            // Cálculo en background para no bloquear UI
+            val result = withContext(Dispatchers.Default) {
+                StatsCalculator.computeAll(records)
+            }
+            statsState.value = result
         } catch (e: Exception) {
             errorState.value = "Error al calcular estadísticas: ${e.message}"
         }
@@ -828,10 +924,10 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
         }
         return
     }
+    // Sin scroll interno: el padre (LobbyScreen) ya tiene verticalScroll
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -947,14 +1043,14 @@ private fun StatsSummaryView(summary: StatsSummary) {
 
 @Composable
 private fun StatsFlowView(flow: StatsFlow) {
-    // Representación simplificada del Sankey como lista de flujos
+    // Representación simplificada del Sankey como lista de flujos (sin LazyColumn para evitar scroll anidado)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Nodos:", color = Text1, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().height(200.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items(flow.nodes) { node ->
+            flow.nodes.forEach { node ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -969,11 +1065,11 @@ private fun StatsFlowView(flow: StatsFlow) {
         }
         Spacer(Modifier.height(8.dp))
         Text("Enlaces (flujo):", color = Text1, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().height(200.dp),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items(flow.links) { link ->
+            flow.links.forEach { link ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1070,11 +1166,13 @@ private fun StatsProgressView(progress: StatsProgress) {
             )
 
             series.forEachIndexed { si, pts ->
+                // Guard against division by zero when pts.size == 1
+                if (pts.size < 2) return@forEachIndexed
                 val color = colors[si]
                 val path = androidx.compose.ui.graphics.Path()
                 var first = true
                 pts.forEachIndexed { i, y ->
-                    val x = padding + (i.toFloat() / (n - 1)) * plotW
+                    val x = padding + (i.toFloat() / (pts.size - 1)) * plotW
                     val py = padding + plotH - (y.toFloat() / 100f) * plotH
                     if (first) { path.moveTo(x, py); first = false }
                     else path.lineTo(x, py)
@@ -1104,12 +1202,12 @@ private fun StatsColorFormView(colorForm: StatsColorForm) {
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Leyenda
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+        // Leyenda (Row normal, sin LazyRow para evitar scroll anidado)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(colorForm.series) { s ->
+            colorForm.series.forEach { s ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(12.dp).background(Color(AndroidColor.parseColor(s.color)), RoundedCornerShape(2.dp)))
                     Text(s.name, color = Text1, fontSize = 10.sp)
@@ -1314,7 +1412,11 @@ private fun TournamentChip(label: String, selected: Boolean, onClick: () -> Unit
 
 /** Cabecera resumen de un torneo en el historial (marcador agregado del grupo). */
 @Composable
-private fun TournamentGroupHeader(games: List<GameRecord>) {
+private fun TournamentGroupHeader(
+    games: List<GameRecord>,
+    onDownload: (() -> Unit)? = null,
+    onCopy: (() -> Unit)? = null
+) {
     if (games.isEmpty()) return
     val localWins = games.count { it.localWon == true }
     val remoteWins = games.count { it.localWon == false }
@@ -1357,12 +1459,29 @@ private fun TournamentGroupHeader(games: List<GameRecord>) {
             Text(scoreText, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = accent)
             Spacer(Modifier.weight(1f))
             if (dateLabel.isNotBlank()) Text(dateLabel, fontSize = 10.sp, color = Muted)
+            // Botones de descarga/copia para el torneo completo
+            onDownload?.let {
+                IconButton(onClick = it, modifier = Modifier.size(30.dp).padding(start = 8.dp)) {
+                    Icon(Icons.Default.FileDownload, contentDescription = "Descargar torneo", tint = Color(0xFF58A6FF), modifier = Modifier.size(18.dp))
+                }
+            }
+            onCopy?.let {
+                IconButton(onClick = it, modifier = Modifier.size(30.dp).padding(start = 4.dp)) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = "Copiar torneo", tint = Color(0xFF58A6FF), modifier = Modifier.size(18.dp))
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun HistoryItem(rec: GameRecord, onReplay: () -> Unit, onDelete: () -> Unit) {
+private fun HistoryItem(
+    rec: GameRecord,
+    onReplay: () -> Unit,
+    onDelete: () -> Unit,
+    onDownload: (() -> Unit)? = null,
+    onCopy: (() -> Unit)? = null
+) {
     // Nombre de blancas y negras según el color local
     val (whiteName, blackName) = if (rec.localColorWhite) {
         (rec.playerName.ifBlank { "Tú" }) to rec.opponent
@@ -1526,6 +1645,26 @@ private fun HistoryItem(rec: GameRecord, onReplay: () -> Unit, onDelete: () -> U
                 tint = Gold,
                 modifier = Modifier.size(18.dp)
             )
+        }
+        onDownload?.let {
+            IconButton(onClick = it, modifier = Modifier.size(30.dp)) {
+                Icon(
+                    imageVector = Icons.Default.FileDownload,
+                    contentDescription = "Descargar PGN",
+                    tint = Color(0xFF58A6FF),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        onCopy?.let {
+            IconButton(onClick = it, modifier = Modifier.size(30.dp)) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = "Copiar PGN",
+                    tint = Color(0xFF58A6FF),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
         IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
             Icon(

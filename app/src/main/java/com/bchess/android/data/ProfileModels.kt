@@ -26,6 +26,7 @@ data class GameRecord(
     val uciMoves: List<String> = emptyList(),
     val moveClocks: List<Long> = emptyList(), // remaining ms of the mover after each move
     val opponentPhotoBase64: String? = null, // foto del rival para historial/replay
+    val localPhotoBase64: String? = null, // foto del jugador local para replay
     val gameType: String = GAME_TYPE_PRACTICE, // practice | bt | internet | tournament
     // Rol local en la partida: true = anfitrión (principal), false = invitado,
     // null = desconocido (práctica vs IA, partidas importadas antiguas).

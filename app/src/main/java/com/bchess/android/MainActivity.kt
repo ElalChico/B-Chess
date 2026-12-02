@@ -315,10 +315,11 @@ class MainActivity : ComponentActivity() {
         val engineManager = remember { LocalChessEngine.getInstance(activity) }
         val updateState by updateManager.updateState.collectAsStateWithLifecycle()
         var dismissedUpdateCode by remember { mutableStateOf<Long?>(null) }
-        // Chequeo de actualización: SOLO al abrir la app (primera vez que screen == HOME).
-        // El UpdateManager ya cachea 24h y usa ETag (304 no gasta cuota).
+        // Chequeo de actualización y avatar del desarrollador: SOLO al abrir la app.
+        // Ambos usan caché local y no hacen peticiones en background con la app cerrada.
         LaunchedEffect(true) {
             updateScope.launch { updateManager.checkForUpdate() }
+            updateScope.launch { DeveloperAvatarCache.getOrRefresh(activity) }
         }
 
         Column(Modifier.fillMaxSize().background(Color(0xFF0B0D10))) {

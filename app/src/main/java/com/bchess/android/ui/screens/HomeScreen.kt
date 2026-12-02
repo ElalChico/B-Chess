@@ -33,11 +33,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.bchess.android.data.DeveloperAvatarCache
 import com.bchess.android.data.GitHubProfile
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 
 // ===== Sistema visual del Home =====
 private val Bg = Color(0xFF0D1113)
@@ -85,8 +82,8 @@ fun HomeScreen(
         }
     }
 
-    // Avatar de GitHub: se sincroniza siempre con el perfil publico
-    val githubAvatar = rememberGitHubAvatar()
+    // Avatar de GitHub del desarrollador: desde caché local (se refresca al abrir app si toca)
+    val githubAvatar = DeveloperAvatarCache.rememberAvatar(LocalContext.current)
     val context = LocalContext.current
     var showAboutDeveloper by remember { mutableStateOf(false) }
     val openUrl: (String) -> Unit = { url ->
@@ -513,33 +510,6 @@ private fun SessionCard(
             }
         }
     }
-}
-
-/**
- * Descarga el avatar publico de GitHub del desarrollador.
- * Se sincroniza siempre (sin cache en el repo) para que la app y el perfil
- * de GitHub muestren la misma imagen.
- */
-@Composable
-private fun rememberGitHubAvatar(): ImageBitmap? {
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(Unit) {
-        bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val request = Request.Builder().url(GitHubProfile.AVATAR_URL).build()
-                OkHttpClient().newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        null
-                    } else {
-                        val bytes = response.body?.bytes()
-                        if (bytes == null) null
-                        else BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                    }
-                }
-            }.getOrNull()
-        }
-    }
-    return bitmap
 }
 
 /** Tarjeta con la firma del desarrollador y enlaces a GitHub. */

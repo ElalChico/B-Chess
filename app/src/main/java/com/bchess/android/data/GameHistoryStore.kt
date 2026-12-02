@@ -49,6 +49,7 @@ object GameHistoryStore {
                         uciMoves = ucis,
                         moveClocks = times,
                         opponentPhotoBase64 = o.optString("oppPhoto", "").takeIf { it.isNotBlank() },
+                        localPhotoBase64 = o.optString("localPhoto", "").takeIf { it.isNotBlank() },
                         // Historial antiguo sin gameType: se infiere (Stockfish => práctica, resto => BT)
                         gameType = o.optString(
                             "gameType",
@@ -151,6 +152,7 @@ object GameHistoryStore {
             o.put("gameType", r.gameType)
             if (r.localIsHost != null) o.put("role", r.localIsHost)
             if (r.opponentPhotoBase64 != null) o.put("oppPhoto", r.opponentPhotoBase64)
+            if (r.localPhotoBase64 != null) o.put("localPhoto", r.localPhotoBase64)
             if (r.endReason != null) o.put("endReason", r.endReason)
             if (r.saveMode != "auto") o.put("saveMode", r.saveMode)
             if (r.tournamentId != null) o.put("tournamentId", r.tournamentId)

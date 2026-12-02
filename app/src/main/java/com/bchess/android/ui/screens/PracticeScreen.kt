@@ -201,7 +201,8 @@ fun PracticeScreen(
             uciMoves = uciHistory.toList(),
             gameType = GAME_TYPE_PRACTICE,
             endReason = end.reason.name,
-            saveMode = if (saveHistory) "auto" else "never"
+            saveMode = if (saveHistory) "auto" else "never",
+            localPhotoBase64 = prefs.profilePhotoBase64.takeIf { it.isNotBlank() }
         )
     }
 
@@ -457,9 +458,10 @@ fun PracticeScreen(
 
     fun onSquareTap(square: Int) {
         val currentColor = playerColor ?: return
-        if (paused || thinking || gameEnd != null) return
+        // Permitir premove aunque Stockfish esté pensando (thinking).
+        // Solo bloqueamos si la partida no ha empezado, está en pausa o terminó.
+        if (!gameStarted || paused || gameEnd != null) return
         val myTurn = gameStarted && engine.sideToMove() == currentColor
-        if (!gameStarted) return
         val premoveModeActive = premoveMode || !myTurn
 
         if (premoveModeActive) {
@@ -586,6 +588,7 @@ fun PracticeScreen(
                     ) {
                         PracticeHeader(
                             enabled = !thinking,
+                            premoveEnabled = gameStarted && !paused && gameEnd == null,
                             strengthPercent = strengthPercent,
                             timeLabel = timeControl.label,
                             onOpenSettings = { forceSetup = true },
@@ -663,6 +666,7 @@ fun PracticeScreen(
                 ) {
                     PracticeHeader(
                         enabled = !thinking,
+                        premoveEnabled = gameStarted && !paused && gameEnd == null,
                         strengthPercent = strengthPercent,
                         timeLabel = timeControl.label,
                         onOpenSettings = { forceSetup = true },
@@ -1010,7 +1014,8 @@ private fun PracticeColorOption(
 
 @Composable
 private fun PracticeHeader(
-    enabled: Boolean,
+    enabled: Boolean, // para botón de ajustes (se desactiva mientras piensa Stockfish)
+    premoveEnabled: Boolean, // para toggle premove (siempre activo si hay partida en curso)
     strengthPercent: Int,
     timeLabel: String,
     onOpenSettings: () -> Unit,
@@ -1032,7 +1037,7 @@ private fun PracticeHeader(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
-        IconButton(onClick = onTogglePremoveMode, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onTogglePremoveMode, enabled = premoveEnabled, modifier = Modifier.size(40.dp)) {
             Icon(
                 Icons.Outlined.SkipNext,
                 contentDescription = if (premoveMode) "Premueve activado" else "Premueve desactivado",

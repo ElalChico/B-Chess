@@ -1235,6 +1235,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 uciMoves = uciHistory.toList(),
                 moveClocks = moveClockHistory.toList(),
                 opponentPhotoBase64 = opponentPhoto,
+                localPhotoBase64 = prefs.profilePhotoBase64.takeIf { it.isNotBlank() },
                 gameType = gameType,
                 localIsHost = lobby.isHost,
                 endReason = end.reason.name,
