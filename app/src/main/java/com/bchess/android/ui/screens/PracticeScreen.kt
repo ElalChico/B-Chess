@@ -39,6 +39,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SkipNext
@@ -95,6 +97,7 @@ import com.bchess.android.data.strengthLevelName
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.ChessBoard
 import com.bchess.android.ui.components.GameEndDialog
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -129,7 +132,10 @@ fun PracticeScreen(
     prefs: AppPreferences,
     onReplay: (GameRecord) -> Unit,
     sound: SoundManager? = null,
-    onGameStateChange: ((Boolean) -> Unit)? = null
+    onGameStateChange: ((Boolean) -> Unit)? = null,
+    /** Pantalla completa: solo reloj rival, tablero, reloj propio y cerrar. */
+    isFullscreen: Boolean = false,
+    onToggleFullscreen: (() -> Unit)? = null
 ) {
     val engine = remember { ChessEngine() }
     val coroutineScope = rememberCoroutineScope()
@@ -168,9 +174,9 @@ fun PracticeScreen(
 
     fun clearSelection() {
         // OJO: NO se borra la cola de premoves aquí. La cola solo se descarta
-        // cuando deja de ser válida (jaque, partida terminada, jugada real o
-        // premove imposible). Antes sí se borraba y el usuario perdía los
-        // premoves encolados al tocar el tablero.
+        // cuando deja de ser válida (jaque, partida terminada, jugada real,
+        // premove imposible o toque en una casilla vacía). Antes sí se borraba
+        // y el usuario perdía los premoves encolados al tocar el tablero.
         selection = BoardSelection(null, lastMove = selection.lastMove, checkKingSquare = selection.checkKingSquare)
     }
 
@@ -188,6 +194,27 @@ fun PracticeScreen(
     }
     var thinking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    /**
+     * Cancela la cola de premoves a petición del usuario (toque en una casilla
+     * vacía). Se avisa con un sonido y un mensaje breve para que quede claro
+     * que la cola se ha vaciado.
+     */
+    fun cancelPremovesByUser() {
+        if (premoves.isEmpty()) {
+            selection = BoardSelection(null, lastMove = selection.lastMove, checkKingSquare = selection.checkKingSquare)
+            return
+        }
+        premoves = emptyList()
+        selection = BoardSelection(null, lastMove = selection.lastMove, checkKingSquare = selection.checkKingSquare)
+        sound?.play(SoundType.CLICK)
+        error = "Premoves cancelados"
+        coroutineScope.launch {
+            delay(1_400)
+            if (error == "Premoves cancelados") error = null
+        }
+    }
+
     var gameEnd by remember { mutableStateOf<GameEnd?>(null) }
     LaunchedEffect(gameStarted, gameEnd, paused) {
         onGameStateChange?.invoke(gameStarted && gameEnd == null && !paused)
@@ -637,6 +664,17 @@ fun PracticeScreen(
                 // La cola admite varios movimientos: se van ejecutando de uno
                 // en uno tras cada respuesta del rival.
                 executePremoveIfAnyRef?.invoke()
+                return
+            }
+            // Toque en una casilla VACÍA que no es un destino válido: el usuario
+            // quiere cancelar lo que tenía encolado (sin arrastrar ninguna
+            // pieza). Se descarta la cola entera.
+            if (PremoveExecutor.shouldCancelQueueOnTap(
+                    squareHasPiece = piece != null,
+                    isLegalTarget = from != null && square in selected.legalTargets
+                )
+            ) {
+                cancelPremovesByUser()
             }
             return
         }
@@ -682,6 +720,17 @@ fun PracticeScreen(
             if (gameEnd == null && !paused) executePremoveIfAnyRef?.invoke()
         } else {
             if (selected.from != null) sound?.play(SoundType.ILLEGAL)
+            // Toque en una casilla vacía que no era una jugada válida: si había
+            // premoves encolados, se cancelan (el usuario puede haber tocado
+            // fuera del tablero por error y quiere deshacer lo encolado).
+            if (PremoveExecutor.shouldCancelQueueOnTap(
+                    squareHasPiece = piece != null,
+                    isLegalTarget = from != null && square in selected.legalTargets
+                ) && premoves.isNotEmpty()
+            ) {
+                cancelPremovesByUser()
+                return
+            }
             selection = BoardSelection(null, lastMove = lastMove)
         }
     }
@@ -733,7 +782,68 @@ fun PracticeScreen(
             val oppIsLowTime = !unlimited && oppTime > 0L && oppTime < 10_000L
             val sideToMove = engine.sideToMove()
 
-            if (landscape) {
+            if (isFullscreen && onToggleFullscreen != null) {
+                // Pantalla completa: SOLO reloj del rival, tablero, reloj
+                // propio (con nombres) y el botón para cerrarla.
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(PracticeCard, RoundedCornerShape(10.dp))
+                                .border(1.dp, PracticeLine, RoundedCornerShape(10.dp))
+                                .clickable { onToggleFullscreen() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Outlined.FullscreenExit,
+                                contentDescription = "Salir de pantalla completa",
+                                tint = PracticeGold,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                    PracticeClockCard(
+                        name = "Stockfish",
+                        side = oppColor,
+                        timeMs = oppTime,
+                        unlimited = unlimited,
+                        active = sideToMove == oppColor,
+                        isLowTime = oppIsLowTime,
+                        isStockfish = true,
+                        photoBase64 = null
+                    )
+                    PracticeBoard(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        snapshot = snapshot,
+                        selection = selection,
+                        onSquareTap = ::onSquareTap,
+                        onClearSelection = ::clearSelection,
+                        boardTheme = boardTheme,
+                        pieceSet = pieceSet,
+                        showCoordinates = showCoordinates,
+                        playerColor = playerColor,
+                        moveIndicators = moveIndicators,
+                        premoves = premoves
+                    )
+                    PracticeClockCard(
+                        name = playerName.ifBlank { "Tú" },
+                        side = myColor,
+                        timeMs = myTime,
+                        unlimited = unlimited,
+                        active = sideToMove == myColor,
+                        isLowTime = myIsLowTime,
+                        isStockfish = false,
+                        photoBase64 = prefs.profilePhotoBase64
+                    )
+                }
+            } else if (landscape) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(
                         Modifier.weight(0.42f).fillMaxHeight(),
@@ -750,7 +860,8 @@ fun PracticeScreen(
                                 premoveMode = !premoveMode
                                 prefs.setPremoveEnabled(premoveMode)
                             },
-                            premoveCount = premoves.size
+                            premoveCount = premoves.size,
+                            onToggleFullscreen = onToggleFullscreen
                         )
                         PracticeControlRow(
                             paused = paused,
@@ -829,7 +940,8 @@ fun PracticeScreen(
                             premoveMode = !premoveMode
                             prefs.setPremoveEnabled(premoveMode)
                         },
-                        premoveCount = premoves.size
+                        premoveCount = premoves.size,
+                        onToggleFullscreen = onToggleFullscreen
                     )
                     PracticeClockCard(
                         name = "Stockfish",
@@ -1176,7 +1288,8 @@ private fun PracticeHeader(
     onOpenSettings: () -> Unit,
     premoveMode: Boolean,
     onTogglePremoveMode: () -> Unit,
-    premoveCount: Int
+    premoveCount: Int,
+    onToggleFullscreen: (() -> Unit)? = null
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -1191,6 +1304,16 @@ private fun PracticeHeader(
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
+        }
+        if (onToggleFullscreen != null) {
+            IconButton(onClick = onToggleFullscreen, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.Outlined.Fullscreen,
+                    contentDescription = "Pantalla completa",
+                    tint = PracticeGold,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
         IconButton(onClick = onTogglePremoveMode, enabled = premoveEnabled, modifier = Modifier.size(40.dp)) {
             Icon(

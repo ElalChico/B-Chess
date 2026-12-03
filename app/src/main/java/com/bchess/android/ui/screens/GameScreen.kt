@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -101,51 +102,53 @@ fun GameScreen(
         val remoteClockMs = if (ui.remoteColor == ChessColor.WHITE) ui.clock.whiteMs else ui.clock.blackMs
         val remoteIsLowTime = ui.lobby.timeMs > 0 && remoteClockMs < 30000
 
-        // Fila superior: estado + control + menú de tres puntos
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(7.dp).background(Green, CircleShape))
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = statusText(ui),
-                color = Muted,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-            if (ui.premoves.isNotEmpty()) {
+        // Fila superior: estado + control + menú de tres puntos.
+        // En pantalla completa NO se muestra: solo los relojes, el tablero y
+        // el botón de cerrar.
+        if (!isFullscreen) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(7.dp).background(Green, CircleShape))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = statusText(ui),
+                    color = Muted,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (ui.premoves.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFF1A1F2E), RoundedCornerShape(8.dp))
+                            .border(1.dp, Color(0xFF3A4460), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = "PREMUEVE (${ui.premoves.size})",
+                            color = Color(0xFF8AB4FF),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                // Botón de modo premove: en este modo puedes encolar premueves incluso en tu turno
                 Box(
                     modifier = Modifier
-                        .background(Color(0xFF1A1F2E), RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFF3A4460), RoundedCornerShape(8.dp))
+                        .background(if (ui.premoveMode) Color(0xFF1A2E1F) else Color(0xFF1A1F2E), RoundedCornerShape(8.dp))
+                        .border(1.dp, if (ui.premoveMode) Color(0xFF3DDC97) else Color(0xFF3A4460), RoundedCornerShape(8.dp))
+                        .clickable { onTogglePremoveMode() }
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "PREMUEVE (${ui.premoves.size})",
-                        color = Color(0xFF8AB4FF),
+                        text = if (ui.premoveMode) "PREMOVE ON" else "PREMOVE OFF",
+                        color = if (ui.premoveMode) Color(0xFF3DDC97) else Color(0xFF8AB4FF),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
-            }
-            // Botón de modo premove: en este modo puedes encolar premueves incluso en tu turno
-            Box(
-                modifier = Modifier
-                    .background(if (ui.premoveMode) Color(0xFF1A2E1F) else Color(0xFF1A1F2E), RoundedCornerShape(8.dp))
-                    .border(1.dp, if (ui.premoveMode) Color(0xFF3DDC97) else Color(0xFF3A4460), RoundedCornerShape(8.dp))
-                    .clickable { onTogglePremoveMode() }
-                    .padding(horizontal = 8.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = if (ui.premoveMode) "PREMOVE ON" else "PREMOVE OFF",
-                    color = if (ui.premoveMode) Color(0xFF3DDC97) else Color(0xFF8AB4FF),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            if (!isFullscreen) {
                 Box(
                     modifier = Modifier
                         .background(Color(0xFF161C24), RoundedCornerShape(10.dp))
@@ -155,13 +158,13 @@ fun GameScreen(
                 ) {
                     Text("Pantalla completa", color = Color(0xFFC9D2DE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
+                if (ui.gameEnd == null) {
+                    Spacer(Modifier.width(6.dp))
+                    OverflowMenu(onResign = onResign, onExitFullscreen = onDisconnect)
+                }
             }
-            if (ui.gameEnd == null) {
-                Spacer(Modifier.width(6.dp))
-                OverflowMenu(onResign = onResign, onExitFullscreen = onDisconnect)
-            }
+            Spacer(Modifier.height(6.dp))
         }
-        Spacer(Modifier.height(6.dp))
 
         // Oponenta arriba: username + reloj grande
         StackedBar(
@@ -222,16 +225,19 @@ fun GameScreen(
             showMenu = false,
             gameEnd = ui.gameEnd,
             onExitFullscreen = onToggleFullscreen,
+            onCloseFullscreen = if (isFullscreen) onToggleFullscreen else null,
             onResign = onResign
         )
 
-        ui.lastError?.let {
-            Text(it, color = Red, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
+        if (!isFullscreen) {
+            ui.lastError?.let {
+                Text(it, color = Red, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
+            }
         }
 
         Spacer(Modifier.height(8.dp))
 
-        if (ui.gameEnd != null && !showEndDialog) {
+        if (ui.gameEnd != null && !showEndDialog && !isFullscreen) {
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -279,7 +285,7 @@ fun GameScreen(
             }
         }
 
-        if (ui.gameEnd == null) {
+        if (ui.gameEnd == null && !isFullscreen) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -291,14 +297,12 @@ fun GameScreen(
                     enabled = !ui.pendingReconnect
                 ) { onTogglePause() }
 
-                if (!isFullscreen) {
-                    ActionBtn(
-                        label = if (ui.lastError?.contains("ofrece tablas") == true) "Aceptar Tablas" else "Solicitar Tablas",
-                        color = Color(0xFF4FB3AC),
-                        weak = false,
-                        modifier = Modifier.weight(1f)
-                    ) { if (ui.lastError?.contains("ofrece tablas") == true) onAcceptDraw() else onOfferDraw() }
-                }
+                ActionBtn(
+                    label = if (ui.lastError?.contains("ofrece tablas") == true) "Aceptar Tablas" else "Solicitar Tablas",
+                    color = Color(0xFF4FB3AC),
+                    weak = false,
+                    modifier = Modifier.weight(1f)
+                ) { if (ui.lastError?.contains("ofrece tablas") == true) onAcceptDraw() else onOfferDraw() }
             }
         }
 
@@ -451,6 +455,7 @@ private fun StackedBar(
     showMenu: Boolean = false,
     gameEnd: com.bchess.android.core.GameEnd? = null,
     onExitFullscreen: (() -> Unit)? = null,
+    onCloseFullscreen: (() -> Unit)? = null,
     onResign: (() -> Unit)? = null
 ) {
     val accentColor = if (isTurn) Gold else Color(0xFF2B3542)
@@ -537,6 +542,27 @@ private fun StackedBar(
             )
 
             Spacer(Modifier.weight(1f))
+
+            // Botón para salir de la pantalla completa. Va dentro de la fila
+            // del nombre (a la derecha) para que nunca tape el reloj ni el
+            // nombre del jugador.
+            if (onCloseFullscreen != null) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .background(Color(0xFF161C24), RoundedCornerShape(9.dp))
+                        .border(1.dp, Line2, RoundedCornerShape(9.dp))
+                        .clickable { onCloseFullscreen() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.FullscreenExit,
+                        contentDescription = "Salir de pantalla completa",
+                        tint = Color(0xFFC9D2DE),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
 
             if (showMenu && isYou && gameEnd == null) {
                 OverflowMenu(

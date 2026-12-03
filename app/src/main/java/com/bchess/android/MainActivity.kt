@@ -186,6 +186,9 @@ class MainActivity : ComponentActivity() {
         var connectReturnScreen by remember { mutableStateOf(Screen.HOME) }
         var replayReturnScreen by remember { mutableStateOf(Screen.HOME) } // Pantalla anterior cuando se abre Replay
         var fullscreen by remember { mutableStateOf(false) }
+        // Pantalla completa de la Práctica (contra Stockfish): es independiente
+        // de la de las partidas Bluetooth/Internet.
+        var practiceFullscreen by remember { mutableStateOf(false) }
         var roomTournament by remember { mutableStateOf(false) }
         var internetInitialTab by remember { mutableStateOf("web") }
         var practiceInProgress by remember { mutableStateOf(false) }
@@ -251,10 +254,12 @@ class MainActivity : ComponentActivity() {
         }
         LaunchedEffect(prefs.profileName) { vm.setLocalName(prefs.profileName) }
 
-        LaunchedEffect(fullscreen) {
+        LaunchedEffect(fullscreen, practiceFullscreen) {
             try {
                 val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-                if (fullscreen) {
+                // Las barras del sistema se ocultan en cualquiera de los dos
+                // modos de pantalla completa (partida o Práctica).
+                if (fullscreen || practiceFullscreen) {
                     controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
                     controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                 } else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
@@ -340,6 +345,7 @@ class MainActivity : ComponentActivity() {
                     initialIncrementMs = prefs.defaultIncrementMs,
                     onBack = {
                         returnToPracticeFromSettings = false
+                        practiceFullscreen = false
                         screen = Screen.HOME
                     },
                     onOpenSettings = {
@@ -357,7 +363,9 @@ class MainActivity : ComponentActivity() {
                         replayReturnScreen = Screen.PRACTICE
                         screen = Screen.REPLAY
                     },
-                    onGameStateChange = { practiceInProgress = it }
+                    onGameStateChange = { practiceInProgress = it },
+                    isFullscreen = practiceFullscreen,
+                    onToggleFullscreen = { practiceFullscreen = !practiceFullscreen }
                 )
             }
             when (screen) {
@@ -768,15 +776,18 @@ class MainActivity : ComponentActivity() {
             )
             }
 
-            if (!(screen == Screen.GAME && fullscreen) && screen != Screen.CONNECT && screen != Screen.ROOM) {
+            val inImmersiveMode = (screen == Screen.GAME && fullscreen) || (screen == Screen.PRACTICE && practiceFullscreen)
+            if (!inImmersiveMode && screen != Screen.CONNECT && screen != Screen.ROOM) {
                 BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {
                             fullscreen = false
+                            practiceFullscreen = false
                             screen = Screen.HOME
                         }
                         Screen.PROFILE, Screen.REPLAY -> {
                             fullscreen = false
+                            practiceFullscreen = false
                             profileNextScreen = when (screen) {
                                 Screen.ROOM -> Screen.ROOM
                                 Screen.CONNECT -> Screen.CONNECT
@@ -789,6 +800,7 @@ class MainActivity : ComponentActivity() {
                         Screen.GAME -> {
                             if (ui.lobby.gameStarted && ui.gameEnd == null) {
                                 fullscreen = true // vuelve a la partida en grande
+                                practiceFullscreen = false
                                 screen = Screen.GAME
                             } else if (practiceInProgress) {
                                 // Partida contra Stockfish en curso: volver a ella
@@ -798,10 +810,12 @@ class MainActivity : ComponentActivity() {
                         }
                         Screen.CONEXIONES -> {
                             fullscreen = false
+                            practiceFullscreen = false
                             screen = Screen.CONEXIONES
                         }
                         Screen.SETTINGS -> {
                             fullscreen = false
+                            practiceFullscreen = false
                             screen = Screen.SETTINGS
                         }
                         else -> { /* ROOM not in bottom nav */ }
