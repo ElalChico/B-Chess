@@ -440,6 +440,14 @@ class ChessEngine {
     }
 
     fun doMove(move: Move): Boolean {
+        // Validación estricta: si no hay pieza en la casilla de origen, o la
+        // pieza no es del bando que tiene el turno, la jugada NO se aplica.
+        // Antes applyMove devolvía el estado sin cambios y doMove devolvía
+        // `true`: la partida parecía avanzar pero el turno no cambiaba nunca
+        // y el tablero quedaba bloqueado.
+        val piece = snapshot.board.getOrNull(move.from)
+        if (piece == null) return false
+        if (piece.color != snapshot.sideToMove) return false
         val next = applyMove(snapshot, move)
         // final safety: don't allow moving into check
         if (isInCheck(snapshot.sideToMove, next)) return false

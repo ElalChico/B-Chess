@@ -31,6 +31,8 @@ data class GameRecordExtended(
     val opponentPhotoBase64: String? = base.opponentPhotoBase64
     val gameType: String = base.gameType
     val localIsHost: Boolean? = base.localIsHost
+    /** Fuerza del motor usada en esa partida (solo IA). null si no aplica. */
+    val engineStrengthPercent: Int? = base.engineStrengthPercent
 
     fun dateLabel(): String = base.dateLabel()
 

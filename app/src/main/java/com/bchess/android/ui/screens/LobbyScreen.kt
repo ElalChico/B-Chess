@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.painterResource
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +77,7 @@ import com.bchess.android.data.ColorFormSeries
 import com.bchess.android.data.StatsColors
 import com.bchess.android.data.GameRecordExtended
 import com.bchess.android.data.RatingEngine
+import com.bchess.android.data.RatingInfo
 import com.bchess.android.ui.components.PhotoCropDialog
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -432,8 +434,12 @@ fun LobbyScreen(
             }
 
             // ==== RATING (slider tipo Glicko-2) ====
-            SectionLabel("RATING")
-            ProfileRatingPanel(info = ratingInfo)
+            // Va dentro de la tarjeta del perfil, como en B-Chess Desktop: es
+            // una fila compacta que no tapa ni desplaza el resto de la info.
+            Spacer(Modifier.height(10.dp))
+            androidx.compose.material3.HorizontalDivider(color = Line)
+            Spacer(Modifier.height(9.dp))
+            RatingCompact(info = ratingInfo)
         } else {
         // Profile photo (round avatar + crop)
         SectionLabel("FOTO DE PERFIL")
@@ -612,7 +618,7 @@ fun LobbyScreen(
 
             when (currentTab) {
                 ProfileTab.HISTORY, ProfileTab.TOURNAMENTS -> {
-                    StatsHud(visibleHistory, isTournamentTab)
+                    StatsHud(visibleHistory, isTournamentTab, ratingInfo)
                 }
                 ProfileTab.ANALYSIS -> {
                     // Análisis completo con StatsCalculator (replica Desktop)
@@ -807,7 +813,7 @@ internal fun SummaryChip(label: String, value: Int, color: Color, modifier: Modi
 }
 
 @Composable
-private fun StatsHud(records: List<GameRecord>, tournamentTab: Boolean) {
+private fun StatsHud(records: List<GameRecord>, tournamentTab: Boolean, ratingInfo: RatingInfo) {
     if (records.isEmpty()) return
     val total = records.size
     val wins = records.count { it.localWon == true }
@@ -824,6 +830,12 @@ private fun StatsHud(records: List<GameRecord>, tournamentTab: Boolean) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // ==== RATING (slider tipo Glicko-2) ====
+        // El rating también aparece en el historial, como en B-Chess Desktop.
+        RatingCompact(info = ratingInfo)
+        Spacer(Modifier.height(4.dp))
+        androidx.compose.material3.HorizontalDivider(color = Line)
+        Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatPill("Partidas", total.toString(), Text1, Modifier.weight(1f))
             StatPill("Ganadas", wins.toString(), Green, Modifier.weight(1f))
@@ -1231,6 +1243,56 @@ private fun TournamentGroupHeader(
 }
 
 @Composable
+/**
+ * Avatar compacto de un participante del historial.
+ * - Stockfish (partidas de práctica): se muestra su icono oficial.
+ * - Rival humano: su foto de perfil si la tenía al jugar la partida.
+ * - Jugador local: su foto de perfil.
+ * Si no hay foto se muestra la inicial, como antes.
+ */
+private fun OpponentAvatar(rec: GameRecord, isLocal: Boolean, modifier: Modifier = Modifier) {
+    val isStockfish = !isLocal && (
+        rec.gameType == com.bchess.android.data.GAME_TYPE_PRACTICE ||
+            rec.opponent.equals("Stockfish", ignoreCase = true)
+        )
+    // El color del borde indica con qué color se jugó esa persona.
+    val isWhite = if (isLocal) rec.localColorWhite else !rec.localColorWhite
+    val border = if (isWhite) Color(0xFF58A6FF) else Color(0xFFA371F7)
+    val photo = if (isLocal) rec.localPhotoBase64 else rec.opponentPhotoBase64
+    val name = if (isLocal) rec.playerName.ifBlank { "Tú" } else rec.opponent.ifBlank { "Rival" }
+    val bmp = remember(photo, isStockfish) {
+        if (isStockfish) null else decodePhoto(photo)
+    }
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(if (isStockfish) Color(0xFF2A2412) else Color(0xFF1A212B))
+            .border(1.dp, border.copy(alpha = 0.55f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isStockfish -> Image(
+                painter = painterResource(com.bchess.android.R.drawable.stockfish_fish),
+                contentDescription = "Stockfish",
+                modifier = Modifier.fillMaxSize().clip(CircleShape)
+            )
+            bmp != null -> Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = "Foto de $name",
+                modifier = Modifier.fillMaxSize().clip(CircleShape)
+            )
+            else -> Text(
+                (name.firstOrNull() ?: '?').uppercaseChar().toString(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = border
+            )
+        }
+    }
+}
+
+@Composable
 private fun HistoryItem(
     rec: GameRecord,
     onReplay: () -> Unit,
@@ -1312,6 +1374,9 @@ private fun HistoryItem(
             .padding(horizontal = 6.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Avatar del rival: su foto si la tenía (P2P) o el icono de Stockfish.
+        OpponentAvatar(rec = rec, isLocal = false)
+        Spacer(Modifier.width(7.dp))
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1394,6 +1459,9 @@ private fun HistoryItem(
             )
         }
         Spacer(Modifier.width(8.dp))
+        // Avatar del jugador local.
+        OpponentAvatar(rec = rec, isLocal = true)
+        Spacer(Modifier.width(6.dp))
         IconButton(onClick = onReplay, modifier = Modifier.size(30.dp)) {
             Icon(
                 imageVector = Icons.Default.PlayArrow,

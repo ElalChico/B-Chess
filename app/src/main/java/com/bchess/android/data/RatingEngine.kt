@@ -179,7 +179,11 @@ object RatingEngine {
                 null -> draws++
             }
             val vsAi = r.gameType == GAME_TYPE_PRACTICE
-            val oppRating = if (vsAi) Glicko2.aiRatingForStrength(strengthPercent) else HUMAN_RATING
+            // Se usa la fuerza REAL con la que se jugó esa partida (guardada en
+            // el historial). Solo para partidas antiguas sin ese dato se usa la
+            // fuerza actual.
+            val oppStrength = r.engineStrengthPercent ?: strengthPercent
+            val oppRating = if (vsAi) Glicko2.aiRatingForStrength(oppStrength) else HUMAN_RATING
             val opponent = RatingPlayer(
                 rating = oppRating.toDouble(),
                 rd = if (vsAi) AI_RD else HUMAN_RD,

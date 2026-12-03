@@ -39,7 +39,11 @@ data class GameRecord(
     // null en partidas individuales o en registros antiguos.
     val tournamentId: String? = null,
     val tournamentGameIndex: Int = 0, // número de partida dentro del torneo (1..N)
-    val tournamentTotalGames: Int = 0 // total de partidas configuradas en ese torneo
+    val tournamentTotalGames: Int = 0, // total de partidas configuradas en ese torneo
+    // Fuerza del motor con la que se jugó esta partida (0..100 %). Solo para
+    // partidas contra la IA. Permite calcular el rating Glicko-2 con la
+    // dificultad REAL de cada partida en vez de usar la actual para todas.
+    val engineStrengthPercent: Int? = null
 ) {
     fun dateLabel(): String = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault()).format(Date(dateMs))
 }

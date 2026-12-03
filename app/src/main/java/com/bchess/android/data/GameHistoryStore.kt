@@ -85,7 +85,8 @@ object GameHistoryStore {
             saveMode = optStringOrNull(o, "saveMode") ?: "auto",
             tournamentId = optStringOrNull(o, "tournamentId"),
             tournamentGameIndex = o.optInt("tournamentGameIndex", 0),
-            tournamentTotalGames = o.optInt("tournamentTotalGames", 0)
+            tournamentTotalGames = o.optInt("tournamentTotalGames", 0),
+            engineStrengthPercent = if (o.has("strength")) o.optInt("strength", -1).takeIf { it >= 0 } else null
         )
     }
 
@@ -106,13 +107,16 @@ object GameHistoryStore {
         o.put("clocks", JSONArray(r.moveClocks))
         o.put("gameType", r.gameType)
         if (r.localIsHost != null) o.put("role", r.localIsHost)
-        if (r.opponentPhotoBase64 != null) o.put("oppPhoto", r.opponentPhotoBase64)
-        if (r.localPhotoBase64 != null) o.put("localPhoto", r.localPhotoBase64)
+        // Las fotos se comprimen antes de guardarlas: el historial guarda una
+        // copia ligera (160 px) para no inflarse con cada partida.
+        PhotoCompressor.compress(r.opponentPhotoBase64)?.let { o.put("oppPhoto", it) }
+        PhotoCompressor.compress(r.localPhotoBase64)?.let { o.put("localPhoto", it) }
         if (r.endReason != null) o.put("endReason", r.endReason)
         if (r.saveMode != "auto") o.put("saveMode", r.saveMode)
         if (r.tournamentId != null) o.put("tournamentId", r.tournamentId)
         if (r.tournamentGameIndex > 0) o.put("tournamentGameIndex", r.tournamentGameIndex)
         if (r.tournamentTotalGames > 0) o.put("tournamentTotalGames", r.tournamentTotalGames)
+        r.engineStrengthPercent?.let { o.put("strength", it) }
         return o
     }
 
@@ -182,31 +186,11 @@ object GameHistoryStore {
     private fun writeAll(context: Context, all: List<GameRecord>) {
         val kept = keepLatestRecords(all).toMutableList()
         val arr = JSONArray()
+        // Se usa el mismo serializador que la copia de seguridad: así las
+        // fotos van COMPRIMIDAS (el historial no se infla con cada partida)
+        // y se guardan todos los campos (fuerza del motor, torneo...).
         fun putRecord(r: GameRecord) {
-            val o = JSONObject()
-            o.put("id", r.id)
-            o.put("d", r.dateMs)
-            o.put("opp", r.opponent)
-            o.put("me", r.playerName)
-            o.put("res", r.result)
-            if (r.localWon != null) o.put("won", r.localWon)
-            o.put("lw", r.localColorWhite)
-            o.put("tc", r.timeLabel)
-            o.put("pgn", r.pgn)
-            o.put("fen", r.finalFen)
-            o.put("san", JSONArray(r.movesSan))
-            o.put("uci", JSONArray(r.uciMoves))
-            o.put("clocks", JSONArray(r.moveClocks))
-            o.put("gameType", r.gameType)
-            if (r.localIsHost != null) o.put("role", r.localIsHost)
-            if (r.opponentPhotoBase64 != null) o.put("oppPhoto", r.opponentPhotoBase64)
-            if (r.localPhotoBase64 != null) o.put("localPhoto", r.localPhotoBase64)
-            if (r.endReason != null) o.put("endReason", r.endReason)
-            if (r.saveMode != "auto") o.put("saveMode", r.saveMode)
-            if (r.tournamentId != null) o.put("tournamentId", r.tournamentId)
-            if (r.tournamentGameIndex > 0) o.put("tournamentGameIndex", r.tournamentGameIndex)
-            if (r.tournamentTotalGames > 0) o.put("tournamentTotalGames", r.tournamentTotalGames)
-            arr.put(o)
+            arr.put(recordToJson(r))
         }
         fun fits(): Boolean {
             val payload = arr.toString()

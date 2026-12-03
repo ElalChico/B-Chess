@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -28,100 +29,65 @@ import androidx.compose.ui.unit.sp
 import com.bchess.android.data.Glicko2
 import com.bchess.android.data.RatingInfo
 
-private val RatingCardBg = Color(0xFF141A22)
-private val RatingLine = Color(0xFF252E39)
 private val RatingGold = Color(0xFFC9B15A)
 private val RatingGreen = Color(0xFF3DDC97)
 private val RatingAmber = Color(0xFFE3B341)
 private val RatingMuted = Color(0xFF8B96A5)
 
-/** Escala visual del slider: de 600 a 2400 ELO (como el rango de B-Chess Desktop). */
+/** Escala visual del slider: de 600 a 2400 ELO. */
 private const val RATING_SCALE_MIN = 600
 private const val RATING_SCALE_MAX = 2400
 
 /**
- * Panel de rating del jugador en el Perfil, con la misma matemática Glicko-2
- * que B-Chess Desktop (js/rating/rating-engine.js) y una barra tipo slider que
+ * Rating del jugador en formato compacto (el mismo que en B-Chess Desktop):
+ * valor grande, nivel, estado provisional/estable y una barra tipo slider que
  * sitúa el rating en la escala.
+ *
+ * Se usa tanto en la cabecera del Perfil como en la pestaña Historial, sin
+ * tapar ni desplazar el resto de la información.
  */
 @Composable
-internal fun ProfileRatingPanel(info: RatingInfo, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(RatingCardBg, RoundedCornerShape(14.dp))
-            .border(1.dp, RatingLine, RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        // Cabecera: valor grande + estado provisional/estable
+internal fun RatingCompact(info: RatingInfo, modifier: Modifier = Modifier, showSlider: Boolean = true) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                info.displayRating.toString(),
+                color = RatingGold,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Spacer(Modifier.width(7.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "RATING Glicko-2",
-                    color = RatingMuted,
-                    fontSize = 10.sp,
+                    ratingTitle(info.rating),
+                    color = Color(0xFFB9C4D1),
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
+                    maxLines = 1
                 )
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        info.displayRating.toString(),
-                        color = RatingGold,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column(Modifier.padding(bottom = 3.dp)) {
-                        Text(
-                            ratingTitle(info.rating),
-                            color = Color(0xFFB9C4D1),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            if (info.isProvisional) "(provisional ±${info.rd})" else "(estable ±${info.rd})",
-                            color = if (info.isProvisional) RatingAmber else RatingGreen,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
+                Text(
+                    if (info.isProvisional) "(provisional ±${info.rd})" else "(estable ±${info.rd})",
+                    color = if (info.isProvisional) RatingAmber else RatingGreen,
+                    fontSize = 10.sp,
+                    maxLines = 1
+                )
             }
-            if (info.games > 0) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("${info.games}", color = Color(0xFFEEF1F5), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("partidas", color = RatingMuted, fontSize = 10.sp)
-                }
-            }
+            Text(
+                "${info.games} partidas",
+                color = RatingMuted,
+                fontSize = 10.sp,
+                maxLines = 1
+            )
         }
-
-        // Barra tipo slider con la posición del rating y su margen de incertidumbre
-        RatingSlider(
-            rating = info.rating,
-            rd = info.rd,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        // Desglose de resultados
+        if (showSlider) {
+            RatingSlider(rating = info.rating, rd = info.rd, modifier = Modifier.fillMaxWidth())
+        }
         if (info.games > 0) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 RatingMiniStat("Ganadas", info.wins, RatingGreen, Modifier.weight(1f))
                 RatingMiniStat("Empates", info.draws, RatingGold, Modifier.weight(1f))
                 RatingMiniStat("Perdidas", info.losses, Color(0xFFFF6B6B), Modifier.weight(1f))
-                RatingMiniStat("Posición", info.rating, Color(0xFF58A6FF), Modifier.weight(1f))
             }
-            Text(
-                "El rating se calcula con el mismo motor Glicko-2 que B-Chess Desktop. " +
-                    "Empieza en ${Glicko2.DEFAULT_RATING.toInt()} y se estabiliza con las partidas jugadas.",
-                color = RatingMuted,
-                fontSize = 10.sp
-            )
-        } else {
-            Text(
-                "Aún no tienes rating: juega tu primera partida y se calculará automáticamente.",
-                color = RatingMuted,
-                fontSize = 11.sp
-            )
         }
     }
 }
@@ -136,10 +102,10 @@ private fun RatingSlider(rating: Int, rd: Int, modifier: Modifier = Modifier) {
     val pos = ((rating - RATING_SCALE_MIN) / span).coerceIn(0f, 1f)
     val rdFrac = (rd / span).coerceIn(0f, 0.25f)
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(26.dp)) {
-            val trackY = size.height * 0.55f
-            val trackH = 7.dp.toPx()
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(20.dp)) {
+            val trackY = size.height * 0.5f
+            val trackH = 6.dp.toPx()
             val left = 4.dp.toPx()
             val right = size.width - 4.dp.toPx()
             val trackW = right - left
@@ -148,7 +114,7 @@ private fun RatingSlider(rating: Int, rd: Int, modifier: Modifier = Modifier) {
             drawRoundRect(
                 color = Color(0xFF202833),
                 topLeft = Offset(left, trackY - trackH / 2f),
-                size = androidx.compose.ui.geometry.Size(trackW, trackH),
+                size = Size(trackW, trackH),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
             )
 
@@ -158,7 +124,7 @@ private fun RatingSlider(rating: Int, rd: Int, modifier: Modifier = Modifier) {
             drawRoundRect(
                 color = RatingGold.copy(alpha = 0.18f),
                 topLeft = Offset((bandCenter - bandHalf).coerceAtLeast(left), trackY - trackH / 2f),
-                size = androidx.compose.ui.geometry.Size(
+                size = Size(
                     (bandHalf * 2f).coerceAtMost(right - left).coerceAtLeast(0f),
                     trackH
                 ),
@@ -169,15 +135,15 @@ private fun RatingSlider(rating: Int, rd: Int, modifier: Modifier = Modifier) {
             drawRoundRect(
                 color = RatingGold.copy(alpha = 0.55f),
                 topLeft = Offset(left, trackY - trackH / 2f),
-                size = androidx.compose.ui.geometry.Size((bandCenter - left).coerceAtLeast(0f), trackH),
+                size = Size((bandCenter - left).coerceAtLeast(0f), trackH),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(trackH / 2f)
             )
 
             // Marca del jugador
-            drawCircle(color = RatingGold, radius = 8.dp.toPx(), center = Offset(bandCenter, trackY))
+            drawCircle(color = RatingGold, radius = 7.dp.toPx(), center = Offset(bandCenter, trackY))
             drawCircle(
                 color = Color(0xFF141A22),
-                radius = 4.dp.toPx(),
+                radius = 3.5.dp.toPx(),
                 center = Offset(bandCenter, trackY),
                 style = Stroke(width = 2.dp.toPx())
             )
@@ -189,7 +155,7 @@ private fun RatingSlider(rating: Int, rd: Int, modifier: Modifier = Modifier) {
                 Text(
                     tick.toString(),
                     color = RatingMuted,
-                    fontSize = 9.sp,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -199,16 +165,17 @@ private fun RatingSlider(rating: Int, rd: Int, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RatingMiniStat(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
-    Column(
+    Row(
         modifier = modifier
-            .background(Color(0xFF1A212B), RoundedCornerShape(9.dp))
-            .padding(vertical = 7.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(Color(0xFF1A212B), RoundedCornerShape(8.dp))
+            .padding(vertical = 4.dp, horizontal = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.size(6.dp).background(color, CircleShape))
-            Text(value.toString(), color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
+        Box(Modifier.size(6.dp).background(color, CircleShape))
+        Spacer(Modifier.width(4.dp))
+        Text("$value", color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(3.dp))
         Text(label, color = RatingMuted, fontSize = 9.sp, maxLines = 1)
     }
 }
@@ -225,3 +192,11 @@ internal fun ratingTitle(rating: Int): String = when {
     rating >= 800 -> "Principiante"
     else -> "Novato"
 }
+
+/** Texto explicativo del rating (se usa en el Historial). */
+internal fun ratingHint(info: RatingInfo): String =
+    if (info.games == 0) {
+        "Juega tu primera partida para obtener tu rating Glicko-2 (empieza en ${Glicko2.DEFAULT_RATING.toInt()})."
+    } else {
+        "Rating Glicko-2 · ${info.wins}V ${info.draws}E ${info.losses}D en ${info.games} partidas"
+    }

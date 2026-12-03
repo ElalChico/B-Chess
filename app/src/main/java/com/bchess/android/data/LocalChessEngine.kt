@@ -25,6 +25,8 @@ import com.bchess.android.core.Color
 import com.bchess.android.core.Move
 import com.bchess.android.core.PieceType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -39,9 +41,17 @@ class LocalChessEngine {
 
     // Motor auxiliar reutilizado con loadSnapshot() para generar y aplicar
     // jugadas sobre una posición arbitraria (no muta el estado real).
+    // IMPORTANTE: es estado compartido, así que las búsquedas se serializan
+    // con [searchMutex]. Dos búsquedas simultáneas lo corrompían y devolvían
+    // jugadas inventadas (posiciones a medio construir).
     private val helper = ChessEngine()
 
+    // Serializa las búsquedas del motor (el helper y el contador de nodos
+    // son estado mutable compartido).
+    private val searchMutex = Mutex()
+
     // Contador de nodos de la búsqueda en curso (para el límite de tiempo).
+    // Solo se usa dentro de [searchMutex].
     private var nodes = 0L
 
     private val _installState = kotlinx.coroutines.flow.MutableStateFlow<EngineInstallState>(EngineInstallState.Ready)
@@ -161,19 +171,28 @@ class LocalChessEngine {
             }
     }
 
-    /** Aplica la secuencia de jugadas UCI sobre un motor fresco y devuelve la posición resultante. */
-    private fun snapshotOf(moves: List<String>): ChessEngine {
+    /**
+     * Aplica la secuencia de jugadas UCI sobre un motor fresco y devuelve la
+     * posición resultante.
+     *
+     * Devuelve null si alguna jugada del historial NO es aplicable. Antes se
+     * saltaba esa jugada (`?: continue`) y se seguía reconstruyendo la
+     * posición: el motor acababa calculando sobre una posición distinta de
+     * la real y devolvía jugadas que no existían en el tablero.
+     */
+    private fun snapshotOf(moves: List<String>): ChessEngine? {
         val engine = ChessEngine()
         engine.reset()
         for (uci in moves) {
-            val from = uci?.substring(0, 2)?.let { Move.algebraicToSquare(it) } ?: continue
-            val to = uci.substring(2, 4).let { Move.algebraicToSquare(it) } ?: continue
+            if (uci.length < 4) return null
+            val from = Move.algebraicToSquare(uci.substring(0, 2)) ?: return null
+            val to = Move.algebraicToSquare(uci.substring(2, 4)) ?: return null
             val promo = when (uci.getOrNull(4)) {
                 'q' -> PieceType.QUEEN; 'r' -> PieceType.ROOK; 'b' -> PieceType.BISHOP; 'n' -> PieceType.KNIGHT
                 else -> null
             }
-            val move = engine.findMove(from, to, promo) ?: continue
-            engine.doMove(move)
+            val move = engine.findMove(from, to, promo) ?: return null
+            if (!engine.doMove(move)) return null
         }
         return engine
     }
@@ -246,12 +265,41 @@ class LocalChessEngine {
     private fun orderMoves(moves: List<Move>, state: BoardSnapshot): List<Move> =
         moves.sortedByDescending { moveOrderScore(it, state) }
 
-    /** Devuelve la mejor jugada (UCI) para la posición alcanzada tras [moves]. */
-    suspend fun bestMove(moves: List<String>, strengthPercent: Int): String = withContext(Dispatchers.Default) {
-        val engine = snapshotOf(moves)
-        val rootState = engine.snapshot
+    /**
+     * Devuelve la mejor jugada (UCI) para la posición alcanzada tras [moves].
+     *
+     * Si el historial no se puede reconstruir fielmente devuelve "".
+     */
+    suspend fun bestMove(moves: List<String>, strengthPercent: Int): String {
+        val state = snapshotOf(moves)?.snapshot
+        return bestMoveFromState(state, strengthPercent)
+    }
+
+    /**
+     * Devuelve la mejor jugada (UCI) para una posición concreta.
+     *
+     * Es la vía que usa la pantalla de Práctica: se pasa el snapshot REAL de
+     * la partida, así el motor nunca razona sobre una posición reconstruida
+     * que pueda haber divergido del historial (lo que devolvía jugadas
+     * inexistentes y bloqueaba la partida).
+     */
+    suspend fun bestMoveFromSnapshot(state: BoardSnapshot, strengthPercent: Int): String =
+        bestMoveFromState(state, strengthPercent)
+
+    /**
+     * Búsqueda principal. Las búsquedas se serializan ([searchMutex]) porque
+     * el motor auxiliar y el contador de nodos son estado compartido.
+     */
+    private suspend fun bestMoveFromState(rootState: BoardSnapshot?, strengthPercent: Int): String =
+        searchMutex.withLock {
+            withContext(Dispatchers.Default) {
+                if (rootState == null) "" else searchBest(rootState, strengthPercent)
+            }
+        }
+
+    private fun searchBest(rootState: BoardSnapshot, strengthPercent: Int): String {
         val rootMoves = legalMovesOf(rootState)
-        if (rootMoves.isEmpty()) return@withContext ""
+        if (rootMoves.isEmpty()) return ""
 
         val normalized = strengthPercent.coerceIn(0, 100)
         val random = kotlin.random.Random
@@ -259,7 +307,7 @@ class LocalChessEngine {
         // 1) Curva de error: a menor nivel, más probabilidad de jugada aleatoria.
         //    0% es prácticamente un jugador aleatorio; 100% nunca falla.
         if (random.nextFloat() < errorProbability(normalized)) {
-            return@withContext rootMoves.random(random).uci()
+            return rootMoves.random(random).uci()
         }
 
         // 2) Profundidad objetivo: 1 (principiante) hasta 5 (muy difícil).
@@ -293,7 +341,7 @@ class LocalChessEngine {
         }
         // Si ni siquiera se completó la profundidad 1 (improbable), jugada legal segura.
         if (completedDepth == 0) bestMove = rootMoves.random(random)
-        bestMove.uci()
+        return bestMove.uci()
     }
 
     /** Probabilidad de jugada aleatoria según el nivel (0% = casi todo aleatorio). */

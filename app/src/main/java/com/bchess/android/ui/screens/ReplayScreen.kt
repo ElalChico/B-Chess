@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -287,27 +288,40 @@ private fun clockAfter(record: GameRecord, idx: Int, white: Boolean): Long {
 
 @Composable
 private fun HudBar(name: String, isYou: Boolean, clockMs: Long, record: GameRecord, photoBase64: String? = null) {
+    // El rival puede ser Stockfish (no tiene foto de usuario): en ese caso se
+    // muestra su icono oficial en lugar de la inicial.
+    val isStockfish = !isYou && (
+        record.gameType == com.bchess.android.data.GAME_TYPE_PRACTICE ||
+            record.opponent.equals("Stockfish", ignoreCase = true)
+        )
     Row(
         modifier = Modifier.fillMaxWidth().background(Card3, RoundedCornerShape(12.dp))
             .border(1.dp, Line3, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val avatarPhoto = photoBase64 ?: ""
-        val bmp = remember(avatarPhoto) { decodePhoto(avatarPhoto) }
+        val bmp = remember(avatarPhoto, isStockfish) {
+            if (isStockfish) null else decodePhoto(avatarPhoto)
+        }
         Box(
             Modifier.size(30.dp).background(
-                if (isYou) Color(0xFF15251D) else Color(0xFF251A1A), androidx.compose.foundation.shape.CircleShape
+                if (isYou) Color(0xFF15251D) else if (isStockfish) Color(0xFF2A2412) else Color(0xFF251A1A),
+                androidx.compose.foundation.shape.CircleShape
             ),
             contentAlignment = Alignment.Center
         ) {
-            if (bmp != null) {
-                androidx.compose.foundation.Image(
+            when {
+                isStockfish -> androidx.compose.foundation.Image(
+                    painter = painterResource(com.bchess.android.R.drawable.stockfish_fish),
+                    contentDescription = "Stockfish",
+                    modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape)
+                )
+                bmp != null -> androidx.compose.foundation.Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = "Foto de perfil",
-                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape)
                 )
-            } else {
-                Text(
+                else -> Text(
                     (name.firstOrNull() ?: 'T').uppercaseChar().toString(),
                     fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
                     color = if (isYou) Green3 else Color(0xFFFF9B9B)

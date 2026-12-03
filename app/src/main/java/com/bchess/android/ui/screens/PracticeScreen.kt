@@ -75,6 +75,7 @@ import com.bchess.android.core.GameEnd
 import com.bchess.android.core.GameEndReason
 import com.bchess.android.core.Move
 import com.bchess.android.core.PieceType
+import com.bchess.android.core.PremoveExecutor
 import com.bchess.android.data.AppPreferences
 import com.bchess.android.data.BoardTheme
 import com.bchess.android.data.ClockManager
@@ -150,10 +151,27 @@ fun PracticeScreen(
     var saveHistory by remember { mutableStateOf(true) }
     var paused by remember { mutableStateOf(false) }
     var endSaved by remember { mutableStateOf(false) }
+    // --- Control del turno del motor -------------------------------------
+    // `engineRequestPending`: hay una petición de jugada al motor en vuelo
+    //   (evita lanzar dos corrutinas a la vez, que corromperían el motor).
+    // `engineMovePending`: el motor tiene una jugada pendiente que no se ha
+    //   podido aplicar (p. ej. se pausó mientras pensaba). Al reanudar se pide.
+    var engineRequestPending by remember { mutableStateOf(false) }
+    var engineMovePending by remember { mutableStateOf(false) }
+    // Token de partida: si se reinicia el juego mientras el motor piensa, la
+    // respuesta que llegue se descarta (si no, se aplicaría una jugada sobre
+    // la partida nueva).
+    var gameToken by remember { mutableStateOf(0) }
+    // Reintentos de jugada del motor: evita un bucle infinito si el motor
+    // devolviera una jugada inaplicable una y otra vez.
+    var engineRetries by remember { mutableStateOf(0) }
 
     fun clearSelection() {
+        // OJO: NO se borra la cola de premoves aquí. La cola solo se descarta
+        // cuando deja de ser válida (jaque, partida terminada, jugada real o
+        // premove imposible). Antes sí se borraba y el usuario perdía los
+        // premoves encolados al tocar el tablero.
         selection = BoardSelection(null, lastMove = selection.lastMove, checkKingSquare = selection.checkKingSquare)
-        premoves = emptyList()
     }
 
     var timeControl by remember(initialTimeMs, initialIncrementMs) {
@@ -202,7 +220,10 @@ fun PracticeScreen(
             gameType = GAME_TYPE_PRACTICE,
             endReason = end.reason.name,
             saveMode = if (saveHistory) "auto" else "never",
-            localPhotoBase64 = prefs.profilePhotoBase64.takeIf { it.isNotBlank() }
+            localPhotoBase64 = prefs.profilePhotoBase64.takeIf { it.isNotBlank() },
+            // Fuerza REAL del motor en esta partida: permite que el rating
+            // Glicko-2 se calcule con la dificultad de cada partida.
+            engineStrengthPercent = strengthPercent
         )
     }
 
@@ -275,6 +296,13 @@ fun PracticeScreen(
         endSaved = false
         premoves = emptyList()
         paused = false
+        // Estado del turno del motor: la partida nueva empieza limpia.
+        engineMovePending = false
+        engineRequestPending = false
+        engineRetries = 0
+        // Invalida cualquier respuesta del motor que llegue de la partida
+        // anterior (la corrutina comprueba el token antes de aplicar la jugada).
+        gameToken++
         clockManager.stop()
         clockManager.setPaused(false)
         clockManager.configure(timeControl.timeMs, timeControl.incrementMs)
@@ -294,6 +322,11 @@ fun PracticeScreen(
         gameEnd = end
         clockManager.finish()
         paused = false
+        // La partida terminó (jaque mate, tablas, tiempo...): los premoves
+        // encolados ya no significan nada y se descartan. Antes se quedaban
+        // en el tablero y el contador de premoves no bajaba nunca.
+        premoves = emptyList()
+        selection = BoardSelection(null, lastMove = selection.lastMove, checkKingSquare = selection.checkKingSquare)
         sound?.play(
             when {
                 end.reason == GameEndReason.CHECKMATE && end.winner == playerColor -> SoundType.WIN
@@ -356,19 +389,62 @@ fun PracticeScreen(
     }
 
     requestEngineMoveRef = {
-        if (gameEnd != null || !gameStarted || paused) Unit else {
-            thinking = true
-            error = null
-            coroutineScope.launch {
+        if (gameEnd != null || !gameStarted || paused) Unit
+        else if (engineRequestPending) Unit   // ya hay una petición en vuelo
+        else {
+            val current = playerColor
+            // Solo se pide jugada al motor cuando es REALMENTE su turno.
+            // Si el turno es del jugador no se toca nada (antes el motor
+            // podía jugar en nombre del jugador y dejar el tablero bloqueado).
+            val engineTurn = current == null || engine.sideToMove() != current
+            if (!engineTurn) {
+                // Turno del jugador: no se hace nada.
+            } else {
+                engineRequestPending = true
+                engineMovePending = false
+                thinking = true
+                error = null
+                val token = gameToken
+                coroutineScope.launch {
+                var applied = false
                 try {
-                    val response = engineManager.bestMove(uciHistory.toList(), strengthPercent)
-                    if (gameEnd != null || paused) return@launch
-                    val move = engine.legalMoves().firstOrNull { it.uci() == response }
-                        ?: throw IllegalStateException("Stockfish devolvió un movimiento no válido")
+                    // Se razona sobre el snapshot REAL de la partida, no sobre
+                    // una reconstrucción del historial (podía divergir y el
+                    // motor devolvía jugadas que no existían en el tablero).
+                    val response = engineManager.bestMoveFromSnapshot(engine.snapshot, strengthPercent)
+                    // Si mientras pensaba se reinició la partida, la respuesta
+                    // ya no sirve: se descarta.
+                    if (token != gameToken) return@launch
+                    if (gameEnd != null) return@launch
+                    if (paused) {
+                        // Se pausó mientras el motor pensaba: no se aplica la jugada
+                        // (el reloj está parado), se marca como pendiente y se
+                        // retomará al reanudar. Antes se abandonaba aquí y el
+                        // turno del motor se quedaba colgado para siempre:
+                        // el jugador no podía mover ninguna pieza ni hacer premoves.
+                        engineMovePending = true
+                        return@launch
+                    }
+                    val legal = engine.legalMoves()
+                    // Si la respuesta del motor no encaja con la posición actual
+                    // (posiciones desincronizadas) se juega una jugada legal
+                    // segura: NUNCA se abandona la jugada del motor, porque
+                    // dejando el turno del motor el usuario no puede mover nada.
+                    val move = legal.firstOrNull { it.uci() == response } ?: legal.firstOrNull()
+                    if (move == null) {
+                        // No hay jugadas legales: la partida ha terminado.
+                        engine.detectEnd()?.let { finishWith(it) }
+                        return@launch
+                    }
                     val mover = engine.sideToMove()
                     val captured = engine.pieceAt(move.to) != null
                     val san = try { engine.toSAN(move) } catch (_: Exception) { move.uci() }
-                    if (!engine.doMove(move)) throw IllegalStateException("No se pudo aplicar el movimiento del motor")
+                    if (!engine.doMove(move)) {
+                        engine.detectEnd()?.let { finishWith(it) }
+                        return@launch
+                    }
+                    applied = true
+                    engineRetries = 0
                     uciHistory.add(move.uci())
                     sanHistory.add(if (san.isBlank()) move.uci() else san)
                     clockManager.onMovePlayed(mover)
@@ -376,10 +452,42 @@ fun PracticeScreen(
                     playMoveSound(captured, gameEnd)
                     if (gameEnd == null && !paused) executePremoveIfAnyRef?.invoke()
                 } catch (e: Exception) {
-                    if (gameEnd == null) error = e.message ?: "No se pudo obtener el movimiento del motor"
+                    if (!applied && gameEnd == null) {
+                        // El motor falló: se intenta una jugada legal segura para
+                        // no dejar la partida bloqueada.
+                        val safe = engine.legalMoves().firstOrNull()
+                        if (safe != null) {
+                            val mover = engine.sideToMove()
+                            val captured = engine.pieceAt(safe.to) != null
+                            val san = try { engine.toSAN(safe) } catch (_: Exception) { safe.uci() }
+                            if (engine.doMove(safe)) {
+                                uciHistory.add(safe.uci())
+                                sanHistory.add(if (san.isBlank()) safe.uci() else san)
+                                clockManager.onMovePlayed(mover)
+                                refreshAfterMove(safe)
+                                playMoveSound(captured, gameEnd)
+                                if (gameEnd == null && !paused) executePremoveIfAnyRef?.invoke()
+                            }
+                        } else {
+                            engine.detectEnd()?.let { finishWith(it) }
+                        }
+                        error = "Stockfish tuvo un fallo y juega una jugada alternativa"
+                    } else if (gameEnd == null) {
+                        error = e.message ?: "No se pudo obtener el movimiento del motor"
+                    }
                 } finally {
+                    engineRequestPending = false
                     thinking = false
+                    // Si al aplicar el premove del jugador vuelve a ser el turno
+                    // del motor, se pide su jugada. Sin esto, la cadena
+                    // motor -> premove -> motor se cortaba y la partida
+                    // quedaba bloqueada (no movía nadie a ningún lado).
+                    if (engineMovePending && gameEnd == null && !paused) {
+                        engineMovePending = false
+                        requestEngineMoveRef?.invoke()
+                    }
                 }
+            }
             }
         }
     }
@@ -388,36 +496,67 @@ fun PracticeScreen(
         if (premoves.isEmpty() || !gameStarted || gameEnd != null || paused) Unit else {
             val currentColor = playerColor
             if (currentColor != null && engine.sideToMove() == currentColor) {
-                // Si quedamos en jaque, los premoves encolados son inválidos: se descartan.
-                if (engine.isInCheck(currentColor)) {
-                    premoves = emptyList()
-                } else {
-                    val (from, to) = premoves.first()
-                    premoves = premoves.drop(1)
-                    val piece = engine.pieceAt(from)
-                    if (piece != null && piece.color == currentColor) {
-                        // legalMovesFor: valida contra la posición actual (el premove se
-                        // comprueba en el momento de ejecutarse, no al encolarlo).
-                        val legal = engine.legalMovesFor(currentColor, from)
-                        val move = legal.firstOrNull {
-                            it.from == from && it.to == to && (it.promotion == null || it.promotion == PieceType.QUEEN)
-                        } ?: legal.firstOrNull { it.from == from && it.to == to }
-                        if (move != null) {
-                            val captured = engine.pieceAt(move.to) != null
-                            val san = try { engine.toSAN(move) } catch (_: Exception) { move.uci() }
-                            if (engine.doMove(move)) {
-                                uciHistory.add(move.uci())
-                                sanHistory.add(if (san.isBlank()) move.uci() else san)
-                                clockManager.onMovePlayed(currentColor)
-                                snapshot = engine.snapshot
-                                selection = BoardSelection(null, lastMove = from to to, checkKingSquare = null)
-                                refreshAfterMove(move)
-                                playMoveSound(captured, gameEnd)
-                                if (gameEnd == null && !paused) requestEngineMoveRef?.invoke()
+                // La política de la cola vive en PremoveExecutor (con tests):
+                // en jaque, premove imposible o pieza que ya no está -> se
+                // descarta la cola ENTERA (no solo el primer movimiento).
+                when (val out = PremoveExecutor.execute(engine, premoves, currentColor)) {
+                    is PremoveExecutor.Outcome.Noop -> Unit
+                    is PremoveExecutor.Outcome.InCheck -> {
+                        // Nos han dejado en jaque: los premoves encolados son
+                        // inválidos y se cancelan.
+                        premoves = emptyList()
+                    }
+                    is PremoveExecutor.Outcome.Invalid -> {
+                        premoves = emptyList()
+                    }
+                    is PremoveExecutor.Outcome.Rejected -> {
+                        premoves = emptyList()
+                        error = "No se pudo aplicar el premove"
+                    }
+                    is PremoveExecutor.Outcome.Executed -> {
+                        val move = out.move
+                        premoves = out.remaining
+                        val captured = move.isCapture
+                        val san = if (out.san.isBlank()) move.uci() else out.san
+                        uciHistory.add(move.uci())
+                        sanHistory.add(san)
+                        clockManager.onMovePlayed(currentColor)
+                        snapshot = engine.snapshot
+                        selection = BoardSelection(null, lastMove = move.from to move.to, checkKingSquare = null)
+                        refreshAfterMove(move)
+                        playMoveSound(captured, gameEnd)
+                        if (gameEnd == null && !paused) {
+                            // Tras el premove vuelve a ser el turno del motor.
+                            // Si ya hay una petición en vuelo (la jugada del
+                            // motor que acaba de llegar), se marca como
+                            // pendiente y se pide al terminar aquella
+                            // corrutina. Si no, se pide ahora mismo.
+                            engineMovePending = true
+                            if (!engineRequestPending) {
+                                engineMovePending = false
+                                requestEngineMoveRef?.invoke()
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Invariante de turno: si la partida está activa, no está en pausa y el
+    // turno NO es del jugador, el motor tiene que jugar. Si por lo que sea
+    // su jugada se perdió (fallo, pausa, excepción), aquí se vuelve a pedir.
+    // Sin esto la partida podía quedar bloqueada: el jugador no podía mover
+    // ninguna pieza (el motor tenía el turno) ni hacer premoves.
+    LaunchedEffect(thinking, paused, gameEnd, gameStarted, engineMovePending) {
+        if (!gameStarted || gameEnd != null || paused) return@LaunchedEffect
+        val current = playerColor ?: return@LaunchedEffect
+        if (engine.sideToMove() != current && !thinking) {
+            if (engineRetries < 3) {
+                engineRetries++
+                requestEngineMoveRef?.invoke()
+            } else {
+                error = "El motor no ha podido responder. Reinicia la partida."
             }
         }
     }
@@ -428,6 +567,15 @@ fun PracticeScreen(
         paused = next
         clockManager.setPaused(next)
         sound?.play(SoundType.PAUSE)
+        if (!next) {
+            // Al reanudar, si el motor tenía una jugada pendiente (se pausó
+            // mientras pensaba) se vuelve a pedir. Si no, no se hace nada:
+            // el turno ya es del jugador.
+            if (engineMovePending) {
+                engineMovePending = false
+                requestEngineMoveRef?.invoke()
+            }
+        }
     }
 
     fun offerDraw() {
@@ -486,6 +634,8 @@ fun PracticeScreen(
                 sound?.play(SoundType.CLICK)
                 // Si ya es nuestro turno, el premove se ejecuta al instante;
                 // si no, queda en cola hasta que vuelva a tocarnos.
+                // La cola admite varios movimientos: se van ejecutando de uno
+                // en uno tras cada respuesta del rival.
                 executePremoveIfAnyRef?.invoke()
             }
             return
@@ -523,6 +673,9 @@ fun PracticeScreen(
             uciHistory.add(move.uci())
             sanHistory.add(if (san.isBlank()) move.uci() else san)
             clockManager.onMovePlayed(currentColor)
+            // Una jugada real invalida cualquier premove encolado (la posición
+            // ya no es la que se planeó): se descarta la cola entera.
+            premoves = emptyList()
             refreshAfterMove(move)
             playMoveSound(captured, gameEnd)
             if (gameEnd == null && !paused) requestEngineMoveRef?.invoke()
