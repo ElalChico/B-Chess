@@ -52,7 +52,8 @@ object StatsCalculator {
         val currentStreak = streak
 
         val total = records.size
-        val winRate = if (total > 0) (wins * 100) / total else 0
+        // Mismo redondeo que el Desktop (Math.round), no truncado.
+        val winRate = if (total > 0) Math.round(wins * 100.0 / total).toInt() else 0
         val whites = records.count { it.localColorWhite }
         val blacks = total - whites
         val aiGames = records.count { it.gameType == GAME_TYPE_PRACTICE }
@@ -96,6 +97,10 @@ object StatsCalculator {
         addNode("Mate", StatsColors.MATE)
         addNode("Tiempo", StatsColors.TIME)
         addNode("Abandono", StatsColors.RESIGN)
+        // Nodo de tablas (empates por acuerdo, ahogado, material, 50 jugadas...).
+        // En el Desktop lo creaba ECharts implícitamente; aquí se declara para
+        // que el enlace Resultado -> Acuerdo se dibuje.
+        addNode("Acuerdo", StatsColors.DRAW)
         addNode("Otro", StatsColors.OTHER)
 
         // Primeras jugadas que aparecerán como nodos extra
@@ -155,13 +160,32 @@ object StatsCalculator {
         }
     }
 
+    /**
+     * Clasifica el motivo de fin de una partida en las 5 categorías del
+     * Sankey (Mate, Tiempo, Abandono, Acuerdo, Otro).
+     *
+     * Se clasifica por el NOMBRE del enum (datos reales de la partida), no
+     * por el texto en español: así "RESIGNATION" cae en Abandono y
+     * "STALEMATE" en Acuerdo (tablas). Antes se buscaba "rendi" en el texto
+     * y casi todas las partidas acababan en "Otro".
+     */
     private fun reasonKind(reason: String?): String {
-        val r = reason?.lowercase() ?: ""
+        val r = reason?.trim()?.uppercase() ?: ""
+        if (r.isEmpty()) return "Otro"
         return when {
-            r.contains("mate") || r.contains("jaque") -> "Mate"
-            r.contains("tiempo") || r.contains("timeout") -> "Tiempo"
-            r.contains("rendi") || r.contains("abandono") || r.contains("desconec") -> "Abandono"
-            r.contains("tablas") || r.contains("acuerdo") || r.contains("draw") -> "Acuerdo"
+            r == "CHECKMATE" -> "Mate"
+            r == "TIMEOUT" -> "Tiempo"
+            r == "RESIGNATION" -> "Abandono"
+            r == "DRAW_AGREED" -> "Acuerdo"
+            r == "STALEMATE" || r == "DRAW_INSUFFICIENT" || r == "DRAW_FIFTY" ||
+                r == "DRAW_REPETITION" || r.startsWith("DRAW") -> "Acuerdo"
+            // Respaldo por si el motivo viene como texto libre.
+            r.contains("mate") || r.contains("jaque mate") -> "Mate"
+            r.contains("tiempo") || r.contains("timeout") || r.contains("time") -> "Tiempo"
+            r.contains("rendi") || r.contains("resign") || r.contains("aband") ||
+                r.contains("desconec") || r.contains("disconnect") -> "Abandono"
+            r.contains("tablas") || r.contains("acuerdo") || r.contains("draw") ||
+                r.contains("ahog") || r.contains("stalemate") -> "Acuerdo"
             else -> "Otro"
         }
     }
