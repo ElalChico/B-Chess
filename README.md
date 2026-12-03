@@ -75,7 +75,7 @@ Detalles del diseño (todo sin claves ni tokens dentro del APK):
 
 - **Sin cuota de API**: el manifiesto se sirve por el CDN de GitHub Pages, así que da igual cuántas personas lo consulten a la vez. La API de GitHub (60 peticiones/hora por IP sin autenticar) solo se usa como respaldo y como máximo 1 vez cada 30 minutos, además con `ETag` (las respuestas 304 no consumen cuota).
 - **Tráfico mínimo**: el manifiesto se cachea 15 minutos en el dispositivo y se revalida con `ETag` (respuesta 304 sin cuerpo).
-- **Descarga ligera**: cada release publica un APK por ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) más el universal. La app descarga el de su arquitectura: ~15-20 MB en vez de ~59 MB. El universal sigue publicado por compatibilidad con las apps instaladas antes de esta función.
+- **Descarga ligera**: cada release publica un APK por ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) más el universal. La app descarga el de su arquitectura: **~22-27 MB en vez de ~59 MB**. El universal sigue publicado por compatibilidad con las apps instaladas antes de esta función.
 
 ## Compilar tú mismo
 

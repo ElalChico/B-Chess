@@ -27,9 +27,6 @@ object UpdatePolicy {
      */
     const val API_MIN_INTERVAL_MS = 30L * 60L * 1000L
 
-    /** Cada cuánto se permite una comprobación automática (1 hora). */
-    const val AUTO_CHECK_INTERVAL_MS = 60L * 60L * 1000L
-
     /**
      * ¿Sirve la copia local del manifiesto sin tocar la red?
      */
@@ -42,12 +39,6 @@ object UpdatePolicy {
      */
     fun canCallApiFallback(nowMs: Long, lastApiAttemptMs: Long): Boolean =
         lastApiAttemptMs <= 0L || nowMs - lastApiAttemptMs >= API_MIN_INTERVAL_MS
-
-    /**
-     * ¿Toca hacer una comprobación automática?
-     */
-    fun shouldAutoCheck(nowMs: Long, lastAutoCheckMs: Long): Boolean =
-        nowMs - lastAutoCheckMs >= AUTO_CHECK_INTERVAL_MS
 
     /**
      * Elige el APK que debe descargar el dispositivo.

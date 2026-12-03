@@ -80,15 +80,6 @@ class UpdatePolicyTest {
         assertTrue("No debe pasar de 2 peticiones por hora: ${attempts.size}", attempts.size <= 2)
     }
 
-    // ---------- Comprobación automática ----------
-
-    @Test
-    fun `el auto chequeo se permite cada hora`() {
-        assertFalse(UpdatePolicy.shouldAutoCheck(now, now - 10 * 60_000L))
-        assertTrue(UpdatePolicy.shouldAutoCheck(now, now - 61 * 60_000L))
-        assertTrue(UpdatePolicy.shouldAutoCheck(now, 0L))
-    }
-
     // ---------- Elección de APK por ABI ----------
 
     private fun asset(url: String) = ApkAsset(url, 100L, "hash")

@@ -508,15 +508,6 @@ class UpdateManager private constructor(context: Context) {
         return VersionInfo(code, "$major.$minor.$patch")
     }
 
-    fun shouldCheckForUpdateAutomatically(): Boolean {
-        // Mismo almacén que escribe checkForUpdate() ("bchess_update_prefs").
-        val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
-        val lastCheckMs = prefs.getLong("last_auto_check_ms", 0L)
-        val now = System.currentTimeMillis()
-        // Cada hora: así una versión nueva se detecta pronto (antes 24 h).
-        return UpdatePolicy.shouldAutoCheck(now, lastCheckMs)
-    }
-
     /**
      * Cache privado de la app para los APKs de actualización.
      * Declarado en file_provider_paths.xml como <cache-path path="updates/" />

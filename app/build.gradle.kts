@@ -16,6 +16,9 @@ if (file("google-services.json").exists()) {
 }
 
 val bchessVersion = providers.gradleProperty("bchessVersion").orElse("1.0.0").get()
+// Minificación R8 del release: "false" por defecto (sin cambios de tamaño),
+// "true" para un APK mucho más ligero (pendiente de validar en dispositivo).
+val bchessMinify = providers.gradleProperty("bchessMinify").orElse("false").get().toBoolean()
 val versionMatch = Regex("(\\d+)\\.(\\d+)\\.(\\d+)").matchEntire(bchessVersion)
     ?: throw GradleException("bchessVersion must use MAJOR.MINOR.PATCH, e.g. 1.0.1")
 val versionMajor = versionMatch.groupValues[1].toLong()
@@ -43,13 +46,11 @@ android {
         versionCode = bchessVersionCode.toInt()
         versionName = bchessVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk {
-            // El APK "universal" lleva las 4 ABIs (compatible con cualquier
-            // dispositivo). Los flavors por ABI de abajo generan APKs más
-            // ligeros, uno por arquitectura, para que cada usuario descargue
-            // solo lo que necesita (~15-20 MB en vez de ~59 MB).
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-        }
+        // OJO: aquí NO se declara ndk.abiFilters. En AGP los filtros del
+        // defaultConfig se UNEN con los de cada flavor, así que declararlos
+        // aquí metía las 4 ABIs en todos los APK y los flavors por ABI
+        // salían del mismo tamaño que el universal. Cada flavor declara sus
+        // propias ABIs (más abajo) y así son excluyentes.
     }
 
     // Una dimensión "abi": cada flavor es un APK MONOLÍTICO e instalable por
@@ -96,7 +97,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 (minificación) es opcional y se activa con -PbchessMinify=true.
+            // Aprieta mucho el APK (el DEX es la mayor parte del peso), pero
+            // requiere validación en un dispositivo real antes de publicarlo.
+            isMinifyEnabled = bchessMinify
+            isShrinkResources = bchessMinify
             if (keystorePropsFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
