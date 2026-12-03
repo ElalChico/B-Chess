@@ -93,13 +93,25 @@ jobs:
           # Genera el APK universal y los 4 APKs por ABI (monoliticos e
           # instalables por separado, con la misma firma y el mismo versionCode).
           ./gradlew :app:assembleRelease -PbchessVersion="$version"
-          out="app/build/outputs/apk/release"
           mkdir -p release-assets
-          cp "$out/app-universal-release.apk" "release-assets/B-Chess-${version}.apk"
-          cp "$out/app-arm64_v8a-release.apk" "release-assets/B-Chess-${version}-arm64-v8a.apk"
-          cp "$out/app-armeabi_v7a-release.apk" "release-assets/B-Chess-${version}-armeabi-v7a.apk"
-          cp "$out/app-x86-release.apk" "release-assets/B-Chess-${version}-x86.apk"
-          cp "$out/app-x86_64-release.apk" "release-assets/B-Chess-${version}-x86_64.apk"
+          # Con product flavors, Gradle deja cada APK en
+          # app/build/outputs/apk/<flavor>/release/app-<flavor>-release.apk
+          copy_apk() {
+            flavor="$1"
+            target_name="$2"
+            src="app/build/outputs/apk/${flavor}/release/app-${flavor}-release.apk"
+            if [ ! -f "$src" ]; then
+              echo "No se encontro el APK firmado esperado: $src" >&2
+              find app/build/outputs/apk -name "*.apk" >&2 || true
+              exit 1
+            fi
+            cp "$src" "release-assets/${target_name}"
+          }
+          copy_apk universal "B-Chess-${version}.apk"
+          copy_apk arm64_v8a "B-Chess-${version}-arm64-v8a.apk"
+          copy_apk armeabi_v7a "B-Chess-${version}-armeabi-v7a.apk"
+          copy_apk x86 "B-Chess-${version}-x86.apk"
+          copy_apk x86_64 "B-Chess-${version}-x86_64.apk"
           ls -la release-assets
 
       - name: Include Stockfish corresponding source
