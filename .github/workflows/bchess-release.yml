@@ -43,8 +43,8 @@ jobs:
           echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$ANDROID_SDK_ROOT/licenses/android-sdk-license"
           echo "84831b9409646a918e30573bab4c9c91346d8abd" > "$ANDROID_SDK_ROOT/licenses/android-sdk-preview-license"
           echo "859f317696f67ef3d7f30a50a5560e7834b43903" > "$ANDROID_SDK_ROOT/licenses/android-sdk-arm-dbt-license"
-          echo "601085b94cd77f0b54ff86406957099ebe79c4d6" > "$ANDROID_SDK_ROOT/licenses/android-googletv-license"
-          echo "d975f751698a77b662f1254ddbeed3901e976f5a" > "$ANDROID_SDK_ROOT/licenses/intel-android-extra-license"
+          echo "601085b94cd77f0b54ff86406957099ebe79c4d6" > "$ANDROID_SDK_ROOT/licenses/android-sdk-googletv-license"
+          echo "d975f751698a77b662f1254ddbeed3901e976f5a" > "$ANDROID_SDK_ROOT/licenses/android-sdk-intel-android-extra-license"
 
       # No se usa android-actions/setup-android: intenta instalar el paquete
       # "tools", que ya no existe en los repositorios de Google, y el job falla.
@@ -80,6 +80,7 @@ jobs:
 
       - name: Build signed B-Chess APK
         run: |
+          set -e
           chmod +x gradlew
           version="${GITHUB_REF_NAME#v}"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
@@ -89,14 +90,24 @@ jobs:
             echo "Release tag must use semantic versioning, for example v1.0.1." >&2
             exit 1
           fi
+          # Genera el APK universal y los 4 APKs por ABI (monoliticos e
+          # instalables por separado, con la misma firma y el mismo versionCode).
           ./gradlew :app:assembleRelease -PbchessVersion="$version"
-          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/B-Chess-${version}.apk"
+          out="app/build/outputs/apk/release"
+          mkdir -p release-assets
+          cp "$out/app-universal-release.apk" "release-assets/B-Chess-${version}.apk"
+          cp "$out/app-arm64_v8a-release.apk" "release-assets/B-Chess-${version}-arm64-v8a.apk"
+          cp "$out/app-armeabi_v7a-release.apk" "release-assets/B-Chess-${version}-armeabi-v7a.apk"
+          cp "$out/app-x86-release.apk" "release-assets/B-Chess-${version}-x86.apk"
+          cp "$out/app-x86_64-release.apk" "release-assets/B-Chess-${version}-x86_64.apk"
+          ls -la release-assets
 
       - name: Include Stockfish corresponding source
         run: |
+          set -e
           curl --fail --location \
             https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_19.tar.gz \
-            --output app/build/outputs/apk/release/Stockfish-sf_19-source.tar.gz
+            --output release-assets/Stockfish-sf_19-source.tar.gz
 
       - name: Attach assets to the release
         if: github.event_name == 'release'
@@ -104,13 +115,13 @@ jobs:
         with:
           overwrite_files: true
           files: |
-            app/build/outputs/apk/release/B-Chess-*.apk
-            app/build/outputs/apk/release/Stockfish-sf_19-source.tar.gz
+            release-assets/B-Chess-*.apk
+            release-assets/Stockfish-sf_19-source.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Publica el manifiesto estático que lee la app (sin cuota de API).
-      # Se escribe en main porque GitHub Pages sirve desde la raíz de main.
+      # Publica el manifiesto estatico que lee la app (sin cuota de API).
+      # Se escribe en main porque GitHub Pages sirve desde la raiz de main.
       - name: Publish update manifest to GitHub Pages
         if: github.event_name == 'release'
         shell: bash
@@ -119,22 +130,47 @@ jobs:
         run: |
           set -e
           version="${GITHUB_REF_NAME#v}"
-          apk="app/build/outputs/apk/release/B-Chess-${version}.apk"
-          size=$(stat -c%s "$apk")
-          sha=$(sha256sum "$apk" | cut -d' ' -f1)
           published=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          cat > update.json <<JSON
-          {
-            "format": 1,
-            "version": "${version}",
-            "apkUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${version}/B-Chess-${version}.apk",
-            "size": ${size},
-            "sha256": "${sha}",
-            "notes": "B-Chess ${version}: actualización publicada automáticamente.",
-            "prerelease": false,
-            "publishedAt": "${published}"
+          # El manifiesto incluye el APK universal (para las apps instaladas que
+          # no conocen el campo abiApks) y el APK de cada ABI (mas ligero).
+          python3 - "$version" "$published" "$GITHUB_REPOSITORY" <<'PY'
+          import hashlib, json, os, sys
+          version, published, repo = sys.argv[1], sys.argv[2], sys.argv[3]
+          base = "https://github.com/%s/releases/download/v%s" % (repo, version)
+          cache = {}
+          def asset(name):
+              if name in cache:
+                  return cache[name]
+              path = os.path.join("release-assets", name)
+              with open(path, "rb") as f:
+                  data = f.read()
+              info = {
+                  "url": "%s/%s" % (base, name),
+                  "size": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest(),
+              }
+              cache[name] = info
+              return info
+          universal = asset("B-Chess-%s.apk" % version)
+          manifest = {
+              "format": 1,
+              "version": version,
+              "apkUrl": universal["url"],
+              "size": universal["size"],
+              "sha256": universal["sha256"],
+              "abiApks": {
+                  abi: asset("B-Chess-%s-%s.apk" % (version, abi))
+                  for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+              },
+              "notes": "B-Chess %s: actualizacion publicada automaticamente." % version,
+              "prerelease": False,
+              "publishedAt": published,
           }
-          JSON
+          with open("update.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+          cat update.json
           existing_sha=$(gh api "repos/${GITHUB_REPOSITORY}/contents/update.json" --jq .sha 2>/dev/null || true)
           if [ -n "$existing_sha" ]; then
             gh api --method PUT "repos/${GITHUB_REPOSITORY}/contents/update.json" \
@@ -152,12 +188,12 @@ jobs:
       - name: Upload assets (manual run)
         if: github.event_name == 'workflow_dispatch'
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
           version="${{ inputs.version }}"
           gh release upload "v${version}" \
-            app/build/outputs/apk/release/B-Chess-${version}.apk \
-            app/build/outputs/apk/release/Stockfish-sf_19-source.tar.gz \
+            release-assets/B-Chess-*.apk \
+            release-assets/Stockfish-sf_19-source.tar.gz \
             --clobber --repo "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

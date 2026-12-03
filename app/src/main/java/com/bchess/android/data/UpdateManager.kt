@@ -121,10 +121,17 @@ class UpdateManager private constructor(context: Context) {
     /**
      * Verifica si hay actualización disponible en GitHub
      *
-     * Estrategia anti-rate-limit (sin token en el APK → seguro):
-     * 1. Cache local 24h: solo 1 petición real/día por dispositivo.
-     * 2. ETag + If-None-Match: 304 Not Modified NO consume cuota API pública.
-     * 3. 403/429 rate limit → usa cache silenciosamente, sin error al usuario.
+     * Estrategia (sin ningún token dentro del APK):
+     * 1. Manifiesto estático de GitHub Pages (375 B, CDN, SIN cuota de API):
+     *    es la fuente principal. Se cachea 15 min y se revalida con ETag
+     *    (las respuestas 304 no descargan nada).
+     * 2. Caché local del manifiesto si es reciente: ni una petición de red.
+     * 3. API de GitHub SOLO como respaldo y como máximo 1 vez cada 30 min:
+     *    así nunca se agota el límite de 60 peticiones/hora por IP que
+     *    comparten los usuarios de una misma red (empresa, WiFi público...).
+     *    Con ETag, las respuestas 304 tampoco consumen cuota.
+     * 4. Ante 403/429 o fallo de red se usa la última copia conocida en
+     *    silencio, sin molestar al usuario.
      */
     suspend fun checkForUpdate(quiet: Boolean = false): Result<UpdateCheckResult> {
         // Auto-sanación: si no hay transferencia real, libera candado
@@ -135,24 +142,24 @@ class UpdateManager private constructor(context: Context) {
         }
         if (!quiet && !transferInProgress) _updateState.value = UpdateState.Checking
 
-        // ---------- 1) Rate-limit local: 1 petición real / 24 h ----------
         val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
-        val lastCheckMs = prefs.getLong("last_check_ms", 0L)
         val now = System.currentTimeMillis()
         val cachedEtag = prefs.getString("releases_etag", "") ?: ""
         val cachedResultJson = prefs.getString("last_check_result_json", "") ?: ""
+        val manifestJson = prefs.getString("manifest_json", "") ?: ""
+        val manifestCheckedMs = prefs.getLong("manifest_checked_ms", 0L)
 
-        // Si ya chequeamos hace <24h y tenemos caché, úsala SIN llamar a la red
-        if (now - lastCheckMs < TimeUnit.DAYS.toMillis(1) && cachedResultJson.isNotBlank()) {
-            Log.d("UpdateManager", "Usando cache local (<24h), sin petición a GitHub")
-            return try {
-                parseReleaseJson(cachedResultJson, quiet)
-            } catch (e: Exception) {
-                Result.failure(e)
+        // ---------- 1) Caché del manifiesto (15 min): sin red ----------
+        if (UpdatePolicy.useCachedManifest(now, manifestCheckedMs, manifestJson)) {
+            Log.d("UpdateManager", "Usando caché del manifiesto (<15 min), sin petición")
+            val cached = parseManifestJson(manifestJson, quiet)
+            if (cached != null) {
+                prefs.edit().putLong("last_auto_check_ms", now).apply()
+                return cached
             }
         }
 
-        // ---------- 1.5) Manifiesto estático en GitHub Pages ----------
+        // ---------- 2) Manifiesto estático en GitHub Pages ----------
         // Se intenta ANTES que la API: no consume cuota, no necesita token y va por CDN.
         // Si falla (offline, aún no publicado), se continúa con la API como respaldo.
         val manifestResult = tryFetchManifest(quiet)
@@ -164,7 +171,20 @@ class UpdateManager private constructor(context: Context) {
             return manifestResult
         }
 
-        // ---------- 2) Petición condicional con ETag ----------
+        // ---------- 3) Respaldo: API de GitHub, como máximo 1 vez / 30 min ----------
+        // Protege el límite de 60/hora por IP cuando muchos usuarios comparten red.
+        val lastApiAttempt = prefs.getLong("api_attempt_ms", 0L)
+        if (!UpdatePolicy.canCallApiFallback(now, lastApiAttempt)) {
+            Log.d("UpdateManager", "Respaldo a la API pospuesto (intervalo mínimo)")
+            if (cachedResultJson.isNotBlank()) {
+                return parseReleaseJson(cachedResultJson, quiet)
+            }
+            if (!quiet) _updateState.value = UpdateState.Error("Sin conexión para comprobar actualizaciones")
+            return Result.failure(Exception("Comprobación pospuesta"))
+        }
+        prefs.edit().putLong("api_attempt_ms", now).apply()
+
+        // ---------- 4) Petición condicional con ETag ----------
         return suspendCoroutine { cont ->
             val request = Request.Builder()
                 .url(apiUrl)
@@ -267,30 +287,77 @@ class UpdateManager private constructor(context: Context) {
      * Lee el manifiesto estático publicado en GitHub Pages:
      *   https://elalchico.github.io/B-Chess/update.json
      *
-     * Devuelve null si el manifiesto no está disponible o no es válido, para que
-     * el llamador use la API de GitHub como respaldo.
+     * - Envía If-None-Match con el ETag cacheado: si no cambió, GitHub Pages
+     *   responde 304 y no se descarga ni un byte de contenido.
+     * - Guarda el ETag, el JSON y la marca de tiempo para la caché local.
+     * - Devuelve null si el manifiesto no está disponible o no es válido, para
+     *   que el llamador use la API de GitHub como respaldo.
      */
     private suspend fun tryFetchManifest(quiet: Boolean): Result<UpdateCheckResult>? =
         withContext(Dispatchers.IO) {
             try {
-                val request = Request.Builder()
+                val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
+                val etag = prefs.getString("manifest_etag", "") ?: ""
+                val builder = Request.Builder()
                     .url(manifestUrl)
                     .header("User-Agent", githubUserAgent)
                     .header("Cache-Control", "no-cache")
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        Log.w("UpdateManager", "Manifiesto estático HTTP ${response.code}")
-                        return@withContext null
+                if (etag.isNotBlank()) builder.header("If-None-Match", etag)
+                client.newCall(builder.build()).execute().use { response ->
+                    val now = System.currentTimeMillis()
+                    when {
+                        // 304: el manifiesto no ha cambiado -> se usa la copia local.
+                        response.code == 304 -> {
+                            Log.d("UpdateManager", "Manifiesto 304 Not Modified")
+                            val cached = prefs.getString("manifest_json", "") ?: ""
+                            prefs.edit().putLong("manifest_checked_ms", now).apply()
+                            if (cached.isNotBlank()) parseManifestJson(cached, quiet) else null
+                        }
+                        response.isSuccessful -> {
+                            val body = response.body?.string() ?: return@withContext null
+                            val newEtag = response.header("ETag") ?: ""
+                            prefs.edit()
+                                .putString("manifest_etag", newEtag)
+                                .putString("manifest_json", body)
+                                .putLong("manifest_checked_ms", now)
+                                .apply()
+                            parseManifestJson(body, quiet)
+                        }
+                        else -> {
+                            Log.w("UpdateManager", "Manifiesto estático HTTP ${response.code}")
+                            null
+                        }
                     }
-                    val body = response.body?.string() ?: return@withContext null
-                    parseManifestJson(body, quiet)
                 }
             } catch (e: Exception) {
                 Log.w("UpdateManager", "Manifiesto estático no disponible", e)
                 null
             }
         }
+
+    /**
+     * Lee el bloque "abiApks" del manifiesto:
+     *   "abiApks": { "arm64-v8a": { "url": "...", "size": 1, "sha256": "..." }, ... }
+     *
+     * Si el manifiesto no lo tiene (versiones antiguas publicadas), se devuelve
+     * un mapa vacío y la app usa el APK universal.
+     */
+    private fun parseAbiApks(obj: org.json.JSONObject?): Map<String, ApkAsset> {
+        if (obj == null) return emptyMap()
+        val out = mutableMapOf<String, ApkAsset>()
+        try {
+            for (abi in obj.keys()) {
+                val o = obj.optJSONObject(abi) ?: continue
+                val url = o.optString("url").takeIf { it.isNotBlank() } ?: continue
+                out[abi] = ApkAsset(
+                    url = url,
+                    size = o.optLong("size", 0L),
+                    sha256 = o.optString("sha256").takeIf { it.isNotBlank() }
+                )
+            }
+        } catch (_: Exception) { }
+        return out
+    }
 
     /** Convierte el JSON del manifiesto estático en un resultado de actualización. */
     private fun parseManifestJson(json: String, quiet: Boolean): Result<UpdateCheckResult>? {
@@ -301,6 +368,10 @@ class UpdateManager private constructor(context: Context) {
             val remote = parseVersionName(versionName)
             val current = getCurrentVersion()
             val apkUrl = o.optString("apkUrl").takeIf { it.isNotBlank() }
+            // APKs por ABI (opcional): si el manifiesto los publica, cada
+            // dispositivo descarga el suyo (más ligero). Si no, se usa el
+            // universal (comportamiento de las versiones anteriores).
+            val abiApks = parseAbiApks(o.optJSONObject("abiApks"))
             val hasUpdate = remote.versionCode > current.versionCode && apkUrl != null
             val result = UpdateCheckResult(
                 hasUpdate = hasUpdate,
@@ -311,7 +382,8 @@ class UpdateManager private constructor(context: Context) {
                 apkUrl = apkUrl,
                 apkSize = o.optLong("size", 0L),
                 isPrerelease = o.optBoolean("prerelease", false),
-                sha256 = o.optString("sha256").takeIf { it.isNotBlank() }
+                sha256 = o.optString("sha256").takeIf { it.isNotBlank() },
+                abiApks = abiApks
             )
             lastCheckResult = if (hasUpdate) result else null
             if (!transferInProgress) {
@@ -441,7 +513,8 @@ class UpdateManager private constructor(context: Context) {
         val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
         val lastCheckMs = prefs.getLong("last_auto_check_ms", 0L)
         val now = System.currentTimeMillis()
-        return now - lastCheckMs >= TimeUnit.DAYS.toMillis(1)
+        // Cada hora: así una versión nueva se detecta pronto (antes 24 h).
+        return UpdatePolicy.shouldAutoCheck(now, lastCheckMs)
     }
 
     /**
@@ -475,6 +548,22 @@ class UpdateManager private constructor(context: Context) {
         } catch (e: Exception) {
             Log.w("UpdateManager", "cleanupStaleDownloads failed", e)
         }
+    }
+
+    /**
+     * Descarga e instala el APK adecuado para este dispositivo.
+     *
+     * Si la release publica un APK por ABI, se descarga el de la ABI preferida
+     * del dispositivo (mucho más ligero que el universal). Si no hay APK para
+     * esa ABI, se usa el universal.
+     */
+    suspend fun downloadAndInstall(
+        result: UpdateCheckResult,
+        onProgress: (Float) -> Unit = {}
+    ): Result<Unit> {
+        val asset = result.assetFor(Build.SUPPORTED_ABIS.toList())
+            ?: return Result.failure(IllegalStateException("No hay APK disponible para este dispositivo"))
+        return downloadAndInstall(asset.url, onProgress, asset.size, asset.sha256)
     }
 
     /**
@@ -879,13 +968,35 @@ data class UpdateCheckResult(
     val apkUrl: String?,
     val apkSize: Long,
     val isPrerelease: Boolean,
-    val sha256: String? = null
+    val sha256: String? = null,
+    /**
+     * APKs por ABI publicados en la release (clave = ABI, p. ej. "arm64-v8a").
+     * Si está vacío se usa el APK universal (campo apkUrl).
+     */
+    val abiApks: Map<String, ApkAsset> = emptyMap()
 ) {
-    fun formattedSize(): String {
+    /** APK universal (respaldo). */
+    fun universalAsset(): ApkAsset? =
+        apkUrl?.takeIf { it.isNotBlank() }?.let { ApkAsset(it, apkSize, sha256) }
+
+    /**
+     * Asset que debe descargar ESTE dispositivo: el de su ABI preferida o,
+     * si no hay, el universal.
+     */
+    fun assetFor(supportedAbis: List<String>): ApkAsset? =
+        UpdatePolicy.selectApk(supportedAbis, abiApks, universalAsset())
+
+    /** Tamaño formateado del asset que se descargaría en este dispositivo. */
+    fun formattedSizeFor(supportedAbis: List<String>): String =
+        assetFor(supportedAbis)?.let { formatBytes(it.size) } ?: formattedSize()
+
+    fun formattedSize(): String = formatBytes(apkSize)
+
+    private fun formatBytes(bytes: Long): String {
         return when {
-            apkSize >= 1_000_000 -> "${(apkSize / 1_000_000.0).toString().take(4)} MB"
-            apkSize >= 1_000 -> "${(apkSize / 1_000.0).toString().take(4)} KB"
-            else -> "$apkSize bytes"
+            bytes >= 1_000_000 -> "${(bytes / 1_000_000.0).toString().take(4)} MB"
+            bytes >= 1_000 -> "${(bytes / 1_000.0).toString().take(4)} KB"
+            else -> "$bytes bytes"
         }
     }
 }

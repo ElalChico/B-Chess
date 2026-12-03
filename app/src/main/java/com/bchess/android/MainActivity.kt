@@ -751,21 +751,16 @@ class MainActivity : ComponentActivity() {
                 onDefer = { dismissedUpdateCode = it.remoteVersion.versionCode },
                 onUpdate = { update ->
                     dismissedUpdateCode = update.remoteVersion.versionCode
-                    update.apkUrl?.let { apkUrl ->
-                        updateScope.launch {
-                            val result = updateManager.downloadAndInstall(
-                                apkUrl,
-                                expectedSize = update.apkSize,
-                                expectedSha256 = update.sha256
-                            )
-                            if (result.isFailure) {
-                                withContext(Dispatchers.Main) {
-                                    android.widget.Toast.makeText(
-                                        activity,
-                                        "No se pudo instalar la actualización: ${result.exceptionOrNull()?.message ?: "error desconocido"}",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                    updateScope.launch {
+                        // Descarga el APK de la ABI del dispositivo (o el universal).
+                        val result = updateManager.downloadAndInstall(update)
+                        if (result.isFailure) {
+                            withContext(Dispatchers.Main) {
+                                android.widget.Toast.makeText(
+                                    activity,
+                                    "No se pudo instalar la actualización: ${result.exceptionOrNull()?.message ?: "error desconocido"}",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
                             }
                         }
                     }

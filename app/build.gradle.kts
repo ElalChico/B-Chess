@@ -43,6 +43,44 @@ android {
         versionCode = bchessVersionCode.toInt()
         versionName = bchessVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            // El APK "universal" lleva las 4 ABIs (compatible con cualquier
+            // dispositivo). Los flavors por ABI de abajo generan APKs más
+            // ligeros, uno por arquitectura, para que cada usuario descargue
+            // solo lo que necesita (~15-20 MB en vez de ~59 MB).
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+        }
+    }
+
+    // Una dimensión "abi": cada flavor es un APK MONOLÍTICO e instalable por
+    // sí mismo (no son splits, que necesitarían el APK base). Todos comparten
+    // applicationId, versionCode y firma, así que son actualizaciones válidas
+    // entre sí y se pueden instalar directamente con el PackageInstaller.
+    flavorDimensions += "abi"
+    productFlavors {
+        create("universal") {
+            dimension = "abi"
+            ndk {
+                abiFilters.clear()
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            }
+        }
+        create("arm64_v8a") {
+            dimension = "abi"
+            ndk { abiFilters.clear(); abiFilters += listOf("arm64-v8a") }
+        }
+        create("armeabi_v7a") {
+            dimension = "abi"
+            ndk { abiFilters.clear(); abiFilters += listOf("armeabi-v7a") }
+        }
+        create("x86") {
+            dimension = "abi"
+            ndk { abiFilters.clear(); abiFilters += listOf("x86") }
+        }
+        create("x86_64") {
+            dimension = "abi"
+            ndk { abiFilters.clear(); abiFilters += listOf("x86_64") }
+        }
     }
 
     signingConfigs {
@@ -107,7 +145,9 @@ tasks.register("verifyBchessReleaseSigning") {
 }
 
 tasks.configureEach {
-    if (name == "preReleaseBuild") dependsOn("verifyBchessReleaseSigning")
+    // Con flavors por ABI, la tarea es "pre<Flavor>ReleaseBuild" (p. ej.
+    // preArm64_v8aReleaseBuild), no "preReleaseBuild".
+    if (name.startsWith("pre") && name.endsWith("ReleaseBuild")) dependsOn("verifyBchessReleaseSigning")
 }
 
 dependencies {

@@ -69,19 +69,25 @@ Descarga el APK de la última versión desde **Releases** e instálalo en Androi
 
 ## Actualizaciones (APK)
 
-Al iniciar, la app consulta GitHub Releases. Si hay una versión nueva, aparece un aviso distintivo en **Inicio** y en **Ajustes** con un botón para descargar e instalar. Android lo instala sobre la versión actual sin desinstalar, conservando tus partidas, perfil y ajustes (mismo paquete y misma firma de release).
+Al iniciar, la app consulta un **manifiesto estático** publicado en GitHub Pages (`update.json`, unos 375 bytes). Si hay una versión nueva, aparece un aviso distintivo en **Inicio** y en **Ajustes** con un botón para descargar e instalar. Android lo instala sobre la versión actual sin desinstalar, conservando tus partidas, perfil y ajustes (mismo paquete y misma firma de release).
+
+Detalles del diseño (todo sin claves ni tokens dentro del APK):
+
+- **Sin cuota de API**: el manifiesto se sirve por el CDN de GitHub Pages, así que da igual cuántas personas lo consulten a la vez. La API de GitHub (60 peticiones/hora por IP sin autenticar) solo se usa como respaldo y como máximo 1 vez cada 30 minutos, además con `ETag` (las respuestas 304 no consumen cuota).
+- **Tráfico mínimo**: el manifiesto se cachea 15 minutos en el dispositivo y se revalida con `ETag` (respuesta 304 sin cuerpo).
+- **Descarga ligera**: cada release publica un APK por ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) más el universal. La app descarga el de su arquitectura: ~15-20 MB en vez de ~59 MB. El universal sigue publicado por compatibilidad con las apps instaladas antes de esta función.
 
 ## Compilar tú mismo
 
 ```bash
-./gradlew assembleDebug      # genera app/build/outputs/apk/debug/app-debug.apk
-./gradlew testDebugUnitTest  # tests del motor de reglas
+./gradlew assembleUniversalDebug        # APK universal de depuración
+./gradlew testUniversalDebugUnitTest     # tests del motor de reglas y del actualizador
 ```
 
-Para un release firmado:
+Para un release firmado (genera los 5 APKs: universal + uno por ABI):
 
 ```bash
-./gradlew assembleRelease -PbchessVersion=1.0.16
+./gradlew assembleRelease -PbchessVersion=1.0.94
 ```
 
 Requiere JDK 17 y Android SDK 34. La firma debe ser siempre la misma (mismo keystore) para que las actualizaciones futuras no requieran desinstalar. El modo Peer-to-Peer requiere `google-services.json` (Firebase Realtime Database) para la señalización inicial.

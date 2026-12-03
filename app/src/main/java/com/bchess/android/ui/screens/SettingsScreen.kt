@@ -702,7 +702,7 @@ private fun UpdateSection(
                         Text(result.releaseNotes, color = Muted, fontSize = 11.sp, maxLines = 3)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(translate("Tamaño: ${result.formattedSize()}", "Size: ${result.formattedSize()}"), color = Muted, fontSize = 10.sp)
+                            Text(translate("Tamaño: ${result.formattedSizeFor(android.os.Build.SUPPORTED_ABIS.toList())}", "Size: ${result.formattedSizeFor(android.os.Build.SUPPORTED_ABIS.toList())}"), color = Muted, fontSize = 10.sp)
                             if (result.isPrerelease) {
                                 Text("BETA", color = Color(0xFFFF9B9B), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier
                                     .background(Color(0xFF3A2222), RoundedCornerShape(4.dp))
@@ -714,7 +714,7 @@ private fun UpdateSection(
                     // Botones de acción
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { onDownloadClick(); scope.launch { updateManager.downloadAndInstall(apkUrl = result.apkUrl!!, onProgress = { }, expectedSize = result.apkSize, expectedSha256 = result.sha256) } },
+                            onClick = { onDownloadClick(); scope.launch { updateManager.downloadAndInstall(result) } },
                             modifier = Modifier.weight(1f).padding(bottom = 4.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color(0xFFF0FDFB)),
                             border = androidx.compose.foundation.BorderStroke(1.dp, UpdateAccent),
