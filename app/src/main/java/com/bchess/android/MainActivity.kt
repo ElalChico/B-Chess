@@ -454,6 +454,7 @@ class MainActivity : ComponentActivity() {
                 Screen.PROFILE -> LobbyScreen(
                     lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,
                     photoBase64 = prefs.profilePhotoBase64, history = history,
+                    strengthPercent = prefs.strengthPercent,
                     profileSetupRequired = !prefs.profileConfigured,
                     profileBio = prefs.profileBio,
                     remoteProfile = remoteProfile,
@@ -517,6 +518,7 @@ class MainActivity : ComponentActivity() {
                     else LobbyScreen(
                         lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,
                         photoBase64 = prefs.profilePhotoBase64, history = history,
+                        strengthPercent = prefs.strengthPercent,
                         remoteProfile = remoteProfile,
                         connected = netConnected,
                         profileBio = prefs.profileBio,

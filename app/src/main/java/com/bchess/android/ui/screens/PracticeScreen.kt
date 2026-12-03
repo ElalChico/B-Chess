@@ -1419,12 +1419,19 @@ private fun PracticeGameStatus(
     val message = when {
         gameEnd != null -> gameEnd.message
         paused -> "Partida en pausa"
-        sideToMove == perspective -> null
-        thinking -> null  // Mantener sin mensaje para no afectar el layout del tablero
+        sideToMove == perspective -> "Tu turno"
+        thinking -> "Stockfish pensando…"
         else -> "Turno de Stockfish"
     }
-    if (message == null && error == null) return
-
+    // IMPORTANTE: este panel NO debe usar `weight` en su interior.
+    // El `Surface` envuelve el contenido (altura = contenido), pero el texto con
+    // `Modifier.weight(1f)` se expandía a toda la altura disponible de la
+    // columna, el Surface crecía con él y el tablero (que es `weight(1f)` y se
+    // mide el último) se quedaba con 0 px: el tablero DESAPARECÍA al jugarse
+    // Stockfish y el reloj/nombre del jugador subían de sitio.
+    //
+    // Además el panel se dibuja SIEMPRE (altura constante) para que el tablero
+    // no cambie de tamaño al entrar/salir el estado "pensando" (parpadeo).
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -1432,18 +1439,24 @@ private fun PracticeGameStatus(
         border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine)
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
-            if (message != null) {
-                Text(
-                    message,
-                    color = if (gameEnd != null) PracticeGold else PracticeText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1
-                )
-            }
-            if (error != null) {
-                Text(error, color = PracticeRed, fontSize = 10.sp, maxLines = 2)
+            Text(
+                message,
+                color = if (gameEnd != null) PracticeGold else PracticeText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            // Altura reservada para el error: el panel mantiene SIEMPRE la misma
+            // altura, así el tablero nunca cambia de tamaño (ni desaparece).
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 13.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (error != null) {
+                    Text(error, color = PracticeRed, fontSize = 10.sp, maxLines = 2)
+                }
             }
         }
     }

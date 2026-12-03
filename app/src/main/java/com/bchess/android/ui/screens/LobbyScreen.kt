@@ -74,6 +74,8 @@ import com.bchess.android.data.OpeningNode
 import com.bchess.android.data.ProgressPoint
 import com.bchess.android.data.ColorFormSeries
 import com.bchess.android.data.StatsColors
+import com.bchess.android.data.GameRecordExtended
+import com.bchess.android.data.RatingEngine
 import com.bchess.android.ui.components.PhotoCropDialog
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -152,6 +154,7 @@ fun LobbyScreen(
     remoteName: String,
     photoBase64: String = "",
     history: List<GameRecord> = emptyList(),
+    strengthPercent: Int = 25,
     remoteProfile: com.bchess.android.data.RemoteProfile? = null,
     connected: Boolean = false,
     profileSetupRequired: Boolean = false,
@@ -178,6 +181,11 @@ fun LobbyScreen(
     // el resto de veces se abre desde el botón de engranaje
     var editMode by remember(profileSetupRequired) { mutableStateOf(profileSetupRequired) }
     val context = LocalContext.current
+    // Rating Glicko-2 del jugador local (mismo motor que B-Chess Desktop).
+    val ratingInfo = remember(history, strengthPercent) {
+        val extended = history.map { GameRecordExtended.fromGameRecord(it) }
+        RatingEngine.compute(extended, strengthPercent)
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         photoError = null
         if (uri != null) {
@@ -422,6 +430,10 @@ fun LobbyScreen(
                     }
                 }
             }
+
+            // ==== RATING (slider tipo Glicko-2) ====
+            SectionLabel("RATING")
+            ProfileRatingPanel(info = ratingInfo)
         } else {
         // Profile photo (round avatar + crop)
         SectionLabel("FOTO DE PERFIL")
@@ -756,7 +768,7 @@ private fun HistoryTab(label: String, selected: Boolean, modifier: Modifier = Mo
 }
 
 @Composable
-private fun StatPill(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+internal fun StatPill(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .background(Card, RoundedCornerShape(10.dp))
@@ -774,7 +786,7 @@ private fun StatPill(label: String, value: String, valueColor: Color, modifier: 
  * Categorías: Blancas, Negras, vs IA, En línea.
  */
 @Composable
-private fun SummaryChip(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
+internal fun SummaryChip(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .background(color.copy(alpha = 0.10f), RoundedCornerShape(9.dp))
@@ -934,42 +946,42 @@ private fun StatsAnalysisPanel(records: List<GameRecord>) {
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. RESUMEN GENERAL (Donut + Chips)
+        // Tabla de resumen (misma que stats-summary-table del Desktop)
+        StatsSummaryTable(s.summary)
+
+        // Los 5 cuadros del Desktop, aquí en cascada (uno encima del otro)
+        // porque en el móvil no caben dos columnas.
         StatsChartCard(
             title = "Resumen general",
-            subtitle = "Ganadas / Empatadas / Perdidas + Blancas / Negras / vs IA / En línea"
+            subtitle = "Cuántas partidas has ganado, empatado o perdido, cuántas jugaste con blancas o negras, y cuántas fueron vs IA o en línea."
         ) {
             StatsSummaryView(s.summary)
         }
 
-        // 2. FLUJO (Sankey): Color -> Resultado -> Motivo
         StatsChartCard(
             title = "Flujo de partidas",
-            subtitle = "Tu color → Tu resultado → Cómo terminó (Mate, Tiempo, Abandono...)"
+            subtitle = "Cómo se reparte cada partida: tu color → tu resultado → cómo terminó (mate, tiempo, abandono…)."
         ) {
             StatsFlowView(s.flow)
         }
 
-        // 3. APERTURAS (Tree): w1 -> b1 -> w2 -> b2
         StatsChartCard(
             title = "Aperturas más usadas",
-            subtitle = "Primera y segunda jugada. Color = frecuencia (azul=poco, rojo=mucho)"
+            subtitle = "Primera y segunda jugada de tus partidas. El color indica frecuencia: azul = poco usada, rojo = muy usada."
         ) {
             StatsOpeningsView(s.openings)
         }
 
-        // 4. PROGRESO: % victorias acumulado
         StatsChartCard(
             title = "Progreso de resultados",
-            subtitle = "% victorias acumulado (P1, P2, P3...). Total / vs IA / En línea"
+            subtitle = "% de victorias acumulado a medida que juegas más partidas (P1, P2, P3…). Compara tu rendimiento total, vs IA y en línea."
         ) {
             StatsProgressView(s.progress)
         }
 
-        // 5. RESULTADOS POR COLOR: 6 series acumuladas
         StatsChartCard(
             title = "Resultados por color",
-            subtitle = "Acumulado de Ganadas/Empatadas/Perdidas con Blancas (sólido) y Negras (discontinuo)"
+            subtitle = "Acumulado de ganadas / empatadas / perdidas jugando con blancas (líneas sólidas) y con negras (discontinuas)."
         ) {
             StatsColorFormView(s.colorForm)
         }
@@ -998,265 +1010,6 @@ private fun StatsChartCard(
             Text(subtitle, color = Muted, fontSize = 11.sp)
         }
         content()
-    }
-}
-
-// ===== VISTAS DE CADA GRÁFICO =====
-
-@Composable
-private fun StatsSummaryView(summary: StatsSummary) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Donut (simulado con barra proporcional + número central)
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(summary.total.toString(), color = Text1, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
-            Text("${summary.winRate}% victorias", color = Muted, fontSize = 14.sp)
-            // Barra W/D/L
-            Row(modifier = Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).background(Card)) {
-                if (summary.wins > 0) Box(Modifier.weight(summary.wins.toFloat()).fillMaxHeight().background(Green))
-                if (summary.draws > 0) Box(Modifier.weight(summary.draws.toFloat()).fillMaxHeight().background(Gold))
-                if (summary.losses > 0) Box(Modifier.weight(summary.losses.toFloat()).fillMaxHeight().background(Color(0xFFFF6B6B)))
-            }
-        }
-        // Chips
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SummaryChip("Blancas", summary.whites, Color(0xFF58A6FF), Modifier.weight(1f))
-            SummaryChip("Negras", summary.blacks, Color(0xFFA371F7), Modifier.weight(1f))
-            SummaryChip("vs IA", summary.aiGames, Color(0xFFF0883E), Modifier.weight(1f))
-            SummaryChip("En línea", summary.onlineGames, Color(0xFF39D2C0), Modifier.weight(1f))
-        }
-        // Stats pills
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatPill("Partidas", summary.total.toString(), Text1, Modifier.weight(1f))
-            StatPill("Ganadas", summary.wins.toString(), Green, Modifier.weight(1f))
-            StatPill("Empates", summary.draws.toString(), Gold, Modifier.weight(1f))
-            StatPill("Perdidas", summary.losses.toString(), Color(0xFFFF9B9B), Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatPill("Mejor racha", summary.bestStreakDisplay(), Gold, Modifier.weight(1f))
-            StatPill("Racha actual", summary.streakDisplay(), Color(0xFF58A6FF), Modifier.weight(1f))
-            StatPill("Mov. totales", summary.totalMoves.toString(), Color(0xFF39D2C0), Modifier.weight(1f))
-            StatPill("Media/partida", summary.avgMovesPerGame.toString(), Color(0xFFF0883E), Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun StatsFlowView(flow: StatsFlow) {
-    // Representación simplificada del Sankey como lista de flujos (sin LazyColumn para evitar scroll anidado)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Nodos:", color = Text1, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            flow.nodes.forEach { node ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp).background(Color(AndroidColor.parseColor(node.color)), CircleShape))
-                        Text(node.name, color = Text1, fontSize = 13.sp)
-                    }
-                    Text("${node.value} partidas", color = Muted, fontSize = 12.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Enlaces (flujo):", color = Text1, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            flow.links.forEach { link ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("${link.source} → ${link.target}", color = Text1, fontSize = 12.sp)
-                    Text("${link.value}", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatsOpeningsView(openings: StatsOpenings) {
-    if (openings.roots.isEmpty()) {
-        Text("Sin aperturas registradas (necesitas partidas con al menos 2 jugadas)", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        openings.roots.forEach { root ->
-            OpeningNodeView(root, 0)
-        }
-    }
-}
-
-@Composable
-private fun OpeningNodeView(node: OpeningNode, depth: Int) {
-    val indent = depth * 24
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = indent.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(10.dp).background(Color(AndroidColor.parseColor(node.color)), CircleShape))
-        Text(node.name, color = Text1, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Text("${node.value}", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-    }
-    if (node.children.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            node.children.forEach { child ->
-                OpeningNodeView(child, depth + 1)
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatsProgressView(progress: StatsProgress) {
-    if (progress.points.isEmpty()) {
-        Text("Sin datos de progreso", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-        return
-    }
-    // Gráfico de líneas simple usando Canvas
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Leyenda
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LegendItem("Todas", StatsColors.WHITE)
-            LegendItem("vs IA", StatsColors.AI)
-            LegendItem("En línea", StatsColors.ONLINE)
-        }
-        // Canvas para líneas
-        Canvas(
-            modifier = Modifier.fillMaxWidth().height(200.dp).background(Card, RoundedCornerShape(8.dp)).padding(8.dp)
-        ) {
-            val width = size.width
-            val height = size.height
-            val padding = 32f
-            val plotW = width - padding * 2
-            val plotH = height - padding * 2
-            val n = progress.points.size
-            if (n < 2) return@Canvas
-
-            // Ejes
-            drawLine(Color(0xFF30363D), Offset(padding, padding), Offset(padding, padding + plotH), strokeWidth = 1f)
-            drawLine(Color(0xFF30363D), Offset(padding, padding + plotH), Offset(padding + plotW, padding + plotH), strokeWidth = 1f)
-            // Etiquetas Y
-            drawIntoCanvas { canvas ->
-                val paint = android.graphics.Paint().apply { color = Muted.toArgb(); textSize = 24f }
-                canvas.nativeCanvas.drawText("0%", 4f, padding + plotH + 8f, paint)
-                canvas.nativeCanvas.drawText("50%", 4f, padding + plotH / 2 + 8f, paint)
-                canvas.nativeCanvas.drawText("100%", 4f, padding + 8f, paint)
-            }
-
-            // Series - filter nulls and convert to DoubleArray
-            val series = listOf(
-                progress.points.mapNotNull { it.totalWinRate }.toDoubleArray(),
-                progress.points.mapNotNull { it.aiWinRate }.toDoubleArray(),
-                progress.points.mapNotNull { it.onlineWinRate }.toDoubleArray()
-            )
-            val colors = listOf(
-                Color(AndroidColor.parseColor(StatsColors.WHITE)),
-                Color(AndroidColor.parseColor(StatsColors.AI)),
-                Color(AndroidColor.parseColor(StatsColors.ONLINE))
-            )
-
-            series.forEachIndexed { si, pts ->
-                // Guard against division by zero when pts.size == 1
-                if (pts.size < 2) return@forEachIndexed
-                val color = colors[si]
-                val path = androidx.compose.ui.graphics.Path()
-                var first = true
-                pts.forEachIndexed { i, y ->
-                    val x = padding + (i.toFloat() / (pts.size - 1)) * plotW
-                    val py = padding + plotH - (y.toFloat() / 100f) * plotH
-                    if (first) { path.moveTo(x, py); first = false }
-                    else path.lineTo(x, py)
-                }
-                drawPath(path, color, style = Stroke(width = 3f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun LegendItem(label: String, colorHex: String) {
-    Row(
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(12.dp).background(Color(AndroidColor.parseColor(colorHex)), RoundedCornerShape(2.dp)))
-        Text(label, color = Text1, fontSize = 11.sp)
-    }
-}
-
-@Composable
-private fun StatsColorFormView(colorForm: StatsColorForm) {
-    if (colorForm.series.isEmpty()) {
-        Text("Sin datos", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(16.dp))
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // Leyenda (Row normal, sin LazyRow para evitar scroll anidado)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            colorForm.series.forEach { s ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).background(Color(AndroidColor.parseColor(s.color)), RoundedCornerShape(2.dp)))
-                    Text(s.name, color = Text1, fontSize = 10.sp)
-                }
-            }
-        }
-        // Canvas para 6 líneas
-        Canvas(
-            modifier = Modifier.fillMaxWidth().height(220.dp).background(Card, RoundedCornerShape(8.dp)).padding(8.dp)
-        ) {
-            val width = size.width
-            val height = size.height
-            val padding = 32f
-            val plotW = width - padding * 2
-            val plotH = height - padding * 2
-            val n = colorForm.series.first().data.size
-            if (n < 2) return@Canvas
-
-            // Ejes
-            drawLine(Color(0xFF30363D), Offset(padding, padding), Offset(padding, padding + plotH), strokeWidth = 1f)
-            drawLine(Color(0xFF30363D), Offset(padding, padding + plotH), Offset(padding + plotW, padding + plotH), strokeWidth = 1f)
-            // Y labels
-            drawIntoCanvas { canvas ->
-                val paint = android.graphics.Paint().apply { color = Muted.toArgb(); textSize = 24f }
-                val maxVal = colorForm.series.flatMap { it.data }.maxOrNull() ?: 1
-                canvas.nativeCanvas.drawText("0", 4f, padding + plotH + 8f, paint)
-                canvas.nativeCanvas.drawText((maxVal / 2).toString(), 4f, padding + plotH / 2 + 8f, paint)
-                canvas.nativeCanvas.drawText(maxVal.toString(), 4f, padding + 8f, paint)
-            }
-
-            colorForm.series.forEach { s ->
-                val color = Color(AndroidColor.parseColor(s.color))
-                val path = androidx.compose.ui.graphics.Path()
-                val dashEffect = if (s.dash) PathEffect.dashPathEffect(floatArrayOf(10f, 5f), 0f) else null
-                val stroke = Stroke(width = 2f, pathEffect = dashEffect)
-                var first = true
-                s.data.forEachIndexed { i, y ->
-                    val x = padding + (i.toFloat() / (n - 1)) * plotW
-                    val maxVal = colorForm.series.flatMap { it.data }.maxOrNull() ?: 1
-                    val py = padding + plotH - (y.toFloat() / maxVal) * plotH
-                    if (first) { path.moveTo(x, py); first = false }
-                    else path.lineTo(x, py)
-                }
-                drawPath(path, color, style = stroke)
-            }
-        }
     }
 }
 
