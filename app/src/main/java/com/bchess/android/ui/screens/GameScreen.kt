@@ -202,7 +202,8 @@ fun GameScreen(
                 theme = boardTheme,
                 pieceSet = pieceSet,
                 showMoveIndicators = moveIndicators,
-                showCoordinates = showCoordinates
+                showCoordinates = showCoordinates,
+                premoves = ui.premoves
             )
         }
 

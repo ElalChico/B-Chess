@@ -10,7 +10,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
@@ -59,6 +63,13 @@ private val DarkDark = Color(0xFF5D6775)
 private val GoldHl = Color(0xFFC9B15A)
 private val GreenDot = Color(0xFF3DDC97)
 private val RedKing = Color(0xFFFF6B6B)
+
+/**
+ * Fracción de casilla que se "levanta" el fantasma de la pieza arrastrada por
+ * encima del dedo. Con esto la pieza queda visible mientras el usuario arrastra
+ * (antes tapaba el propio dedo) sin alejarla demasiado de la casilla real.
+ */
+private const val DRAG_LIFT_FRACTION = 0.3f
 
 /** Cache de IDs de drawables para los conjuntos ps_*: getIdentifier es muy caro
  *  y se ejecuta en cada recomposición de cada casilla (jank/"glitch" en pantalla). */
@@ -119,14 +130,22 @@ internal fun displayToSquare(row: Int, col: Int, perspective: ChessColor): Int =
  * GESTOS:
  * - Toque simple (tocar pieza -> tocar casilla): lo gestiona el `clickable` de
  *   cada `BoardSquare` (uno por casilla).
- * - Arrastre libre de piezas: lo gestiona `detectDragGestures` en el
+ * - Arrastre libre de piezas: lo gestiona un `awaitEachGesture` en el
  *   `pointerInput` del `Layout` (el contenedor padre), que dibuja el fantasma
- *   de la pieza bajo el dedo y emite el destino al soltar.
+ *   de la pieza (ligeramente levantado sobre el dedo), resalta la casilla de
+ *   destino y emite la jugada al soltar usando la posición EXACTA del dedo
+ *   levantado.
  *
  * IMPORTANTE: el arrastre y el toque NO pueden vivir en el mismo `pointerInput`
  * porque `detectTapGestures` usa `awaitEachGesture` (bucle infinito) y nunca
- * deja pasar el control al `detectDragGestures` que leiguiese despues. Por eso
- * viven en nodos distintos: el `clickable` en la casilla y el drag en el Layout.
+ * deja pasar el control al detector de arrastre. Por eso viven en nodos
+ * distintos: el `clickable` en la casilla y el arrastre en el Layout.
+ *
+ * También IMPORTANTE: el `pointerInput` del arrastre NO se reinicia con cada
+ * jugada del motor. Si se usara `snapshot` como clave, la cancelación de la
+ * corrutina no llamaría a `onDragCancel` y la casilla de origen quedaría sin
+ * dibujar (la pieza "desaparece" mientras piensa Stockfish). Por eso se usa
+ * `rememberUpdatedState` para leer el estado actual dentro de los callbacks.
  */
 @Composable
 fun ChessBoard(
@@ -139,65 +158,161 @@ fun ChessBoard(
     pieceSet: PieceSet = PieceSet.DEFAULT,
     showMoveIndicators: Boolean = true,
     showCoordinates: Boolean = true,
-    interactionEnabled: Boolean = true
+    interactionEnabled: Boolean = true,
+    premoves: List<Pair<Int, Int>> = emptyList()
 ) {
+    // Estado del arrastre. Se limpia SIEMPRE al terminar/cancelar el gesto y
+    // también cuando la pieza arrastrada desaparece del tablero. Antes el
+    // `pointerInput` se reiniciaba con cada jugada del motor: la cancelación de
+    // la corrutina no llamaba a `onDragCancel` y dejaba `dragSquare` con un
+    // valor, con lo que la casilla de origen dejaba de dibujarse (pieza
+    // "desaparecida" cuando tocaba mover a Stockfish).
     var dragSquare by remember { mutableStateOf<Int?>(null) }
     var dragPosition by remember { mutableStateOf<Offset?>(null) }
+    // Casilla bajo el fantasma: es la que se resalta y la que recibe la jugada.
+    var dragTargetSquare by remember { mutableStateOf<Int?>(null) }
+
+    // Valores actualizados: se leen dentro de los callbacks sin depender de las
+    // claves del pointerInput (evita closures viejos y gestos cancelados).
+    val currentSnapshot by rememberUpdatedState(snapshot)
+    val currentOnSquareTap by rememberUpdatedState(onSquareTap)
+
+    fun clearDrag() {
+        dragSquare = null
+        dragPosition = null
+        dragTargetSquare = null
+    }
+
+    // El detector se reinicia si cambia `perspective` o `interactionEnabled`
+    // (claves del pointerInput/LaunchedEffect); al reiniciarse la corrutina del
+    // gesto se cancela SIN avisar, así que limpiamos aquí para no dejar la
+    // casilla de origen oculta. En el primer compose no hay arrastre: es un no-op.
+    LaunchedEffect(interactionEnabled, perspective) {
+        clearDrag()
+    }
 
     Layout(
         modifier = modifier
             .background(theme.boardBackground)
             .then(
                 if (interactionEnabled) {
-                    Modifier.pointerInput(perspective, snapshot) {
+                    Modifier.pointerInput(perspective) {
                         // Arrastre libre de piezas. Los toques simples los cubre el
                         // `clickable` de cada casilla (BoardSquare).
-                        detectDragGestures(
-                            onDragStart = { pos ->
-                                val cell = size.width / 8f
-                                val row = (pos.y / cell).toInt().coerceIn(0, 7)
-                                val col = (pos.x / cell).toInt().coerceIn(0, 7)
-                                val sq = displayToSquare(row, col, perspective)
-                                val piece = snapshot.board.getOrNull(sq)
-                                if (piece != null && piece.color == perspective) {
-                                    dragSquare = sq
-                                    dragPosition = pos
-                                    // Selecciona la pieza origen (feedback visual + prepara la jugada)
-                                    onSquareTap(sq)
-                                }
-                            },
-                            onDrag = { change, _ ->
-                                // Solo seguir el arrastre si empezó en una pieza propia
-                                if (dragSquare != null) dragPosition = change.position
-                            },
-                            onDragEnd = {
-                                val from = dragSquare
-                                val target = dragPosition
-                                if (from != null && target != null) {
-                                    val row = (target.y / (size.width / 8f)).toInt().coerceIn(0, 7)
-                                    val col = (target.x / (size.width / 8f)).toInt().coerceIn(0, 7)
-                                    val to = displayToSquare(row, col, perspective)
-                                    // Emitir el destino del arrastre (from ya se seleccionó en onDragStart).
-                                    if (to != from) onSquareTap(to)
-                                }
-                                dragSquare = null
-                                dragPosition = null
-                            },
-                            onDragCancel = {
-                                dragSquare = null
-                                dragPosition = null
+                        //
+                        // Notas importantes:
+                        // - El `snapshot` NO es clave del pointerInput: si lo fuera,
+                        //   cada jugada del motor reiniciaría el gesto y cancelaría
+                        //   la corrutina sin llamar a `onDragCancel`, dejando el
+                        //   tablero con la pieza de origen oculta (el bug de la pieza
+                        //   que desaparece). La posición actual se lee con
+                        //   `currentSnapshot`/`currentOnSquareTap` (sin closures
+                        //   viejos y sin reiniciar el gesto).
+                        // - El destino se calcula con la posición del dedo al
+                        //   levantarse, no con el último MOVE: en un arrastre rápido
+                        //   la última muestra puede estar media casilla atrás y la
+                        //   pieza "saltaba" a otra casilla.
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val cell = size.width / 8f
+                            val lift = cell * DRAG_LIFT_FRACTION
+                            val from = displayToSquare(
+                                (down.position.y / cell).toInt().coerceIn(0, 7),
+                                (down.position.x / cell).toInt().coerceIn(0, 7),
+                                perspective
+                            )
+                            val piece = currentSnapshot.board.getOrNull(from)
+                            // Solo se arrastran piezas propias; el resto de gestos no
+                            // se consumen y el clickable de la casilla sigue operativo.
+                            if (piece == null || piece.color != perspective) return@awaitEachGesture
+                            // Un toque simple no debe iniciar un arrastre: esperamos
+                            // el touch slop. Si el movimiento no llega, el toque lo
+                            // resuelve el `clickable` de la casilla.
+                            val slop = awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                                change.consume()
                             }
-                        )
+                            if (slop == null) return@awaitEachGesture
+                            val start = slop.position
+
+                            dragSquare = from
+                            dragPosition = Offset(start.x, start.y - lift)
+                            dragTargetSquare = from
+                            // Selecciona la pieza origen (feedback visual + prepara la jugada)
+                            currentOnSquareTap(from)
+
+                            var finishSquare: Int? = null
+                            var missed = 0
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                                if (change == null) {
+                                    if (++missed > 3) break
+                                    continue
+                                }
+                                missed = 0
+                                val point = change.position
+                                val ghostCenter = Offset(point.x, point.y - lift)
+                                dragPosition = ghostCenter
+                                dragTargetSquare = displayToSquare(
+                                    (ghostCenter.y / cell).toInt().coerceIn(0, 7),
+                                    (ghostCenter.x / cell).toInt().coerceIn(0, 7),
+                                    perspective
+                                )
+                                // changedToUp() no existe como miembro en esta versión
+                                // de Compose: se comprueba con pressed/previousPressed
+                                // (y ANTES de consumir, por si otra casilla ya lo hizo).
+                                if (!change.pressed && change.previousPressed) {
+                                    finishSquare = dragTargetSquare
+                                    change.consume()
+                                    break
+                                }
+                                if (change.isConsumed) break // gesto interrumpido por otro
+                                // Si la pieza arrastrada desaparece del tablero (por
+                                // ejemplo, Stockfish la captura) se cancela el gesto y
+                                // se limpia el estado para no dejar la casilla de origen
+                                // dibujada como vacía.
+                                val now = currentSnapshot.board.getOrNull(from)
+                                if (now == null || now.color != perspective) break
+                                change.consume()
+                            }
+                            val to = finishSquare
+                            if (to != null && to != from) currentOnSquareTap(to)
+                            clearDrag()
+                        }
                     }
                 } else Modifier
             ),
         content = {
+            // Vista previa de los premoves: aplica la cola sobre una copia del
+            // tablero SOLO para dibujar. La lógica (selección, destinos, arrastre)
+            // sigue usando el tablero real del motor, así que un premove que el
+            // motor invalide simplemente desaparece del preview al repintar.
+            val premoveBoard = remember(premoves, snapshot) {
+                if (premoves.isEmpty()) snapshot.board
+                else {
+                    val board = snapshot.board.copyOf()
+                    for ((from, to) in premoves) {
+                        if (from !in 0..63 || to !in 0..63) continue
+                        val p = board[from] ?: continue
+                        board[from] = null
+                        board[to] = p
+                    }
+                    board
+                }
+            }
+            val premoveSquares = remember(premoves, snapshot) {
+                premoves.mapNotNull { (_, to) ->
+                    if (to !in 0..63) return@mapNotNull null
+                    if (premoveBoard[to] != snapshot.board[to]) to else null
+                }.toSet()
+            }
             for (row in 0 until 8) {
                 for (col in 0 until 8) {
                     val sq = displayToSquare(row, col, perspective)
                     BoardSquare(
                         index = sq,
-                        piece = snapshot.board.getOrNull(sq),
+                        // Durante un arrastre la pieza origen no se dibuja (la sigue
+                        // el fantasma); los premoves se pintan sobre una copia.
+                        piece = if (dragSquare == sq) null else premoveBoard.getOrNull(sq),
                         isLight = (row + col) % 2 == 0,
                         theme = theme,
                         pieceSet = pieceSet,
@@ -206,12 +321,13 @@ fun ChessBoard(
                         displayCol = col,
                         selected = selection.from == sq,
                         legalTarget = showMoveIndicators && selection.legalTargets.contains(sq),
+                        dragTarget = dragTargetSquare == sq,
+                        premoveHighlight = sq in premoveSquares,
                         lastMoveSq = selection.lastMove?.let { it.first == sq || it.second == sq } == true,
                         checkKing = selection.checkKingSquare == sq,
                         errorSq = selection.errorSquare == sq,
                         onSquareTap = if (interactionEnabled) onSquareTap else { _ -> },
-                        interactionEnabled = interactionEnabled,
-                        dragOrigin = dragSquare == sq
+                        interactionEnabled = interactionEnabled
                     )
                 }
             }
@@ -288,20 +404,21 @@ private fun BoardSquare(
     displayCol: Int,
     selected: Boolean,
     legalTarget: Boolean,
+    dragTarget: Boolean,
+    premoveHighlight: Boolean,
     lastMoveSq: Boolean,
     checkKing: Boolean,
     errorSq: Boolean,
     onSquareTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    interactionEnabled: Boolean = true,
-    dragOrigin: Boolean = false
+    interactionEnabled: Boolean = true
 ) {
     val base = if (isLight) theme.lightSquare else theme.darkSquare
     BoxWithConstraints(
         modifier = modifier
             .background(base)
             // Toque simple: tocar pieza -> tocar casilla.
-            // El arrastre lo gestiona el `detectDragGestures` del Layout padre.
+            // El arrastre lo gestiona el pointerInput del Layout padre.
             // En tableros de vista previa se desactiva para no capturar gestos.
             .clickable(enabled = interactionEnabled) { onSquareTap(index) },
         contentAlignment = Alignment.Center
@@ -313,6 +430,17 @@ private fun BoardSquare(
             if (selected) drawRect(color = GoldHl.copy(alpha = 0.45f), size = size)
             if (checkKing) drawCircle(color = RedKing.copy(alpha = 0.55f), radius = size.minDimension / 2.4f, center = Offset(size.width / 2f, size.height / 2f))
             if (errorSq) drawRect(color = RedKing.copy(alpha = 0.55f), size = size)
+            if (dragTarget) {
+                // Casilla bajo el fantasma: es EXACTAMENTE la que recibirá la jugada.
+                drawRect(color = GoldHl.copy(alpha = 0.28f), size = size)
+                drawRect(color = GoldHl.copy(alpha = 0.95f), size = size, style = Stroke(width = 2.dp.toPx()))
+            }
+            if (premoveHighlight) {
+                // Pieza movida por un premove encolado: se muestra en verde hasta
+                // que Stockfish juegue y la jugada se aplique de verdad.
+                drawRect(color = GreenDot.copy(alpha = 0.26f), size = size)
+                drawRect(color = GreenDot.copy(alpha = 0.9f), size = size, style = Stroke(width = 2.dp.toPx()))
+            }
             if (legalTarget) {
                 if (piece != null) {
                     // Captura: anillo dorado alrededor
@@ -351,7 +479,7 @@ private fun BoardSquare(
                 }
             }
         }
-        piece?.takeIf { !dragOrigin }?.let {
+        piece?.let {
             if (pieceSet == PieceSet.LICHESS || pieceSet.resKey != null) {
                 Image(
                     painter = painterResource(id = pieceResource(ctx, it, pieceSet)),

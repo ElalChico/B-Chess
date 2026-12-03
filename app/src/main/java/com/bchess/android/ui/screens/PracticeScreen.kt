@@ -645,7 +645,8 @@ fun PracticeScreen(
                             pieceSet = pieceSet,
                             showCoordinates = showCoordinates,
                             playerColor = playerColor,
-                            moveIndicators = moveIndicators
+                            moveIndicators = moveIndicators,
+                            premoves = premoves
                         )
                         PracticeClockCard(
                             name = playerName.ifBlank { "Tú" },
@@ -697,7 +698,8 @@ fun PracticeScreen(
                         pieceSet = pieceSet,
                         showCoordinates = showCoordinates,
                         playerColor = playerColor,
-                        moveIndicators = moveIndicators
+                        moveIndicators = moveIndicators,
+                        premoves = premoves
                     )
                     PracticeClockCard(
                         name = playerName.ifBlank { "Tú" },
@@ -1384,7 +1386,8 @@ private fun PracticeBoard(
     showCoordinates: Boolean,
     playerColor: ChessColor?,
     moveIndicators: Boolean,
-    highlightLastMove: Boolean = false
+    highlightLastMove: Boolean = false,
+    premoves: List<Pair<Int, Int>> = emptyList()
 ) {
     val perspective = playerColor ?: ChessColor.WHITE
     BoxWithConstraints(modifier.clickable { onClearSelection() }, contentAlignment = Alignment.Center) {
@@ -1397,7 +1400,8 @@ private fun PracticeBoard(
             theme = boardTheme,
             pieceSet = pieceSet,
             showMoveIndicators = moveIndicators,
-            showCoordinates = showCoordinates
+            showCoordinates = showCoordinates,
+            premoves = premoves
         )
     }
 }
