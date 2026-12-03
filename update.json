@@ -3,30 +3,30 @@
   "version": "1.0.94",
   "apkUrl": "https://github.com/ElalChico/B-Chess/releases/download/v1.0.94/B-Chess-1.0.94.apk",
   "size": 59273960,
-  "sha256": "41fe5d59cc0f7b93db0a5f9ffe33f5e47897db99e4d8842e3ce5524b193ff53c",
+  "sha256": "63c38c34a92805d007beee8f0524b0256f65899514db87cf579a1da2a0a85345",
   "abiApks": {
     "arm64-v8a": {
       "url": "https://github.com/ElalChico/B-Chess/releases/download/v1.0.94/B-Chess-1.0.94-arm64-v8a.apk",
-      "size": 59273960,
-      "sha256": "3f59730600b2e5e7d5c7a6b2cdd03f6f79028aff68a4f1c8e54590285ec7972b"
+      "size": 27454808,
+      "sha256": "bcdf0e0b9a8a5a968c8575e58f845f269221de90135aac588d35ea84adbc2346"
     },
     "armeabi-v7a": {
       "url": "https://github.com/ElalChico/B-Chess/releases/download/v1.0.94/B-Chess-1.0.94-armeabi-v7a.apk",
-      "size": 59273960,
-      "sha256": "1d658adc94e38761a933027e98f99af7134a559de3e3c03e71f864b379f615d2"
+      "size": 22487788,
+      "sha256": "a619c2cc4099fea5daf5a31eda94eb169f9b5b03fcb6f4d74563aefcb7196895"
     },
     "x86": {
       "url": "https://github.com/ElalChico/B-Chess/releases/download/v1.0.94/B-Chess-1.0.94-x86.apk",
-      "size": 59273960,
-      "sha256": "a499b2329312f8ac07413a893e427d9531445a73a7adc738cdf3a39ec8037dce"
+      "size": 28250828,
+      "sha256": "3e61023f1ecfd39396d6a2502876a8e769f349eb95eda8dccfe7ec7ae494ac5a"
     },
     "x86_64": {
       "url": "https://github.com/ElalChico/B-Chess/releases/download/v1.0.94/B-Chess-1.0.94-x86_64.apk",
-      "size": 59273960,
-      "sha256": "daf3f4b7eae7a43bf02a5c833027377a315f9680fc781b26cc1b2b25512664a0"
+      "size": 28733658,
+      "sha256": "691a08ce0fae9b8ac9dc10eeec111a142f5379501a3027480102789694491739"
     }
   },
   "notes": "B-Chess 1.0.94: actualizacion publicada automaticamente.",
   "prerelease": false,
-  "publishedAt": "2026-12-03T20:32:52Z"
+  "publishedAt": "2026-12-03T21:12:39Z"
 }
