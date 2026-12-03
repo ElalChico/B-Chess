@@ -13,8 +13,11 @@ class ThemeSettingsTest {
     }
 
     @Test
-    fun pieceSetDefaultsToLichess() {
-        assertEquals(PieceSet.LICHESS, PieceSet.DEFAULT)
+    fun pieceSetDefaultsToLichessClassic() {
+        // El default se cambió de LICHESS ("Vector", glitcheado) a CBURNETT
+        // ("Lichess · Clásico") en dadbd58; el test quedó desactualizado.
+        assertEquals(PieceSet.CBURNETT, PieceSet.DEFAULT)
+        assertEquals("Lichess · Clásico", PieceSet.DEFAULT.labelEs)
     }
 
     @Test
