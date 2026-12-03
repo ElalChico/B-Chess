@@ -8,9 +8,23 @@ on:
       version:
         description: 'Version a compilar (ej. 1.0.4)'
         required: true
+      minify:
+        description: 'Compilar con R8 (APK mas ligero). false = release oficial'
+        type: boolean
+        default: false
+      tag:
+        description: 'Tag de la release donde subir los assets (vacio = v<version>)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
+
+env:
+  # Minificacion R8 para las releases oficiales. "false" hasta validar el APK
+  # con R8 en un dispositivo real; luego se cambia a "true" y el APK baja de
+  # ~26 MB a ~16 MB por arquitectura.
+  MINIFY_OFFICIAL: 'false'
 
 jobs:
   build:
@@ -83,16 +97,25 @@ jobs:
           set -e
           chmod +x gradlew
           version="${GITHUB_REF_NAME#v}"
+          minify="$MINIFY_OFFICIAL"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             version="${{ inputs.version }}"
+            minify="${{ inputs.minify }}"
           fi
           if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Release tag must use semantic versioning, for example v1.0.1." >&2
             exit 1
           fi
+          # Sufijo para los builds de prueba con R8: no se confunden con los
+          # APK oficiales y se pueden subir a una release en borrador.
+          suffix=""
+          if [ "$minify" = "true" ]; then
+            suffix="-r8"
+            echo "Compilando con R8 (minificacion activada)"
+          fi
           # Genera el APK universal y los 4 APKs por ABI (monoliticos e
           # instalables por separado, con la misma firma y el mismo versionCode).
-          ./gradlew :app:assembleRelease -PbchessVersion="$version"
+          ./gradlew :app:assembleRelease -PbchessVersion="$version" -PbchessMinify="$minify"
           mkdir -p release-assets
           # Con product flavors, Gradle deja cada APK en
           # app/build/outputs/apk/<flavor>/release/app-<flavor>-release.apk
@@ -107,11 +130,11 @@ jobs:
             fi
             cp "$src" "release-assets/${target_name}"
           }
-          copy_apk universal "B-Chess-${version}.apk"
-          copy_apk arm64_v8a "B-Chess-${version}-arm64-v8a.apk"
-          copy_apk armeabi_v7a "B-Chess-${version}-armeabi-v7a.apk"
-          copy_apk x86 "B-Chess-${version}-x86.apk"
-          copy_apk x86_64 "B-Chess-${version}-x86_64.apk"
+          copy_apk universal "B-Chess-${version}${suffix}.apk"
+          copy_apk arm64_v8a "B-Chess-${version}${suffix}-arm64-v8a.apk"
+          copy_apk armeabi_v7a "B-Chess-${version}${suffix}-armeabi-v7a.apk"
+          copy_apk x86 "B-Chess-${version}${suffix}-x86.apk"
+          copy_apk x86_64 "B-Chess-${version}${suffix}-x86_64.apk"
           ls -la release-assets
 
       - name: Include Stockfish corresponding source
@@ -134,8 +157,10 @@ jobs:
 
       # Publica el manifiesto estatico que lee la app (sin cuota de API).
       # Se escribe en main porque GitHub Pages sirve desde la raiz de main.
+      # Nunca se publica para una prerelease: el manifiesto solo debe apuntar
+      # a APKs ya validados.
       - name: Publish update manifest to GitHub Pages
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' && !github.event.release.prerelease
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -205,7 +230,15 @@ jobs:
         run: |
           set -e
           version="${{ inputs.version }}"
-          gh release upload "v${version}" \
+          # Tag destino: por defecto v<version>, pero se puede apuntar a una
+          # release en borrador (builds de prueba con R8) para no tocar la
+          # release oficial.
+          target="v${version}"
+          if [ -n "${{ inputs.tag }}" ]; then
+            target="${{ inputs.tag }}"
+          fi
+          echo "Subiendo assets a ${target}"
+          gh release upload "$target" \
             release-assets/B-Chess-*.apk \
             release-assets/Stockfish-sf_19-source.tar.gz \
             --clobber --repo "$GITHUB_REPOSITORY"
