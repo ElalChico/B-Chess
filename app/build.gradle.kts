@@ -161,9 +161,10 @@ dependencies {
     implementation("com.google.firebase:firebase-database-ktx")
 
     // CameraX para QR de emparejamiento (offline, sin Play Services)
+    implementation("androidx.camera:camera-core:1.3.3")
+    implementation("androidx.camera:camera-camera2:1.3.3")   // implementación interna requerida
     implementation("androidx.camera:camera-lifecycle:1.3.3")
     implementation("androidx.camera:camera-view:1.1.0")
-    implementation("androidx.camera:camera-core:1.3.3")
     implementation("androidx.camera:camera-video:1.3.3")
 
     // ZXing core para decodificación QR (licencia Apache 2.0, sin dependencias extra)
