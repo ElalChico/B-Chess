@@ -189,6 +189,18 @@ class BluetoothClassicManager(
     fun isBluetoothOn(): Boolean = try { adapter()?.isEnabled == true } catch (_: SecurityException) { false }
     fun isAvailable(): Boolean = adapter() != null
 
+    /**
+     * Nombre Bluetooth que verá el invitado al buscar este móvil.
+     * El QR debe llevar exactamente este nombre: si el sistema no permite
+     * renombrar el adaptador, el nombre que anunciamos no es el del jugador
+     * y la búsqueda por nombre fallaría.
+     */
+    fun visibleDeviceName(): String = try {
+        bluetoothManager.adapter?.name?.trim().orEmpty()
+    } catch (_: SecurityException) {
+        ""
+    }
+
     fun setVisibleDeviceName(name: String): Boolean {
         return try {
             val bluetoothAdapter = bluetoothManager.adapter ?: run {
@@ -480,6 +492,7 @@ fun isBluetoothPermissionGranted(context: Context): Boolean {
     return if (Build.VERSION.SDK_INT >= 31) {
         context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
                         && context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_SCAN) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        && context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_ADVERTISE) == android.content.pm.PackageManager.PERMISSION_GRANTED
     } else {
         // Sin permiso de ubicación: BLUETOOTH/BLUETOOTH_ADMIN se conceden en la instalación
         true
@@ -488,7 +501,13 @@ fun isBluetoothPermissionGranted(context: Context): Boolean {
 
 fun requiredPermissions(): Array<String> {
     return if (Build.VERSION.SDK_INT >= 31) {
-        arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.BLUETOOTH_SCAN)
+        arrayOf(
+            android.Manifest.permission.BLUETOOTH_CONNECT,
+            android.Manifest.permission.BLUETOOTH_SCAN,
+            // Sin este permiso el anfitrión no puede hacerse descubrible y el
+            // invitado nunca lo encuentra al escanear el QR.
+            android.Manifest.permission.BLUETOOTH_ADVERTISE
+        )
     } else {
         // Sin GPS: en Android <= 11 no se piden permisos en tiempo de ejecución
         arrayOf()

@@ -405,7 +405,8 @@ class MainActivity : ComponentActivity() {
                     onBack = { vm.disconnect(); screen = Screen.HOME },
                     onCancel = { vm.disconnect(); screen = Screen.HOME },  // Cancelar conexión/escaneo
                     remoteProfile = remoteProfile,
-                    onViewRivalProfile = { rivalProfileFromScreen = Screen.CONNECT; screen = Screen.RIVAL_PROFILE }
+                    onViewRivalProfile = { rivalProfileFromScreen = Screen.CONNECT; screen = Screen.RIVAL_PROFILE },
+                    btVisibleName = { vm.bluetooth.visibleDeviceName() }
                 )
 
                 Screen.INTERNET -> InternetMatchScreen(

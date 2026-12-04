@@ -74,7 +74,10 @@ fun ConnectionFlowScreen(
     onBack: () -> Unit,
     onCancel: () -> Unit = {},  // Nuevo: cancelar conexión/escaneo
     remoteProfile: RemoteProfile? = null,
-    onViewRivalProfile: () -> Unit = {}
+    onViewRivalProfile: () -> Unit = {},
+    // Nombre Bluetooth que anuncia este móvil ahora mismo. El QR lo lleva
+    // para que el invitado encuentre exactamente lo que ve en la búsqueda.
+    btVisibleName: () -> String = { "" }
 ) {
     val appDevices = devices.filter { it.isChessX }.sortedByDescending { it.rssi }
     val otherDevices = devices.filterNot { it.isChessX }.sortedByDescending { it.rssi }
@@ -255,9 +258,12 @@ fun ConnectionFlowScreen(
             OutlinedButton(
                 onClick = {
                     onListen()
+                    // Se usa el nombre realmente anunciado por el adaptador
+                    // (puede ser distinto del perfil si Android no permite
+                    // renombrarlo). Así el invitado siempre lo encuentra.
                     qrPayload = QrPayload(
                         transport = QrTransport.BT,
-                        name = playerName.ifBlank { "B-Chess" }
+                        name = btVisibleName().ifBlank { playerName.ifBlank { "B-Chess" } }
                     )
                 },
                 modifier = Modifier.fillMaxWidth().height(46.dp),
