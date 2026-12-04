@@ -2,6 +2,9 @@ import java.util.Properties
 import java.io.File
 
 plugins {
+    // KSP para Room (compilación ágil de procesamiento de símbolos)
+    id("com.google.devtools.ksp") version "2.0.21-1.0.28"
+
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -46,41 +49,11 @@ android {
         versionCode = bchessVersionCode.toInt()
         versionName = bchessVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // OJO: aquí NO se declara ndk.abiFilters. En AGP los filtros del
-        // defaultConfig se UNEN con los de cada flavor, así que declararlos
-        // aquí metía las 4 ABIs en todos los APK y los flavors por ABI
-        // salían del mismo tamaño que el universal. Cada flavor declara sus
-        // propias ABIs (más abajo) y así son excluyentes.
-    }
-
-    // Una dimensión "abi": cada flavor es un APK MONOLÍTICO e instalable por
-    // sí mismo (no son splits, que necesitarían el APK base). Todos comparten
-    // applicationId, versionCode y firma, así que son actualizaciones válidas
-    // entre sí y se pueden instalar directamente con el PackageInstaller.
-    flavorDimensions += "abi"
-    productFlavors {
-        create("universal") {
-            dimension = "abi"
-            ndk {
-                abiFilters.clear()
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-            }
-        }
-        create("arm64_v8a") {
-            dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += listOf("arm64-v8a") }
-        }
-        create("armeabi_v7a") {
-            dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += listOf("armeabi-v7a") }
-        }
-        create("x86") {
-            dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += listOf("x86") }
-        }
-        create("x86_64") {
-            dimension = "abi"
-            ndk { abiFilters.clear(); abiFilters += listOf("x86_64") }
+        ndk {
+            // APK UNIVERSAL: lleva las 4 ABIs, así que se puede instalar en
+            // cualquier dispositivo Android (arm64, armv7, x86 y x86_64).
+            // Es lo que se publica en cada release y lo que descarga la app.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
         }
     }
 
@@ -150,9 +123,8 @@ tasks.register("verifyBchessReleaseSigning") {
 }
 
 tasks.configureEach {
-    // Con flavors por ABI, la tarea es "pre<Flavor>ReleaseBuild" (p. ej.
-    // preArm64_v8aReleaseBuild), no "preReleaseBuild".
-    if (name.startsWith("pre") && name.endsWith("ReleaseBuild")) dependsOn("verifyBchessReleaseSigning")
+    // Sin product flavors, la tarea previa al release es "preReleaseBuild".
+    if (name == "preReleaseBuild") dependsOn("verifyBchessReleaseSigning")
 }
 
 dependencies {
@@ -187,6 +159,22 @@ dependencies {
     // Firebase Realtime Database (solo señalización: SDP/ICE; una vez conectado, queda fuera de la partida)
     implementation(platform("com.google.firebase:firebase-bom:33.1.2"))
     implementation("com.google.firebase:firebase-database-ktx")
+
+    // CameraX para QR de emparejamiento (offline, sin Play Services)
+    implementation("androidx.camera:camera-lifecycle:1.3.3")
+    implementation("androidx.camera:camera-view:1.1.0")
+    implementation("androidx.camera:camera-core:1.3.3")
+    implementation("androidx.camera:camera-video:1.3.3")
+
+    // ZXing core para decodificación QR (licencia Apache 2.0, sin dependencias extra)
+    implementation("com.google.zxing:core:3.5.3")
+
+    // Room (persistencia rating) + KSP (compilación Kotlin)
+    implementation("androidx.room:room-ktx:2.6.1")
+    ksp("androidx.room:room-compiler:2.6.1")
+
+    // Coroutines (ya vienen, pero explícito)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     // Local unit tests for the chess rules engine
     testImplementation("junit:junit:4.13.2")

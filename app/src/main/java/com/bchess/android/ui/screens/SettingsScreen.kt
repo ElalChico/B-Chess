@@ -702,7 +702,7 @@ private fun UpdateSection(
                         Text(result.releaseNotes, color = Muted, fontSize = 11.sp, maxLines = 3)
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(translate("Tamaño: ${result.formattedSizeFor(android.os.Build.SUPPORTED_ABIS.toList())}", "Size: ${result.formattedSizeFor(android.os.Build.SUPPORTED_ABIS.toList())}"), color = Muted, fontSize = 10.sp)
+                            Text(translate("Tamaño: ${result.formattedSize()}", "Size: ${result.formattedSize()}"), color = Muted, fontSize = 10.sp)
                             if (result.isPrerelease) {
                                 Text("BETA", color = Color(0xFFFF9B9B), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier
                                     .background(Color(0xFF3A2222), RoundedCornerShape(4.dp))

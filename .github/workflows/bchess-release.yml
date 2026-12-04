@@ -21,9 +21,9 @@ permissions:
   contents: write
 
 env:
-  # Minificacion R8 para las releases oficiales. "false" hasta validar el APK
-  # con R8 en un dispositivo real; luego se cambia a "true" y el APK baja de
-  # ~26 MB a ~16 MB por arquitectura.
+  # Minificacion R8 para las releases oficiales. "false" por ahora: el APK
+  # universal sin minificar pesa ~59 MB pero es el comportamiento estable de
+  # siempre. Poner "true" solo despues de validarlo en un dispositivo real.
   MINIFY_OFFICIAL: 'false'
 
 jobs:
@@ -113,28 +113,17 @@ jobs:
             suffix="-r8"
             echo "Compilando con R8 (minificacion activada)"
           fi
-          # Genera el APK universal y los 4 APKs por ABI (monoliticos e
-          # instalables por separado, con la misma firma y el mismo versionCode).
+          # Genera el APK universal (un solo archivo, compatible con cualquier
+          # dispositivo Android).
           ./gradlew :app:assembleRelease -PbchessVersion="$version" -PbchessMinify="$minify"
           mkdir -p release-assets
-          # Con product flavors, Gradle deja cada APK en
-          # app/build/outputs/apk/<flavor>/release/app-<flavor>-release.apk
-          copy_apk() {
-            flavor="$1"
-            target_name="$2"
-            src="app/build/outputs/apk/${flavor}/release/app-${flavor}-release.apk"
-            if [ ! -f "$src" ]; then
-              echo "No se encontro el APK firmado esperado: $src" >&2
-              find app/build/outputs/apk -name "*.apk" >&2 || true
-              exit 1
-            fi
-            cp "$src" "release-assets/${target_name}"
-          }
-          copy_apk universal "B-Chess-${version}${suffix}.apk"
-          copy_apk arm64_v8a "B-Chess-${version}${suffix}-arm64-v8a.apk"
-          copy_apk armeabi_v7a "B-Chess-${version}${suffix}-armeabi-v7a.apk"
-          copy_apk x86 "B-Chess-${version}${suffix}-x86.apk"
-          copy_apk x86_64 "B-Chess-${version}${suffix}-x86_64.apk"
+          src="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$src" ]; then
+            echo "No se encontro el APK firmado esperado: $src" >&2
+            find app/build/outputs/apk -name "*.apk" >&2 || true
+            exit 1
+          fi
+          cp "$src" "release-assets/B-Chess-${version}${suffix}.apk"
           ls -la release-assets
 
       - name: Include Stockfish corresponding source
@@ -168,37 +157,21 @@ jobs:
           set -e
           version="${GITHUB_REF_NAME#v}"
           published=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          # El manifiesto incluye el APK universal (para las apps instaladas que
-          # no conocen el campo abiApks) y el APK de cada ABI (mas ligero).
+          # El manifiesto apunta al APK universal de la release.
           python3 - "$version" "$published" "$GITHUB_REPOSITORY" <<'PY'
           import hashlib, json, os, sys
           version, published, repo = sys.argv[1], sys.argv[2], sys.argv[3]
           base = "https://github.com/%s/releases/download/v%s" % (repo, version)
-          cache = {}
-          def asset(name):
-              if name in cache:
-                  return cache[name]
-              path = os.path.join("release-assets", name)
-              with open(path, "rb") as f:
-                  data = f.read()
-              info = {
-                  "url": "%s/%s" % (base, name),
-                  "size": len(data),
-                  "sha256": hashlib.sha256(data).hexdigest(),
-              }
-              cache[name] = info
-              return info
-          universal = asset("B-Chess-%s.apk" % version)
+          name = "B-Chess-%s.apk" % version
+          path = os.path.join("release-assets", name)
+          with open(path, "rb") as f:
+              data = f.read()
           manifest = {
               "format": 1,
               "version": version,
-              "apkUrl": universal["url"],
-              "size": universal["size"],
-              "sha256": universal["sha256"],
-              "abiApks": {
-                  abi: asset("B-Chess-%s-%s.apk" % (version, abi))
-                  for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-              },
+              "apkUrl": "%s/%s" % (base, name),
+              "size": len(data),
+              "sha256": hashlib.sha256(data).hexdigest(),
               "notes": "B-Chess %s: actualizacion publicada automaticamente." % version,
               "prerelease": False,
               "publishedAt": published,

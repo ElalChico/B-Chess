@@ -335,30 +335,6 @@ class UpdateManager private constructor(context: Context) {
             }
         }
 
-    /**
-     * Lee el bloque "abiApks" del manifiesto:
-     *   "abiApks": { "arm64-v8a": { "url": "...", "size": 1, "sha256": "..." }, ... }
-     *
-     * Si el manifiesto no lo tiene (versiones antiguas publicadas), se devuelve
-     * un mapa vacío y la app usa el APK universal.
-     */
-    private fun parseAbiApks(obj: org.json.JSONObject?): Map<String, ApkAsset> {
-        if (obj == null) return emptyMap()
-        val out = mutableMapOf<String, ApkAsset>()
-        try {
-            for (abi in obj.keys()) {
-                val o = obj.optJSONObject(abi) ?: continue
-                val url = o.optString("url").takeIf { it.isNotBlank() } ?: continue
-                out[abi] = ApkAsset(
-                    url = url,
-                    size = o.optLong("size", 0L),
-                    sha256 = o.optString("sha256").takeIf { it.isNotBlank() }
-                )
-            }
-        } catch (_: Exception) { }
-        return out
-    }
-
     /** Convierte el JSON del manifiesto estático en un resultado de actualización. */
     private fun parseManifestJson(json: String, quiet: Boolean): Result<UpdateCheckResult>? {
         return try {
@@ -368,10 +344,6 @@ class UpdateManager private constructor(context: Context) {
             val remote = parseVersionName(versionName)
             val current = getCurrentVersion()
             val apkUrl = o.optString("apkUrl").takeIf { it.isNotBlank() }
-            // APKs por ABI (opcional): si el manifiesto los publica, cada
-            // dispositivo descarga el suyo (más ligero). Si no, se usa el
-            // universal (comportamiento de las versiones anteriores).
-            val abiApks = parseAbiApks(o.optJSONObject("abiApks"))
             val hasUpdate = remote.versionCode > current.versionCode && apkUrl != null
             val result = UpdateCheckResult(
                 hasUpdate = hasUpdate,
@@ -382,8 +354,7 @@ class UpdateManager private constructor(context: Context) {
                 apkUrl = apkUrl,
                 apkSize = o.optLong("size", 0L),
                 isPrerelease = o.optBoolean("prerelease", false),
-                sha256 = o.optString("sha256").takeIf { it.isNotBlank() },
-                abiApks = abiApks
+                sha256 = o.optString("sha256").takeIf { it.isNotBlank() }
             )
             lastCheckResult = if (hasUpdate) result else null
             if (!transferInProgress) {
@@ -542,19 +513,16 @@ class UpdateManager private constructor(context: Context) {
     }
 
     /**
-     * Descarga e instala el APK adecuado para este dispositivo.
-     *
-     * Si la release publica un APK por ABI, se descarga el de la ABI preferida
-     * del dispositivo (mucho más ligero que el universal). Si no hay APK para
-     * esa ABI, se usa el universal.
+     * Descarga e instala el APK universal de la release (el único publicado:
+     * vale para cualquier dispositivo).
      */
     suspend fun downloadAndInstall(
         result: UpdateCheckResult,
         onProgress: (Float) -> Unit = {}
     ): Result<Unit> {
-        val asset = result.assetFor(Build.SUPPORTED_ABIS.toList())
-            ?: return Result.failure(IllegalStateException("No hay APK disponible para este dispositivo"))
-        return downloadAndInstall(asset.url, onProgress, asset.size, asset.sha256)
+        val url = result.apkUrl?.takeIf { it.isNotBlank() }
+            ?: return Result.failure(IllegalStateException("La release no tiene APK disponible"))
+        return downloadAndInstall(url, onProgress, result.apkSize, result.sha256)
     }
 
     /**
@@ -959,28 +927,8 @@ data class UpdateCheckResult(
     val apkUrl: String?,
     val apkSize: Long,
     val isPrerelease: Boolean,
-    val sha256: String? = null,
-    /**
-     * APKs por ABI publicados en la release (clave = ABI, p. ej. "arm64-v8a").
-     * Si está vacío se usa el APK universal (campo apkUrl).
-     */
-    val abiApks: Map<String, ApkAsset> = emptyMap()
+    val sha256: String? = null
 ) {
-    /** APK universal (respaldo). */
-    fun universalAsset(): ApkAsset? =
-        apkUrl?.takeIf { it.isNotBlank() }?.let { ApkAsset(it, apkSize, sha256) }
-
-    /**
-     * Asset que debe descargar ESTE dispositivo: el de su ABI preferida o,
-     * si no hay, el universal.
-     */
-    fun assetFor(supportedAbis: List<String>): ApkAsset? =
-        UpdatePolicy.selectApk(supportedAbis, abiApks, universalAsset())
-
-    /** Tamaño formateado del asset que se descargaría en este dispositivo. */
-    fun formattedSizeFor(supportedAbis: List<String>): String =
-        assetFor(supportedAbis)?.let { formatBytes(it.size) } ?: formattedSize()
-
     fun formattedSize(): String = formatBytes(apkSize)
 
     private fun formatBytes(bytes: Long): String {

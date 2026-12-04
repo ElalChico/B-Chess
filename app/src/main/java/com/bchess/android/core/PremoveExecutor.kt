@@ -15,22 +15,6 @@ package com.bchess.android.core
  */
 object PremoveExecutor {
 
-    /**
-     * ¿Este toque debe CANCELAR la cola de premoves?
-     *
-     * Regla: al tocar una casilla VACÍA que no es un destino válido de la
-     * pieza seleccionada, se descarta la cola entera de premoves. Es el
-     * equivalente a "toca una casilla vacía para cancelar lo que has
-     * encolado", sin necesidad de arrastrar ninguna pieza.
-     *
-     * @param squareHasPiece true si la casilla tocada tiene alguna pieza.
-     * @param isLegalTarget true si la casilla tocada es un destino válido de
-     *        la pieza que estaba seleccionada (en ese caso el toque ENCOLA
-     *        un premove, no lo cancela).
-     */
-    fun shouldCancelQueueOnTap(squareHasPiece: Boolean, isLegalTarget: Boolean): Boolean =
-        !squareHasPiece && !isLegalTarget
-
     /** Resultado de intentar ejecutar el primer premove de la cola. */
     sealed class Outcome {
         /** No había nada que ejecutar (cola vacía o no es nuestro turno). */

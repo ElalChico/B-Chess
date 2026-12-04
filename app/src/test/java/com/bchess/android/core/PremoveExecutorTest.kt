@@ -119,36 +119,6 @@ class PremoveExecutorTest {
         assertTrue("Pieza del rival: $out", out is PremoveExecutor.Outcome.Invalid)
     }
 
-    // ---------- Cancelar la cola tocando una casilla vacía ----------
-
-    @Test
-    fun `tocar una casilla vacia cancela la cola de premoves`() {
-        assertTrue(
-            "Casilla vacía sin destino válido: debe cancelar",
-            PremoveExecutor.shouldCancelQueueOnTap(squareHasPiece = false, isLegalTarget = false)
-        )
-    }
-
-    @Test
-    fun `tocar el destino valido de una pieza encola el premove y no cancela`() {
-        assertTrue(
-            "Destino válido: NO debe cancelar",
-            !PremoveExecutor.shouldCancelQueueOnTap(squareHasPiece = false, isLegalTarget = true)
-        )
-    }
-
-    @Test
-    fun `tocar una casilla con pieza nunca cancela la cola`() {
-        assertTrue(
-            "Hay pieza en la casilla: NO debe cancelar",
-            !PremoveExecutor.shouldCancelQueueOnTap(squareHasPiece = true, isLegalTarget = false)
-        )
-        assertTrue(
-            "Hay pieza en la casilla: NO debe cancelar",
-            !PremoveExecutor.shouldCancelQueueOnTap(squareHasPiece = true, isLegalTarget = true)
-        )
-    }
-
     // ---------- Motor base ----------
 
     @Test

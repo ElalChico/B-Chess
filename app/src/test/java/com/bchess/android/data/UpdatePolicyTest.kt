@@ -1,8 +1,6 @@
 package com.bchess.android.data
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,8 +10,7 @@ import org.junit.Test
  * Comprueban lo que garantiza que las actualizaciones lleguen a TODO el mundo
  * sin depender del límite de 60 peticiones/hora por IP de la API de GitHub:
  *  - el manifiesto (sin cuota) manda y se cachea,
- *  - la API de respaldo solo se llama de vez en cuando,
- *  - cada dispositivo descarga el APK de su ABI (o el universal).
+ *  - la API de respaldo solo se llama de vez en cuando.
  */
 class UpdatePolicyTest {
 
@@ -78,59 +75,5 @@ class UpdatePolicyTest {
             }
         }
         assertTrue("No debe pasar de 2 peticiones por hora: ${attempts.size}", attempts.size <= 2)
-    }
-
-    // ---------- Elección de APK por ABI ----------
-
-    private fun asset(url: String) = ApkAsset(url, 100L, "hash")
-
-    @Test
-    fun `elige el apk de la abi preferida del dispositivo`() {
-        val abis = listOf("arm64-v8a", "armeabi-v7a")
-        val map = mapOf(
-            "arm64-v8a" to asset("u/arm64"),
-            "armeabi-v7a" to asset("u/arm")
-        )
-        assertEquals("u/arm64", UpdatePolicy.selectApk(abis, map, asset("u/universal"))?.url)
-    }
-
-    @Test
-    fun `si no hay apk para la abi se usa el universal`() {
-        val abis = listOf("x86_64")
-        val map = mapOf("arm64-v8a" to asset("u/arm64"))
-        assertEquals("u/universal", UpdatePolicy.selectApk(abis, map, asset("u/universal"))?.url)
-    }
-
-    @Test
-    fun `un dispositivo de 32 bits cae en su abi de 32 bits`() {
-        val abis = listOf("armeabi-v7a", "armeabi")
-        val map = mapOf(
-            "arm64-v8a" to asset("u/arm64"),
-            "armeabi-v7a" to asset("u/armv7")
-        )
-        assertEquals("u/armv7", UpdatePolicy.selectApk(abis, map, asset("u/universal"))?.url)
-    }
-
-    @Test
-    fun `sin mapa de abis se usa el universal`() {
-        assertEquals(
-            "u/universal",
-            UpdatePolicy.selectApk(listOf("arm64-v8a"), emptyMap(), asset("u/universal"))?.url
-        )
-    }
-
-    @Test
-    fun `sin ningun apk disponible devuelve null`() {
-        assertNull(UpdatePolicy.selectApk(listOf("arm64-v8a"), emptyMap(), null))
-    }
-
-    @Test
-    fun `una url vacia no se considera valida`() {
-        val map = mapOf("arm64-v8a" to ApkAsset("", 100L, null))
-        assertEquals(
-            "u/universal",
-            UpdatePolicy.selectApk(listOf("arm64-v8a"), map, asset("u/universal"))?.url
-        )
-        assertNull(UpdatePolicy.selectApk(listOf("arm64-v8a"), map, ApkAsset("", 0L, null)))
     }
 }

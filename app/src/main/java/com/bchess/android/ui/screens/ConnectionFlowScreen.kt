@@ -28,6 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,6 +43,10 @@ import com.bchess.android.data.BtState
 import com.bchess.android.data.DeviceRole
 import com.bchess.android.data.DiscoveredDevice
 import com.bchess.android.data.RemoteProfile
+import com.bchess.android.ui.qr.QrPayload
+import com.bchess.android.ui.qr.QrScanDialog
+import com.bchess.android.ui.qr.QrShowDialog
+import com.bchess.android.ui.qr.QrTransport
 
 private val ScreenBg = Color(0xFF101416)
 private val SurfaceColor = Color(0xFF1A2021)
@@ -67,6 +75,18 @@ fun ConnectionFlowScreen(
 ) {
     val appDevices = devices.filter { it.isChessX }.sortedByDescending { it.rssi }
     val otherDevices = devices.filterNot { it.isChessX }.sortedByDescending { it.rssi }
+    // Emparejamiento por QR: el anfitrión muestra su código y el invitado lo
+    // escanea. El QR de BT lleva el nombre del anfitrión (Android ya no
+    // permite leer la MAC propia), así que al escanear se filtra la lista.
+    var qrPayload by remember { mutableStateOf<QrPayload?>(null) }
+    var scanningQr by remember { mutableStateOf(false) }
+    var qrNameFilter by remember { mutableStateOf<String?>(null) }
+    val visibleAppDevices = qrNameFilter?.let { filter ->
+        appDevices.filter {
+            it.name.contains(filter, ignoreCase = true) ||
+                it.username?.contains(filter, ignoreCase = true) == true
+        }
+    } ?: appDevices
     val busy = state == BtState.CONNECTING
     val active = if (isHost) state == BtState.WAITING_HOST else state == BtState.SCANNING
 
@@ -206,6 +226,59 @@ fun ConnectionFlowScreen(
             )
         }
 
+        // Emparejamiento rápido por QR
+        if (isHost) {
+            OutlinedButton(
+                onClick = {
+                    onListen()
+                    qrPayload = QrPayload(
+                        transport = QrTransport.BT,
+                        name = playerName.ifBlank { "B-Chess" }
+                    )
+                },
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+            ) {
+                Text("Mostrar QR para unirse", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            OutlinedButton(
+                onClick = { scanningQr = true },
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+            ) {
+                Text("Escanear QR del anfitrión", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        // Aviso del filtro aplicado al escanear un QR
+        qrNameFilter?.let { filter ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SurfaceColor,
+                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Mostrando «$filter»",
+                        color = ScreenMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.TextButton(onClick = { qrNameFilter = null }) {
+                        Text("Ver todos", color = ScreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         // Botón CANCELAR cuando hay conexión/escaneo en progreso
         if (busy) {
             Spacer(Modifier.height(8.dp))
@@ -256,7 +329,7 @@ fun ConnectionFlowScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp)
         ) {
-            if (appDevices.isEmpty() && otherDevices.isEmpty()) {
+            if (visibleAppDevices.isEmpty() && otherDevices.isEmpty()) {
                 item {
                     Text(
                         if (isHost) "Cuando el invitado busque, su móvil aparecerá aquí."
@@ -267,9 +340,9 @@ fun ConnectionFlowScreen(
                     )
                 }
             }
-            if (appDevices.isNotEmpty()) {
+            if (visibleAppDevices.isNotEmpty()) {
                 item { Text("B-CHESS", color = ScreenAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                items(appDevices, key = { it.address }) { device ->
+                items(visibleAppDevices, key = { it.address }) { device ->
                     NearbyDeviceRow(device, isHost, onConnect)
                 }
             }
@@ -280,6 +353,38 @@ fun ConnectionFlowScreen(
                 }
             }
         }
+    }
+
+    // ===== EMPAREJAMIENTO POR QR =====
+    qrPayload?.let { payload ->
+        QrShowDialog(
+            title = "Escanea para unirte",
+            payload = payload,
+            hint = "En el otro móvil: Conexiones → Bluetooth → «Escanear QR del anfitrión».",
+            onClose = { qrPayload = null }
+        )
+    }
+    if (scanningQr) {
+        QrScanDialog(
+            onPayload = { payload ->
+                scanningQr = false
+                when (payload.transport) {
+                    QrTransport.BT -> {
+                        if (payload.macAddress.isNotEmpty()) {
+                            // MAC completa: conexión directa.
+                            onConnect(payload.macAddress)
+                        } else {
+                            // Android no permite leer la MAC propia: se filtra
+                            // la lista por el nombre del anfitrión.
+                            qrNameFilter = payload.name.ifBlank { null }
+                            if (qrNameFilter != null) onSearch()
+                        }
+                    }
+                    else -> { /* QR de otro transporte: se ignora aquí */ }
+                }
+            },
+            onClose = { scanningQr = false }
+        )
     }
 }
 

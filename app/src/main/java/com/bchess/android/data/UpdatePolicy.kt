@@ -11,8 +11,8 @@ package com.bchess.android.data
  *    cuota). La API es solo el respaldo y con un intervalo mínimo.
  *  - Minimizar el tráfico: el manifiesto se cachea y se revalida con ETag
  *    (respuestas 304 sin cuerpo).
- *  - Descargar el APK más pequeño posible para el dispositivo: se publica un
- *    APK por ABI y la app elige el suyo; si no hay, usa el universal.
+ *  - Descargar siempre el APK universal publicado en la release, que vale
+ *    para cualquier dispositivo (no hay APKs separados por ABI).
  */
 object UpdatePolicy {
 
@@ -39,35 +39,4 @@ object UpdatePolicy {
      */
     fun canCallApiFallback(nowMs: Long, lastApiAttemptMs: Long): Boolean =
         lastApiAttemptMs <= 0L || nowMs - lastApiAttemptMs >= API_MIN_INTERVAL_MS
-
-    /**
-     * Elige el APK que debe descargar el dispositivo.
-     *
-     * @param supportedAbis ABIs del dispositivo, ordenadas por preferencia
-     *        (la primera es la preferida). Típicamente: arm64-v8a, armeabi-v7a...
-     * @param abiApks APKs publicados por ABI (clave = ABI, p. ej. "arm64-v8a").
-     * @param universal APK universal (respaldo siempre disponible).
-     *
-     * Devuelve null solo si no hay ningún APK utilizable.
-     */
-    fun selectApk(
-        supportedAbis: List<String>,
-        abiApks: Map<String, ApkAsset>,
-        universal: ApkAsset?
-    ): ApkAsset? {
-        for (abi in supportedAbis) {
-            val asset = abiApks[abi]
-            if (asset != null && asset.url.isNotBlank()) return asset
-        }
-        return universal?.takeIf { it.url.isNotBlank() }
-    }
 }
-
-/**
- * Asset descargable de una release (un APK concreto con su tamaño y su hash).
- */
-data class ApkAsset(
-    val url: String,
-    val size: Long = 0L,
-    val sha256: String? = null
-)

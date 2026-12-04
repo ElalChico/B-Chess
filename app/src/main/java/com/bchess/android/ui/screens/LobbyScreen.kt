@@ -618,7 +618,7 @@ fun LobbyScreen(
 
             when (currentTab) {
                 ProfileTab.HISTORY, ProfileTab.TOURNAMENTS -> {
-                    StatsHud(visibleHistory, isTournamentTab, ratingInfo)
+                    StatsHud(visibleHistory, isTournamentTab)
                 }
                 ProfileTab.ANALYSIS -> {
                     // Análisis completo con StatsCalculator (replica Desktop)
@@ -813,7 +813,7 @@ internal fun SummaryChip(label: String, value: Int, color: Color, modifier: Modi
 }
 
 @Composable
-private fun StatsHud(records: List<GameRecord>, tournamentTab: Boolean, ratingInfo: RatingInfo) {
+private fun StatsHud(records: List<GameRecord>, tournamentTab: Boolean) {
     if (records.isEmpty()) return
     val total = records.size
     val wins = records.count { it.localWon == true }
@@ -830,12 +830,7 @@ private fun StatsHud(records: List<GameRecord>, tournamentTab: Boolean, ratingIn
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // ==== RATING (slider tipo Glicko-2) ====
-        // El rating también aparece en el historial, como en B-Chess Desktop.
-        RatingCompact(info = ratingInfo)
-        Spacer(Modifier.height(4.dp))
-        androidx.compose.material3.HorizontalDivider(color = Line)
-        Spacer(Modifier.height(4.dp))
+        // El rating NO se repite aquí: ya se muestra en la tarjeta "TU PERFIL".
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatPill("Partidas", total.toString(), Text1, Modifier.weight(1f))
             StatPill("Ganadas", wins.toString(), Green, Modifier.weight(1f))
@@ -1246,29 +1241,26 @@ private fun TournamentGroupHeader(
 /**
  * Avatar compacto de un participante del historial.
  * - Stockfish (partidas de práctica): se muestra su icono oficial.
- * - Rival humano: su foto de perfil si la tenía al jugar la partida.
- * - Jugador local: su foto de perfil.
- * Si no hay foto se muestra la inicial, como antes.
+ * - Persona: su foto de perfil si la tenía al jugar la partida.
+ * - Si no hay foto se muestra la inicial.
+ * El borde indica el color con el que jugó: azul = blancas, morado = negras.
  */
-private fun OpponentAvatar(rec: GameRecord, isLocal: Boolean, modifier: Modifier = Modifier) {
-    val isStockfish = !isLocal && (
-        rec.gameType == com.bchess.android.data.GAME_TYPE_PRACTICE ||
-            rec.opponent.equals("Stockfish", ignoreCase = true)
-        )
-    // El color del borde indica con qué color se jugó esa persona.
-    val isWhite = if (isLocal) rec.localColorWhite else !rec.localColorWhite
+private fun HistoryPlayerAvatar(
+    photo: String?,
+    name: String,
+    isWhite: Boolean,
+    isStockfish: Boolean
+) {
     val border = if (isWhite) Color(0xFF58A6FF) else Color(0xFFA371F7)
-    val photo = if (isLocal) rec.localPhotoBase64 else rec.opponentPhotoBase64
-    val name = if (isLocal) rec.playerName.ifBlank { "Tú" } else rec.opponent.ifBlank { "Rival" }
     val bmp = remember(photo, isStockfish) {
         if (isStockfish) null else decodePhoto(photo)
     }
     Box(
-        modifier = modifier
-            .size(28.dp)
+        modifier = Modifier
+            .size(32.dp)
             .clip(CircleShape)
             .background(if (isStockfish) Color(0xFF2A2412) else Color(0xFF1A212B))
-            .border(1.dp, border.copy(alpha = 0.55f), CircleShape),
+            .border(1.5.dp, border.copy(alpha = 0.75f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
         when {
@@ -1284,7 +1276,7 @@ private fun OpponentAvatar(rec: GameRecord, isLocal: Boolean, modifier: Modifier
             )
             else -> Text(
                 (name.firstOrNull() ?: '?').uppercaseChar().toString(),
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = border
             )
@@ -1300,14 +1292,21 @@ private fun HistoryItem(
     onDownload: (() -> Unit)? = null,
     onCopy: (() -> Unit)? = null
 ) {
-    // Nombre de blancas y negras según el color local
-    val (whiteName, blackName) = if (rec.localColorWhite) {
-        (rec.playerName.ifBlank { "Tú" }) to rec.opponent
-    } else {
-        rec.opponent to (rec.playerName.ifBlank { "Tú" })
-    }
+    // Quién es quién: la foto de cada lado corresponde SIEMPRE al color con el
+    // que jugó esa persona (blancas a la izquierda, negras a la derecha).
+    val localIsWhite = rec.localColorWhite
+    val localName = rec.playerName.ifBlank { "Tú" }
+    val rivalName = rec.opponent.ifBlank { "Rival" }
+    val whiteName = if (localIsWhite) localName else rivalName
+    val blackName = if (localIsWhite) rivalName else localName
+    val whitePhoto = if (localIsWhite) rec.localPhotoBase64 else rec.opponentPhotoBase64
+    val blackPhoto = if (localIsWhite) rec.opponentPhotoBase64 else rec.localPhotoBase64
+    val rivalIsStockfish = rec.gameType == com.bchess.android.data.GAME_TYPE_PRACTICE ||
+        rec.opponent.equals("Stockfish", ignoreCase = true)
+    val whiteIsStockfish = rivalIsStockfish && !localIsWhite
+    val blackIsStockfish = rivalIsStockfish && localIsWhite
 
-    // Resultado LOCAL prominente (HAS GANADO / HAS PERDIDO / TABLAS)
+    // Resultado LOCAL (colorea y etiqueta solo al jugador local)
     val localResultLabel = when (rec.localWon) {
         true -> "HAS GANADO"
         false -> "HAS PERDIDO"
@@ -1318,18 +1317,12 @@ private fun HistoryItem(
         false -> Color(0xFFFF6B6B)
         null -> Gold
     }
-
-    // Resultado con color (estilo B-Chess Desktop: Victoria / Derrota / Tablas)
-    val resultColor = when {
-        rec.localWon == true -> Green
-        rec.localWon == false -> Color(0xFFFF6B6B)
-        else -> Gold
+    val resultLabel = when (rec.localWon) {
+        true -> "Victoria"
+        false -> "Derrota"
+        null -> "Tablas"
     }
-    val resultLabel = when {
-        rec.localWon == true -> "Victoria"
-        rec.localWon == false -> "Derrota"
-        else -> "Tablas"
-    }
+    val resultColor = localResultColor
 
     // Motivo de fin
     val endReasonLabel = rec.endReason?.let { reason ->
@@ -1347,8 +1340,8 @@ private fun HistoryItem(
     }
 
     // Color con el que se jugó (chips con color, como en Desktop)
-    val sideLabel = if (rec.localColorWhite) "Blancas" else "Negras"
-    val sideColor = if (rec.localColorWhite) Color(0xFF58A6FF) else Color(0xFFA371F7)
+    val sideLabel = if (localIsWhite) "Blancas" else "Negras"
+    val sideColor = if (localIsWhite) Color(0xFF58A6FF) else Color(0xFFA371F7)
 
     val modeLabel = when (rec.gameType) {
         "practice" -> "vs IA"
@@ -1365,67 +1358,84 @@ private fun HistoryItem(
     val whiteColor = when { whiteWon -> Green; isDraw -> Gold; else -> Muted }
     val blackColor = when { blackWon -> Green; isDraw -> Gold; else -> Muted }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Card, RoundedCornerShape(10.dp))
             .border(1.dp, Line, RoundedCornerShape(10.dp))
             .clickable { onReplay() }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Avatar del rival: su foto si la tenía (P2P) o el icono de Stockfish.
-        OpponentAvatar(rec = rec, isLocal = false)
-        Spacer(Modifier.width(7.dp))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Blancas: siempre a la izquierda.
+            HistoryPlayerAvatar(
+                photo = whitePhoto,
+                name = whiteName,
+                isWhite = true,
+                isStockfish = whiteIsStockfish
+            )
+            Spacer(Modifier.width(9.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    whiteName,
-                    fontSize = 10.5.sp,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    fontWeight = if (whiteWon) FontWeight.ExtraBold else FontWeight.Medium,
-                    color = whiteColor,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    " $scoreText ",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Text1,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    blackName,
-                    fontSize = 10.5.sp,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    fontWeight = if (blackWon) FontWeight.ExtraBold else FontWeight.Medium,
-                    color = blackColor,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            // Fila 1: Resultado LOCAL prominente
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                // Resultado local en grande con icono de victoria
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
+                        whiteName,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        fontWeight = if (whiteWon) FontWeight.ExtraBold else FontWeight.Medium,
+                        color = whiteColor,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        " $scoreText ",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Text1,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        blackName,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        fontWeight = if (blackWon) FontWeight.ExtraBold else FontWeight.Medium,
+                        color = blackColor,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // Resultado, color con el que se jugó y tipo de partida
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    HistoryChip(resultLabel, resultColor)
+                    HistoryChip(sideLabel, sideColor)
+                    HistoryChip(modeLabel, Muted)
+                }
+                // Resultado LOCAL, con etiqueta explícita "TÚ" para que no se
+                // confunda con el del rival.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "TÚ",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Muted,
+                        modifier = Modifier
+                            .background(Color(0xFF1A212B), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                    Text(
                         localResultLabel,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = localResultColor
                     )
@@ -1434,69 +1444,81 @@ private fun HistoryItem(
                             imageVector = Icons.Outlined.EmojiEvents,
                             contentDescription = "Victoria",
                             tint = Green,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
-                HistoryChip(resultLabel, resultColor)
-                HistoryChip(sideLabel, sideColor)
-            }
-            // Fila 2: Motivo de fin (si existe)
-            endReasonLabel?.let { reason ->
+                // Motivo de fin (si existe)
+                endReasonLabel?.let { reason ->
+                    Text(
+                        "Fin: $reason",
+                        fontSize = 9.sp,
+                        color = Muted.copy(alpha = 0.8f),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
                 Text(
-                    "Fin: $reason",
-                    fontSize = 9.sp,
-                    color = Muted.copy(alpha = 0.8f),
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.fillMaxWidth()
+                    "${rec.dateLabel()} · ${rec.movesSan.size} jugadas",
+                    fontSize = 9.5.sp,
+                    color = Muted,
+                    maxLines = 1
                 )
             }
-            Text(
-                "${rec.dateLabel()} · ${rec.movesSan.size} jugadas · $modeLabel",
-                fontSize = 9.5.sp,
-                color = Muted,
-                maxLines = 1
+            Spacer(Modifier.width(9.dp))
+            // Negras: siempre a la derecha.
+            HistoryPlayerAvatar(
+                photo = blackPhoto,
+                name = blackName,
+                isWhite = false,
+                isStockfish = blackIsStockfish
             )
         }
-        Spacer(Modifier.width(8.dp))
-        // Avatar del jugador local.
-        OpponentAvatar(rec = rec, isLocal = true)
-        Spacer(Modifier.width(6.dp))
-        IconButton(onClick = onReplay, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Default.PlayArrow,
-                contentDescription = "Reproducir partida",
-                tint = Gold,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        onDownload?.let {
-            IconButton(onClick = it, modifier = Modifier.size(30.dp)) {
+
+        // Botones en su propia fila, bien separados y con area tactil normal.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onReplay, modifier = Modifier.size(38.dp)) {
                 Icon(
-                    imageVector = Icons.Outlined.FileDownload,
-                    contentDescription = "Descargar PGN",
-                    tint = Color(0xFF58A6FF),
-                    modifier = Modifier.size(18.dp)
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "Reproducir partida",
+                    tint = Gold,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-        }
-        onCopy?.let {
-            IconButton(onClick = it, modifier = Modifier.size(30.dp)) {
+            Spacer(Modifier.width(6.dp))
+            onDownload?.let {
+                IconButton(onClick = it, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.FileDownload,
+                        contentDescription = "Descargar PGN",
+                        tint = Color(0xFF58A6FF),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            onCopy?.let {
+                IconButton(onClick = it, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.ContentCopy,
+                        contentDescription = "Copiar PGN",
+                        tint = Color(0xFF58A6FF),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) {
                 Icon(
-                    imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = "Copiar PGN",
-                    tint = Color(0xFF58A6FF),
-                    modifier = Modifier.size(18.dp)
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Eliminar partida",
+                    tint = Color(0xFFFF9B9B),
+                    modifier = Modifier.size(20.dp)
                 )
             }
-        }
-        IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = "Eliminar partida",
-                tint = Color(0xFFFF9B9B),
-                modifier = Modifier.size(16.dp)
-            )
         }
     }
 }

@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bchess.android.core.*
 import com.bchess.android.data.*
+import com.bchess.android.data.rating.RatingRepository
 import com.bchess.android.network.ChessNetwork
 import com.bchess.android.network.TcpBridgeNetwork
 import com.bchess.android.network.WebRTCNetworkManager
@@ -58,6 +59,8 @@ data class UiGameState(
  * marshalled to Main, no crash on disconnect/timeout/parse.
  */
 class GameViewModel(private val appContext: Context) : ViewModel() {
+
+    private val ratingRepository = RatingRepository(appContext)
 
     val engine = ChessEngine()
     lateinit var bluetooth: BluetoothClassicManager
@@ -861,27 +864,6 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         }
     }
 
-    /**
-     * Cancela la cola de premoves a petición del usuario: toca una casilla
-     * vacía (sin arrastrar ninguna pieza) y se vacía todo lo encolado.
-     */
-    private fun cancelPremovesByUser() {
-        val had = _ui.value.premoves.isNotEmpty()
-        _ui.value = _ui.value.copy(
-            premoves = emptyList(),
-            selection = _ui.value.selection.copy(from = null, legalTargets = emptyList(), errorSquare = null)
-        )
-        if (!had) return
-        sound.play(SoundType.CLICK)
-        _ui.value = _ui.value.copy(lastError = "Premoves cancelados")
-        viewModelScope.launch {
-            delay(1_400)
-            if (_ui.value.lastError == "Premoves cancelados") {
-                _ui.value = _ui.value.copy(lastError = null)
-            }
-        }
-    }
-
     fun onSquareTap(sq: Int) {
         if (_ui.value.gameEnd != null || _ui.value.paused) { showError("Partida en pausa o terminada"); return }
         if (_ui.value.countdown != null) return // cuenta regresiva activa · no tocar
@@ -914,10 +896,6 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 sound.play(SoundType.ILLEGAL)
                 viewModelScope.launch { delay(700); _ui.value = _ui.value.copy(selection = _ui.value.selection.copy(errorSquare = null)) }
             }
-            // Toque en una casilla VACÍA: el usuario cancela lo encolado.
-            if (piece == null && _ui.value.premoves.isNotEmpty()) {
-                cancelPremovesByUser()
-            }
             return
         }
         // MODO PREMOVE: selecciona pieza para premove (también en tu turno).
@@ -943,15 +921,6 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         }
         if (sel.from != null) {
             _ui.value = _ui.value.copy(selection = sel.copy(from = null, legalTargets = emptyList(), errorSquare = sq))
-        }
-        // Toque en una casilla VACÍA que no es un destino válido: el usuario
-        // cancela lo que tenía encolado (sin arrastrar ninguna pieza).
-        if (PremoveExecutor.shouldCancelQueueOnTap(
-                squareHasPiece = piece != null,
-                isLegalTarget = sel.from != null && sel.legalTargets.contains(sq)
-            )
-        ) {
-            cancelPremovesByUser()
         }
     }
 
@@ -1278,6 +1247,8 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 tournamentTotalGames = tournamentTotalGames
             )
             GameHistoryStore.append(appContext, base.copy(pgn = buildPgn(base, whiteName, blackName)))
+            // --- NUEVO: registrar partida en el sistema ELO ---
+            ratingRepository.recordGame(base)
         } catch (_: Exception) { }
     }
 

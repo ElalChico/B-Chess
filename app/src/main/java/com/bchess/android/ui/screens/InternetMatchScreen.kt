@@ -49,6 +49,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.draw.clip
 import com.bchess.android.data.BtState
 import com.bchess.android.network.TcpBridgeNetwork
+import com.bchess.android.ui.qr.QrPayload
+import com.bchess.android.ui.qr.QrScanDialog
+import com.bchess.android.ui.qr.QrShowDialog
+import com.bchess.android.ui.qr.QrTransport
 
 private val ScreenBg = Color(0xFF101416)
 private val SurfaceColor = Color(0xFF1A2021)
@@ -97,6 +101,9 @@ fun InternetMatchScreen(
     var copied by remember { mutableStateOf(false) }
     var copiedLan by remember { mutableStateOf<String?>(null) }
     var showConnectionSuccess by remember { mutableStateOf(false) }
+    // Emparejamiento por QR (P2P y red local).
+    var qrPayload by remember { mutableStateOf<QrPayload?>(null) }
+    var scanningQr by remember { mutableStateOf(false) }
     val localIps = remember { TcpBridgeNetwork.localIpv4() }
     val clipboard = LocalClipboardManager.current
     val waiting = state == BtState.WAITING_HOST
@@ -238,6 +245,21 @@ fun InternetMatchScreen(
                                             fontSize = 13.sp
                                         )
                                     }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        qrPayload = QrPayload(
+                                            transport = QrTransport.P2P,
+                                            codeComplete = matchId ?: "",
+                                            codeShort = (matchId ?: "").take(6)
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                                ) {
+                                    Text("Mostrar QR", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     CircularProgressIndicator(color = ScreenAccent, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -382,6 +404,21 @@ fun InternetMatchScreen(
                                     )
                                 }
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    qrPayload = QrPayload(
+                                        transport = QrTransport.P2P,
+                                        codeComplete = matchId ?: "",
+                                        codeShort = (matchId ?: "").take(6)
+                                    )
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                            ) {
+                                Text("Mostrar QR", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
                             if (waiting) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -467,6 +504,15 @@ fun InternetMatchScreen(
                                     Text("Conectar", fontWeight = FontWeight.Bold)
                                 }
                             }
+                        }
+                        OutlinedButton(
+                            onClick = { scanningQr = true },
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+                        ) {
+                            Text("Escanear QR del anfitrión", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     if (connecting) {
                         TextButton(onClick = onCancelJoin) {
@@ -616,6 +662,22 @@ fun InternetMatchScreen(
                                     CircularProgressIndicator(color = ScreenAccent, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                     Text("Esperando al PC…", color = ScreenMuted, fontSize = 13.sp)
                                 }
+                                if (localIps.isNotEmpty()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            qrPayload = QrPayload(
+                                                transport = QrTransport.LAN,
+                                                ipAddress = localIps.first(),
+                                                port = tcpMatchId?.toIntOrNull() ?: TcpBridgeNetwork.DEFAULT_PORT
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+                                    ) {
+                                        Text("Mostrar QR de la sala", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    }
+                                }
                             }
                         }
                     }
@@ -678,6 +740,15 @@ fun InternetMatchScreen(
                                         Text("Conectar", fontWeight = FontWeight.Bold)
                                     }
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = { scanningQr = true },
+                                modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+                            ) {
+                                Text("Escanear QR de la sala", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             }
                             TextButton(onClick = { lanMode = null }) {
                                 Text("Cancelar", color = ScreenMuted, fontSize = 13.sp)
@@ -784,5 +855,46 @@ fun InternetMatchScreen(
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+
+    // ===== EMPAREJAMIENTO POR QR =====
+    qrPayload?.let { payload ->
+        QrShowDialog(
+            title = if (payload.transport == QrTransport.LAN)
+                "Escanea para unirte a la sala" else "Escanea para unirte a la partida",
+            payload = payload,
+            hint = if (payload.transport == QrTransport.LAN)
+                "En el otro dispositivo: Conexiones → Red local / PC → «Escanear QR de la sala»."
+            else
+                "En el otro móvil: Conexiones → Peer-to-Peer → «Escanear QR del anfitrión».",
+            onClose = { qrPayload = null }
+        )
+    }
+    if (scanningQr) {
+        QrScanDialog(
+            onPayload = { payload ->
+                scanningQr = false
+                when (payload.transport) {
+                    QrTransport.P2P -> {
+                        val code = payload.codeComplete.ifBlank { payload.codeShort }
+                        if (code.isNotBlank()) {
+                            tab = "web"
+                            mode = "join"
+                            joinCode = code
+                        }
+                    }
+                    QrTransport.LAN -> {
+                        if (payload.ipAddress.isNotBlank()) {
+                            tab = "lan"
+                            lanMode = "join"
+                            lanIp = payload.ipAddress
+                            lanPort = payload.port.toString()
+                        }
+                    }
+                    else -> { /* QR de Bluetooth: se usa en la pantalla de BT */ }
+                }
+            },
+            onClose = { scanningQr = false }
+        )
     }
 }
