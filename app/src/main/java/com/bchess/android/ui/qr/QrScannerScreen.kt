@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,8 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Pantalla de escaneo de QR en vivo con CameraX + ZXing (offline, sin ML Kit).
@@ -90,6 +93,7 @@ fun QrScannerScreen(
 
         val previewView = remember { PreviewView(context) }
         val executor = remember { Executors.newSingleThreadExecutor() }
+        val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
         val reader = remember {
             MultiFormatReader().apply {
                 setHints(
@@ -100,7 +104,17 @@ fun QrScannerScreen(
                 )
             }
         }
-        var scanned by remember { mutableStateOf(false) }
+        // AtomicBoolean: el analizador corre en otro hilo y no debe avisar dos veces.
+        val scanned = remember { AtomicBoolean(false) }
+        val cameraProviderRef = remember { AtomicReference<ProcessCameraProvider?>(null) }
+
+        // Al cerrar el diálogo, liberar la cámara y el hilo de análisis.
+        DisposableEffect(Unit) {
+            onDispose {
+                try { cameraProviderRef.get()?.unbindAll() } catch (_: Exception) {}
+                try { executor.shutdown() } catch (_: Exception) {}
+            }
+        }
 
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
@@ -109,6 +123,7 @@ fun QrScannerScreen(
             cameraProviderFuture.addListener({
                 try {
                     val cameraProvider = cameraProviderFuture.get()
+                    cameraProviderRef.set(cameraProvider)
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
@@ -117,13 +132,15 @@ fun QrScannerScreen(
                         .build()
                         .also { analysis ->
                             analysis.setAnalyzer(executor) { image: ImageProxy ->
-                                if (!scanned) {
+                                if (!scanned.get()) {
                                     val result = decodeQr(image, reader)
-                                    if (result != null) {
-                                        scanned = true
+                                    if (result != null && scanned.compareAndSet(false, true)) {
                                         val payload = QrPayload.parse(result)
                                         image.close()
-                                        onQrDetected(payload)
+                                        // Entregar en el hilo principal: el
+                                        // callback cambia estado de Compose y
+                                        // dispara la conexión real.
+                                        mainExecutor.execute { onQrDetected(payload) }
                                         return@setAnalyzer
                                     }
                                 }
@@ -141,7 +158,7 @@ fun QrScannerScreen(
                     Log.e("QrScanner", "Error al iniciar cámara", e)
                     lastError = "No se pudo abrir la cámara: ${e.message}"
                 }
-            }, ContextCompat.getMainExecutor(context))
+            }, mainExecutor)
         }
 
         if (lastError.isNotEmpty()) {

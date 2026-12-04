@@ -148,7 +148,7 @@ object QrCodec {
 
     fun decode(value: String): String {
         if (!value.contains('%')) return value
-        val bytes = ArrayList<Byte>()
+        val out = java.io.ByteArrayOutputStream()
         var i = 0
         while (i < value.length) {
             val ch = value[i]
@@ -156,18 +156,60 @@ object QrCodec {
                 val hex = value.substring(i + 1, i + 3)
                 val b = hex.toIntOrNull(16)
                 if (b != null) {
-                    bytes.add(b.toByte())
+                    out.write(b)
                     i += 3
                     continue
                 }
             }
-            bytes.add(ch.toString().toByteArray(Charsets.UTF_8).first())
-            i++
+            // Copiar el carácter completo (incluye emojis y acentos) en UTF-8.
+            val codePoint = value.codePointAt(i)
+            out.write(String(Character.toChars(codePoint)).toByteArray(Charsets.UTF_8))
+            i += Character.charCount(codePoint)
         }
-        return String(bytes.toByteArray(), Charsets.UTF_8)
+        return out.toString(Charsets.UTF_8.name())
     }
 }
 
 enum class QrTransport {
     BT, LAN, P2P
+}
+
+/**
+ * Acción de emparejamiento que debe ejecutar la app al leer un QR.
+ * Se calcula en una función pura para poder testearla sin Android.
+ */
+sealed interface QrPairingTarget {
+    /** Conectar directamente a esta MAC de Bluetooth. */
+    data class BtMac(val mac: String) : QrPairingTarget
+
+    /** Buscar por nombre visible y conectar cuando aparezca. */
+    data class BtName(val name: String) : QrPairingTarget
+
+    /** Entrar a la sala P2P con este código completo. */
+    data class P2P(val code: String) : QrPairingTarget
+
+    /** Conectar por TCP a esta IP y puerto. */
+    data class Lan(val ip: String, val port: Int) : QrPairingTarget
+
+    /** El QR no contiene datos utilizables. */
+    data object None : QrPairingTarget
+}
+
+/** Traduce el QR a la acción de conexión real (no solo rellenar un campo). */
+fun QrPayload.pairingTarget(): QrPairingTarget = when (transport) {
+    QrTransport.BT -> {
+        val fakeMac = macAddress == "020000000000" || macAddress == "000000000000"
+        when {
+            macAddress.isNotEmpty() && !fakeMac -> QrPairingTarget.BtMac(macAddress)
+            name.isNotBlank() -> QrPairingTarget.BtName(name)
+            else -> QrPairingTarget.None
+        }
+    }
+    QrTransport.LAN ->
+        if (ipAddress.isNotBlank()) QrPairingTarget.Lan(ipAddress, port)
+        else QrPairingTarget.None
+    QrTransport.P2P -> {
+        val code = codeComplete.ifBlank { codeShort }
+        if (code.isNotBlank()) QrPairingTarget.P2P(code) else QrPairingTarget.None
+    }
 }

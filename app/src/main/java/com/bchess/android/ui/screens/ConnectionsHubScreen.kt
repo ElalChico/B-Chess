@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -152,11 +153,11 @@ fun ConnectionsHubScreen(
             // ===== Bluetooth (prioridad alta) =====
             BigAction(
                 icon = Icons.Outlined.Bluetooth,
-                title = "Bluetooth",
+                title = "Crear partida Bluetooth",
                 subtitle = if (connected) {
                     "Conectado · ${if (lobby.isHost) "Anfitrión" else "Invitado"}"
                 } else {
-                    "Sé anfitrión o únete a una sala cercana"
+                    "Sé anfitrión: muestra tu QR o espera al invitado"
                 },
                 accent = Green,
                 filled = true,
@@ -170,6 +171,23 @@ fun ConnectionsHubScreen(
                     }
                 }
             )
+
+            // Invitado por Bluetooth: antes no había forma de entrar a este
+            // flujo desde Conexiones (solo se abría el modo anfitrión).
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CardShape,
+                color = Card,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+            ) {
+                ListRow(
+                    icon = Icons.Outlined.Search,
+                    accent = Green,
+                    title = "Unirse a un móvil",
+                    subtitle = "Busca anfitriones cercanos o escanea su QR",
+                    onClick = onSearchMatch
+                )
+            }
 
             // ===== Peer-to-Peer (Internet) =====
             ListRow(

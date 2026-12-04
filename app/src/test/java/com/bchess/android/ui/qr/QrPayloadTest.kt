@@ -40,6 +40,18 @@ class QrPayloadTest {
     }
 
     @Test
+    fun `el QR de Bluetooth sin MAC conserva el nombre del anfitrion`() {
+        // Android no deja leer la MAC propia: el QR solo lleva el nombre y el
+        // invitado busca por ese nombre para conectarse automaticamente.
+        val original = QrPayload(transport = QrTransport.BT, name = "Yuri · Ñandú")
+        val parsed = QrPayload.parse(QrCode.payloadToText(original))
+
+        assertEquals(QrTransport.BT, parsed.transport)
+        assertEquals("", parsed.macAddress)
+        assertEquals(original.name, parsed.name)
+    }
+
+    @Test
     fun `parsea texto plano con MAC`() {
         val payload = QrPayload.parse("aabbccddeeff")
 
@@ -82,6 +94,55 @@ class QrPayloadTest {
         assertEquals(original.transport, parsed.transport)
         assertEquals(original.ipAddress, parsed.ipAddress)
         assertEquals(original.port, parsed.port)
+    }
+
+    @Test
+    fun `un nombre con acentos sin codificar no se corrompe`() {
+        // Algunos generadores meten el texto UTF-8 directo en el URI.
+        val payload = QrPayload.parse("bchess://pair?v=1&t=bt&n=Ñandú")
+
+        assertEquals("Ñandú", payload.name)
+    }
+
+    @Test
+    fun `el QR de P2P se traduce en entrar a la sala`() {
+        val target = QrPayload.parse("bchess://pair?v=1&t=p2p&c=-NxAbC123&s=NXABC1")
+            .pairingTarget()
+
+        assertEquals(QrPairingTarget.P2P("-NxAbC123"), target)
+    }
+
+    @Test
+    fun `el QR de red local se traduce en conectar por TCP`() {
+        val target = QrPayload.parse("bchess://pair?v=1&t=lan&h=192.168.1.42&p=5891")
+            .pairingTarget()
+
+        assertEquals(QrPairingTarget.Lan("192.168.1.42", 5891), target)
+    }
+
+    @Test
+    fun `el QR de Bluetooth con nombre se traduce en buscar por nombre`() {
+        val target = QrPayload.parse("bchess://pair?v=1&t=bt&n=Yuri")
+            .pairingTarget()
+
+        assertEquals(QrPairingTarget.BtName("Yuri"), target)
+    }
+
+    @Test
+    fun `el QR de Bluetooth con MAC real se traduce en conexion directa`() {
+        val target = QrPayload.parse("bchess://pair?v=1&t=bt&m=AABBCCDDEEFF&n=Yuri")
+            .pairingTarget()
+
+        assertEquals(QrPairingTarget.BtMac("AABBCCDDEEFF"), target)
+    }
+
+    @Test
+    fun `la MAC falsa de Android no se usa para conectar`() {
+        // Android 6+ devuelve 02:00:00:00:00:00 al leer la MAC propia.
+        val target = QrPayload.parse("bchess://pair?v=1&t=bt&m=020000000000&n=Yuri")
+            .pairingTarget()
+
+        assertEquals(QrPairingTarget.BtName("Yuri"), target)
     }
 
     @Test

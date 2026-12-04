@@ -49,10 +49,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.draw.clip
 import com.bchess.android.data.BtState
 import com.bchess.android.network.TcpBridgeNetwork
+import com.bchess.android.ui.qr.QrPairingTarget
 import com.bchess.android.ui.qr.QrPayload
 import com.bchess.android.ui.qr.QrScanDialog
 import com.bchess.android.ui.qr.QrShowDialog
 import com.bchess.android.ui.qr.QrTransport
+import com.bchess.android.ui.qr.pairingTarget
 
 private val ScreenBg = Color(0xFF101416)
 private val SurfaceColor = Color(0xFF1A2021)
@@ -874,22 +876,22 @@ fun InternetMatchScreen(
         QrScanDialog(
             onPayload = { payload ->
                 scanningQr = false
-                when (payload.transport) {
-                    QrTransport.P2P -> {
-                        val code = payload.codeComplete.ifBlank { payload.codeShort }
-                        if (code.isNotBlank()) {
-                            tab = "web"
-                            mode = "join"
-                            joinCode = code
-                        }
+                when (val target = payload.pairingTarget()) {
+                    is QrPairingTarget.P2P -> {
+                        tab = "web"
+                        mode = "join"
+                        joinCode = target.code
+                        // Vinculación completa: no solo rellenar el campo,
+                        // entrar a la sala inmediatamente.
+                        onJoinMatch(target.code)
                     }
-                    QrTransport.LAN -> {
-                        if (payload.ipAddress.isNotBlank()) {
-                            tab = "lan"
-                            lanMode = "join"
-                            lanIp = payload.ipAddress
-                            lanPort = payload.port.toString()
-                        }
+                    is QrPairingTarget.Lan -> {
+                        tab = "lan"
+                        lanMode = "join"
+                        lanIp = target.ip
+                        lanPort = target.port.toString()
+                        // Vinculación completa: conectar por TCP al instante.
+                        onJoinTcp(target.ip, target.port.toString())
                     }
                     else -> { /* QR de Bluetooth: se usa en la pantalla de BT */ }
                 }

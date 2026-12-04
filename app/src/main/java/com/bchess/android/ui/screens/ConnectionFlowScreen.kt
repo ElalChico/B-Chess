@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,10 +44,12 @@ import com.bchess.android.data.BtState
 import com.bchess.android.data.DeviceRole
 import com.bchess.android.data.DiscoveredDevice
 import com.bchess.android.data.RemoteProfile
+import com.bchess.android.ui.qr.QrPairingTarget
 import com.bchess.android.ui.qr.QrPayload
 import com.bchess.android.ui.qr.QrScanDialog
 import com.bchess.android.ui.qr.QrShowDialog
 import com.bchess.android.ui.qr.QrTransport
+import com.bchess.android.ui.qr.pairingTarget
 
 private val ScreenBg = Color(0xFF101416)
 private val SurfaceColor = Color(0xFF1A2021)
@@ -81,14 +84,35 @@ fun ConnectionFlowScreen(
     var qrPayload by remember { mutableStateOf<QrPayload?>(null) }
     var scanningQr by remember { mutableStateOf(false) }
     var qrNameFilter by remember { mutableStateOf<String?>(null) }
+    // Nombre del anfitrión leído del QR: mientras no aparezca en la lista se
+    // sigue buscando y, en cuanto aparece, se conecta solo.
+    var pendingQrName by remember { mutableStateOf<String?>(null) }
     val visibleAppDevices = qrNameFilter?.let { filter ->
-        appDevices.filter {
-            it.name.contains(filter, ignoreCase = true) ||
-                it.username?.contains(filter, ignoreCase = true) == true
-        }
+        appDevices.filter { it.matchesQrName(filter) }
     } ?: appDevices
     val busy = state == BtState.CONNECTING
     val active = if (isHost) state == BtState.WAITING_HOST else state == BtState.SCANNING
+
+    // Vinculación completa por QR de Bluetooth: Android ya no permite leer la
+    // MAC propia, así que el QR lleva el nombre visible del anfitrión. Al
+    // escanearlo se busca ese móvil y se conecta automáticamente.
+    LaunchedEffect(pendingQrName, devices, state) {
+        val target = pendingQrName ?: return@LaunchedEffect
+        if (state == BtState.CONNECTING || state == BtState.CONNECTED) return@LaunchedEffect
+        val match = devices.firstOrNull { it.matchesQrName(target) }
+        if (match != null) {
+            pendingQrName = null
+            onConnect(match.address)
+        }
+    }
+    // Si la descubierta clásica termina (~12 s) sin encontrarlo, reintentar.
+    LaunchedEffect(pendingQrName, state) {
+        val target = pendingQrName ?: return@LaunchedEffect
+        if (state == BtState.IDLE || state == BtState.ERROR) {
+            kotlinx.coroutines.delay(800)
+            if (pendingQrName == target) onSearch()
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().background(ScreenBg).padding(horizontal = 20.dp, vertical = 14.dp),
@@ -255,6 +279,41 @@ fun ConnectionFlowScreen(
             }
         }
 
+        // Estado de la vinculación automática tras escanear el QR
+        pendingQrName?.let { target ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SurfaceColor,
+                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = ScreenAccent)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Conectando con «$target»…",
+                            color = ScreenText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Buscando el móvil del anfitrión. No cierres esta pantalla.",
+                            color = ScreenMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    androidx.compose.material3.TextButton(onClick = { pendingQrName = null }) {
+                        Text("Cancelar", color = ScreenError, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         // Aviso del filtro aplicado al escanear un QR
         qrNameFilter?.let { filter ->
             Surface(
@@ -368,25 +427,30 @@ fun ConnectionFlowScreen(
         QrScanDialog(
             onPayload = { payload ->
                 scanningQr = false
-                when (payload.transport) {
-                    QrTransport.BT -> {
-                        if (payload.macAddress.isNotEmpty()) {
-                            // MAC completa: conexión directa.
-                            onConnect(payload.macAddress)
-                        } else {
-                            // Android no permite leer la MAC propia: se filtra
-                            // la lista por el nombre del anfitrión.
-                            qrNameFilter = payload.name.ifBlank { null }
-                            if (qrNameFilter != null) onSearch()
-                        }
+                when (val target = payload.pairingTarget()) {
+                    is QrPairingTarget.BtMac -> {
+                        // MAC completa: conexión directa.
+                        onConnect(target.mac)
                     }
-                    else -> { /* QR de otro transporte: se ignora aquí */ }
+                    is QrPairingTarget.BtName -> {
+                        // Android no permite leer la MAC propia: se busca por
+                        // el nombre del anfitrión y se conecta solo.
+                        qrNameFilter = target.name
+                        pendingQrName = target.name
+                        onSearch()
+                    }
+                    else -> { /* QR de otro transporte: se usa en su pantalla */ }
                 }
             },
             onClose = { scanningQr = false }
         )
     }
 }
+
+/** ¿Este dispositivo corresponde al nombre que venía en el QR? */
+private fun DiscoveredDevice.matchesQrName(target: String): Boolean =
+    name.contains(target, ignoreCase = true) ||
+        username?.contains(target, ignoreCase = true) == true
 
 @Composable
 private fun NearbyDeviceRow(device: DiscoveredDevice, isHost: Boolean, onConnect: (String) -> Unit) {
