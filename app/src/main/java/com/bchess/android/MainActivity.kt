@@ -160,11 +160,9 @@ class MainActivity : ComponentActivity() {
         val perms = requiredPermissions()
         val toAsk = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (toAsk.isNotEmpty() && Build.VERSION.SDK_INT >= 23) permissionLauncher.launch(toAsk.toTypedArray())
-        try {
-            @Suppress("DEPRECATION")
-            val a = BluetoothAdapter.getDefaultAdapter()
-            if (a != null && !a.isEnabled) { try { @Suppress("DEPRECATION") a.enable() } catch (_: Exception) {} }
-        } catch (_: Exception) {}
+        // No encendemos Bluetooth automáticamente: el usuario decide cuándo
+        // activarlo. Así tampoco se dispara el aviso de ubicación/GPS que
+        // algunos fabricantes muestran al encender la radio.
     }
 
     override fun onDestroy() {
@@ -211,17 +209,42 @@ class MainActivity : ComponentActivity() {
         val showEndDialog by vm.showGameEndDialog.collectAsState()
         val remoteProfile by vm.remoteProfile.collectAsState()
         val isEn = prefs.language == AppLanguage.EN
+        // Encendido de Bluetooth solo cuando el usuario pulsa una acción.
+        var pendingBtAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+        val enableBtLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            val action = pendingBtAction
+            pendingBtAction = null
+            if (result.resultCode == Activity.RESULT_OK) action?.invoke()
+        }
+        val runWithBluetooth: ((() -> Unit) -> Unit) = { action ->
+            if (vm.bluetooth.isBluetoothOn()) {
+                action()
+            } else {
+                pendingBtAction = action
+                try {
+                    enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                } catch (_: Exception) {
+                    pendingBtAction = null
+                }
+            }
+        }
         val startHostListening: () -> Unit = {
-            vm.bluetooth.setVisibleDeviceName("B-Chess · ${prefs.profileName} · Anfitrión")
-            try {
-                discoverableLauncher.launch(discoverableIntent())
-            } catch (_: Exception) {
-                try { vm.bluetooth.hostListen() } catch (_: Exception) {}
+            runWithBluetooth {
+                vm.bluetooth.setVisibleDeviceName("B-Chess · ${prefs.profileName} · Anfitrión")
+                try {
+                    discoverableLauncher.launch(discoverableIntent())
+                } catch (_: Exception) {
+                    try { vm.bluetooth.hostListen() } catch (_: Exception) {}
+                }
             }
         }
         val startGuestScanning: () -> Unit = {
-            vm.bluetooth.setVisibleDeviceName("B-Chess · ${prefs.profileName} · Invitado")
-            vm.bluetooth.startDiscovery()
+            runWithBluetooth {
+                vm.bluetooth.setVisibleDeviceName("B-Chess · ${prefs.profileName} · Invitado")
+                vm.bluetooth.startDiscovery()
+            }
         }
         val continueFromProfile: () -> Unit = {
             prefs.completeProfile()
@@ -232,8 +255,10 @@ class MainActivity : ComponentActivity() {
                     if (isHostMode) startHostListening()
                 }
                 Screen.CONNECT -> {
+                    // No encendemos Bluetooth ni iniciamos la búsqueda al
+                    // entrar: el usuario pulsa "Activar modo anfitrión" o
+                    // "Buscar anfitriones" cuando quiera.
                     screen = Screen.CONNECT
-                    if (isHostMode) startHostListening() else startGuestScanning()
                 }
                 Screen.GAME -> { screen = Screen.GAME; if (ui.lobby.gameStarted) fullscreen = true }
                 Screen.SETTINGS -> screen = Screen.SETTINGS

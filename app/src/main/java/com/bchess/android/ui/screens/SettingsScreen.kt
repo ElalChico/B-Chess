@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.app.Activity
@@ -692,7 +693,10 @@ private fun UpdateSection(
                             .border(1.dp, UpdateAccent, RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(translate("Actualización disponible", "Update available"), color = UpdateAccentLight, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                             Text(result.remoteVersion.versionName, color = UpdateAccentLight, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
                         }
@@ -701,7 +705,10 @@ private fun UpdateSection(
                         Spacer(Modifier.height(4.dp))
                         Text(result.releaseNotes, color = Muted, fontSize = 11.sp, maxLines = 3)
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
                             Text(translate("Tamaño: ${result.formattedSize()}", "Size: ${result.formattedSize()}"), color = Muted, fontSize = 10.sp)
                             if (result.isPrerelease) {
                                 Text("BETA", color = Color(0xFFFF9B9B), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier
@@ -711,47 +718,68 @@ private fun UpdateSection(
                         }
                     }
 
-                    // Botones de acción
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onDownloadClick(); scope.launch { updateManager.downloadAndInstall(result) } },
-                            modifier = Modifier.weight(1f).padding(bottom = 4.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color(0xFFF0FDFB)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, UpdateAccent),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Default.SystemUpdate,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF0FDFB)
-                                )
-                                Text(translate("Descargar e instalar", "Download & install"), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                            }
+                    // Botones de acción: descarga a ancho completo y acciones
+                    // secundarias en una fila, para que no se solapen ni
+                    // desborden el texto en pantallas estrechas.
+                    Button(
+                        onClick = { onDownloadClick(); scope.launch { updateManager.downloadAndInstall(result) } },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color(0xFFF0FDFB)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, UpdateAccent),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(
+                                imageVector = androidx.compose.material.icons.Icons.Default.SystemUpdate,
+                                contentDescription = null,
+                                tint = Color(0xFFF0FDFB),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                translate("Descargar e instalar", "Download & install"),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         Button(
                             onClick = onOpenReleasesClick,
-                            modifier = Modifier.weight(1f).padding(bottom = 4.dp),
+                            modifier = Modifier.weight(1f).height(44.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Card2, contentColor = Text1),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
                             shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                         ) {
-                            Text(translate("Ver en GitHub", "View on GitHub"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(
+                                translate("Ver en GitHub", "View on GitHub"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         Button(
                             onClick = onOpenRepoClick,
-                            modifier = Modifier.weight(1f).padding(top = 8.dp),
+                            modifier = Modifier.weight(1f).height(44.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2A36), contentColor = Color(0xFF8AB4FF)),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8AB4FF)),
                             shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                         ) {
-                            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Text("📦 ", fontSize = 12.sp)
-                                Text(translate("Ver repositorio B-Chess", "View B-Chess repository"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
+                            Text(
+                                translate("Ver repositorio", "View repository"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
