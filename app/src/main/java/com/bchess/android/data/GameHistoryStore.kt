@@ -145,13 +145,52 @@ object GameHistoryStore {
     }
 
     fun importRecords(context: Context, imported: List<GameRecord>): Int {
-        val existing = load(context)
-        val identities = existing.mapTo(mutableSetOf(), ::identity)
-        val additions = imported.distinctBy(::identity).filter { identities.add(identity(it)) }
-        val merged = keepLatestRecords(additions + existing)
-        val retainedIdentities = merged.mapTo(mutableSetOf(), ::identity)
-        writeAll(context, merged)
-        return additions.count { identity(it) in retainedIdentities }
+        val existing = load(context).toMutableList()
+        var added = 0
+        var corrected = 0
+        imported.distinctBy(::gameKey).forEach { rec ->
+            val idx = existing.indexOfFirst { gameKey(it) == gameKey(rec) }
+            if (idx >= 0) {
+                val old = existing[idx]
+                // Misma partida, pero una importación antigua pudo guardarla
+                // con el color local equivocado (y con ello el resultado y la
+                // perspectiva del tablero). Se conserva lo que no viene en el
+                // PGN (fotos) y se corrige la orientación.
+                if (old.localColorWhite != rec.localColorWhite ||
+                    old.localWon != rec.localWon ||
+                    old.playerName != rec.playerName ||
+                    old.opponent != rec.opponent
+                ) {
+                    existing[idx] = rec.copy(
+                        opponentPhotoBase64 = rec.opponentPhotoBase64 ?: old.opponentPhotoBase64,
+                        localPhotoBase64 = rec.localPhotoBase64 ?: old.localPhotoBase64,
+                        gameType = if (old.gameType != GAME_TYPE_PRACTICE) old.gameType else rec.gameType,
+                        localIsHost = rec.localIsHost ?: old.localIsHost
+                    )
+                    corrected++
+                }
+            } else {
+                existing.add(rec)
+                added++
+            }
+        }
+        writeAll(context, existing)
+        return added + corrected
+    }
+
+    /**
+     * Clave independiente de la orientación (quién es local), para reconocer
+     * la misma partida al reimportarla y poder corregir su perspectiva.
+     */
+    private fun gameKey(record: GameRecord): String {
+        val moves = record.uciMoves.takeIf { it.isNotEmpty() }?.joinToString(" ")
+            ?: record.movesSan.joinToString(" ")
+        return listOf(
+            SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(record.dateMs)),
+            record.result,
+            record.timeLabel,
+            moves
+        ).joinToString("|")
     }
 
     fun exportPgn(records: List<GameRecord>): String = records.joinToString("\n\n") { record ->

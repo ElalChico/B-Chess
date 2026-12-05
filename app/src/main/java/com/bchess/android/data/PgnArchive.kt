@@ -15,7 +15,7 @@ object PgnArchive {
     private val moveNumberRegex = Regex("""^\d+\.(?:\.\.)?""")
     private val resultTokens = setOf("1-0", "0-1", "1/2-1/2", "*")
 
-    fun parse(text: String): List<GameRecord> {
+    fun parse(text: String, localName: String? = null): List<GameRecord> {
         require(text.isNotBlank()) { "El archivo PGN está vacío." }
         require(text.length <= MAX_ARCHIVE_CHARS) { "El archivo PGN supera el tamaño máximo permitido." }
         val starts = eventRegex.findAll(text).map { it.range.first }.toList()
@@ -28,13 +28,13 @@ object PgnArchive {
         }
 
         return games.mapNotNull { game ->
-            if (game.isBlank()) null else parseGame(game)
+            if (game.isBlank()) null else parseGame(game, localName)
         }.also {
             require(it.isNotEmpty()) { "No se encontraron partidas PGN válidas." }
         }
     }
 
-    private fun parseGame(text: String): GameRecord {
+    private fun parseGame(text: String, localName: String? = null): GameRecord {
         val tags = headerRegex.findAll(text).associate { match ->
             match.groupValues[1] to unescapeTag(match.groupValues[2])
         }
@@ -81,28 +81,68 @@ object PgnArchive {
 
         val white = tags["White"].orEmpty().ifBlank { "Blancas" }
         val black = tags["Black"].orEmpty().ifBlank { "Negras" }
+        // El PGN no guarda con qué color jugaba el usuario, pero sí los
+        // nombres. Sin esto, una partida ganada con negras se mostraba como
+        // perdida y el tablero salía con las blancas abajo.
+        val explicitColor = tags["BChessColor"]?.trim()?.lowercase(Locale.ROOT)
+        val localIsWhite = when (explicitColor) {
+            "white", "blancas", "w" -> true
+            "black", "negras", "b" -> false
+            else -> inferLocalIsWhite(white, black, localName)
+        }
+        val playerName = if (localIsWhite) white else black
+        val opponentName = if (localIsWhite) black else white
         val timeControl = parseTimeControl(tags["TimeControl"].orEmpty())
         val dateMs = parseDate(tags["Date"])
         val record = GameRecord(
             dateMs = dateMs,
-            opponent = black,
+            opponent = opponentName,
             result = result,
             localWon = when (result) {
-                "1-0" -> true
-                "0-1" -> false
+                "1-0" -> localIsWhite
+                "0-1" -> !localIsWhite
                 else -> null
             },
-            localColorWhite = true,
+            localColorWhite = localIsWhite,
             timeLabel = timeControl,
             movesSan = sanMoves,
             pgn = "",
             finalFen = engine.toFEN(),
-            playerName = white,
+            playerName = playerName,
             uciMoves = uciMoves,
             localIsHost = tags["BChessRole"]?.let { it.equals("host", ignoreCase = true) }
         )
         return record.copy(pgn = buildPgn(record, white, black))
     }
+
+    /**
+     * Decide qué bando es el jugador local para orientar el replay y el
+     * resultado. Primero compara el nombre del perfil con las cabeceras
+     * White/Black y, si no hay coincidencia, usa la convención de práctica:
+     * la partida contra Stockfish la juega el otro bando.
+     */
+    private fun inferLocalIsWhite(white: String, black: String, localName: String?): Boolean {
+        val me = normalizeName(localName.orEmpty())
+        val w = normalizeName(white)
+        val b = normalizeName(black)
+        if (me.isNotBlank() && me != w && me != b) {
+            // Nombres compuestos ("B-Chess · Rolando · Anfitrión") o perfiles
+            // con espacios: basta con que aparezca el nombre del jugador.
+            if (b.contains(me) && !w.contains(me)) return false
+            if (w.contains(me) && !b.contains(me)) return true
+        }
+        if (me.isNotBlank()) {
+            if (me == b) return false
+            if (me == w) return true
+        }
+        val whiteIsEngine = w.contains("stockfish")
+        val blackIsEngine = b.contains("stockfish")
+        if (whiteIsEngine && !blackIsEngine) return false
+        if (blackIsEngine && !whiteIsEngine) return true
+        return true
+    }
+
+    private fun normalizeName(value: String): String = value.trim().lowercase(Locale.ROOT)
 
     private fun tokenize(text: String): List<String> {
         val withoutCommentsAndVariations = StringBuilder()

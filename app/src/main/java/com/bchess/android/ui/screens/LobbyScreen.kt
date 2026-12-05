@@ -229,7 +229,7 @@ fun LobbyScreen(
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw IOException("No se pudo abrir el archivo PGN.")
                 val text = input.use(::readPgnArchive)
-                val imported = PgnArchive.parse(text)
+                val imported = PgnArchive.parse(text, localName)
                 val added = onImportGames(imported)
                 pgnMessage = if (added == 0) {
                     "No hay partidas nuevas para importar."

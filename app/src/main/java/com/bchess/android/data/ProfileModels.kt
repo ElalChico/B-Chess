@@ -85,6 +85,10 @@ fun buildPgn(record: GameRecord, white: String, black: String): String {
     sb.appendLine("[Black \"${escapePgnTag(black)}\"]")
     sb.appendLine("[Result \"${record.result}\"]")
     sb.appendLine("[TimeControl \"${escapePgnTag(record.timeLabel)}\"]")
+    // Color del jugador local: permite reconstruir el replay (perspectiva y
+    // resultado) aunque el perfil haya cambiado de nombre. Los lectores PGN
+    // estándar ignoran las etiquetas desconocidas.
+    sb.appendLine("[BChessColor \"${if (record.localColorWhite) "white" else "black"}\"]")
     record.localIsHost?.let {
         sb.appendLine("[BChessRole \"${if (it) "host" else "guest"}\"]")
     }

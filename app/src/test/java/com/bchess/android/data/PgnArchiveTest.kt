@@ -125,6 +125,89 @@ class PgnArchiveTest {
     }
 
     @Test
+    fun importsBlackPerspectiveFromProfileName() {
+        val record = PgnArchive.parse(
+            """
+            [Event "CHESS-X"]
+            [White "Stockfish"]
+            [Black "Rolando"]
+            [Result "0-1"]
+
+            1. e4 e5 0-1
+            """.trimIndent(),
+            localName = "Rolando"
+        ).single()
+
+        assertEquals("Rolando", record.playerName)
+        assertEquals("Stockfish", record.opponent)
+        assertEquals(false, record.localColorWhite)
+        assertEquals(true, record.localWon)
+    }
+
+    @Test
+    fun infersBlackPerspectiveAgainstStockfishWithoutProfileMatch() {
+        val record = PgnArchive.parse(
+            """
+            [Event "CHESS-X"]
+            [White "Stockfish"]
+            [Black "Jugador"]
+            [Result "0-1"]
+
+            1. e4 e5 0-1
+            """.trimIndent()
+        ).single()
+
+        assertEquals("Jugador", record.playerName)
+        assertEquals(false, record.localColorWhite)
+        assertEquals(true, record.localWon)
+    }
+
+    @Test
+    fun writesAndHonoursLocalColorTag() {
+        val record = PgnArchive.parse(
+            """
+            [Event "CHESS-X"]
+            [White "Jugador"]
+            [Black "Stockfish"]
+            [Result "1-0"]
+
+            1. e4 e5 1-0
+            """.trimIndent()
+        ).single()
+        val exported = buildPgn(record, record.playerName, record.opponent)
+        assertTrue(exported.contains("[BChessColor \"white\"]"))
+
+        // Aunque el perfil se llame distinto, la etiqueta manda.
+        val reimported = PgnArchive.parse(exported, localName = "Otro").single()
+        assertEquals(true, reimported.localColorWhite)
+        assertEquals(true, reimported.localWon)
+    }
+
+    @Test
+    fun importsRealBlackWinAgainstStockfish() {
+        val pgn = """
+            [Event "CHESS-X"]
+            [Date "2026.12.02"]
+            [White "Stockfish"]
+            [Black "Rolando"]
+            [Result "0-1"]
+            [TimeControl "5 + 10"]
+            [CHESSXUCI "c2c4 d7d6 d2d4 g8f6 g1f3 e7e5 d4e5 d6e5 f3e5 d8d1 e1d1 c8e6 f2f4 b8d7 b1c3 d7c5 f4f5 e6f5 d1d2 f5e6 d2e3 f6g4 e5g4 e6g4 e3f4 h7h5 b2b3 c5e6 f4g3 f8d6 g3h4 f7f6 c3b5 g7g5 c1g5 f6g5"]
+
+            1. c4 d6 2. d4 Nf6 3. Nf3 e5 4. dxe5 dxe5 5. Nxe5 Qxd1 6. Kxd1 Be6 7. f4 Nd7 8. Nc3 Nc5 9. f5 Bxf5 10. Kd2 Be6 11. Ke3 Ng4 12. Nxg4 Bxg4 13. Kf4 h5 14. b3 Ne6 15. Kg3 Bd6 16. Kh4 f6 17. Nb5 g5 18. Bxg5 fxg5 0-1
+        """.trimIndent()
+
+        val record = PgnArchive.parse(pgn, localName = "Rolando").single()
+
+        assertEquals("0-1", record.result)
+        assertEquals("Rolando", record.playerName)
+        assertEquals("Stockfish", record.opponent)
+        assertEquals(false, record.localColorWhite)
+        assertEquals(true, record.localWon)
+        assertEquals(36, record.uciMoves.size)
+    }
+
+    @Test
     fun historyKeepsOnlyTheFiftyNewestGames() {
         val games = (0L until 60L).map { date ->
             GameRecord(
