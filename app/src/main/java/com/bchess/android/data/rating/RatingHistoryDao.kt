@@ -26,4 +26,7 @@ interface RatingHistoryDao {
 
     @Query("SELECT * FROM rating_history WHERE is_bot = 1 ORDER BY rating_date DESC")
     fun findBotHistory(): List<RatingHistoryEntity>
+
+    @Query("DELETE FROM rating_history")
+    fun deleteAll()
 }

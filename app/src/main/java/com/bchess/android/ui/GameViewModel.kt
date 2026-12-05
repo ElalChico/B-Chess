@@ -1244,7 +1244,10 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 endReason = end.reason.name,
                 tournamentId = tournamentId,
                 tournamentGameIndex = tournamentGameIndex,
-                tournamentTotalGames = tournamentTotalGames
+                tournamentTotalGames = tournamentTotalGames,
+                initialTimeMs = lobby.timeMs,
+                incrementMs = lobby.incrementMs,
+                engineLevel = null
             )
             GameHistoryStore.append(appContext, base.copy(pgn = buildPgn(base, whiteName, blackName)))
             // --- NUEVO: registrar partida en el sistema ELO ---

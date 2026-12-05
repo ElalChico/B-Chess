@@ -23,4 +23,7 @@ interface ProfileDao {
 
     @Query("DELETE FROM profiles WHERE id = :id")
     fun delete(id: String)
+
+    @Query("DELETE FROM profiles")
+    fun deleteAll()
 }

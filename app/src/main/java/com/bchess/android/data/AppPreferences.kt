@@ -287,6 +287,33 @@ class AppPreferences(context: Context) {
     fun setShowCoordinates(v: Boolean) { _showCoordinates = v; p.edit().putBoolean("show_coordinates", v).apply() }
     fun setPremoveEnabled(v: Boolean) { _premoveEnabled = v; p.edit().putBoolean("premove_enabled", v).apply() }
 
+    // ==== ELO v2.0: nivel declarado en el onboarding ====
+    // -1 = sin responder; 0 = principiante; 1 = intermedio; 2 = avanzado.
+    // Siembra el rating inicial del perfil Room (800 / 1400 / 2000).
+    private var _declaredLevel by mutableStateOf(p.getInt("declared_level", -1))
+    val declaredLevel: Int get() = _declaredLevel
+
+    fun setDeclaredLevel(v: Int) { _declaredLevel = v; p.edit().putInt("declared_level", v).apply() }
+
+    /** Elo semilla según el nivel declarado (para el perfil Room). */
+    val seedEloFromDeclaredLevel: Int
+        get() = when (declaredLevel) {
+            0 -> 800
+            1 -> 1400
+            2 -> 2000
+            else -> 1500
+        }
+
+    /** Borra los datos de perfil (nombre, bio, foto, nivel) y el flag de configurado. */
+    fun resetProfile() {
+        _profileName = "Jugador"; _profileBio = ""; _profilePhotoBase64 = ""
+        _profileConfigured = false; _declaredLevel = -1
+        p.edit()
+            .remove("profile_name").remove("profile_bio").remove("profile_photo")
+            .remove("profile_configured").remove("declared_level")
+            .apply()
+    }
+
     fun t(es: String, en: String): String = if (language == AppLanguage.EN) en else es
 }
 

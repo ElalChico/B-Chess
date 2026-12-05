@@ -42,17 +42,23 @@ import com.bchess.android.data.PieceSet
 import com.bchess.android.data.UpdateManager
 import com.bchess.android.data.UpdateState
 import com.bchess.android.data.UpdateCheckResult
+import com.bchess.android.data.export.BchessExport
+import com.bchess.android.data.rating.RatingService
 import com.bchess.android.core.ChessEngine
 import com.bchess.android.core.Color as ChessColor
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.BoardThemeGridSelector
 import com.bchess.android.ui.components.ChessBoard
 import com.bchess.android.ui.components.PieceSetDial
+import com.bchess.android.ui.screens.RatingFromProfile
+import com.bchess.android.ui.screens.RatingStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import androidx.compose.material3.TextFieldDefaults
 
 private val Bg = Color(0xFF0B0D10)
 private val Card = Color(0xFF12141A)
@@ -395,6 +401,13 @@ fun SettingsScreen(
                 onClick = onOpenBtSettings
             )
         }
+
+        // ============ ELO v2.0 — RATING Y CUENTA ============
+        EloSection(
+            prefs = prefs,
+            scope = scope,
+            activity = activity
+        )
 
         // ============ ACTUALIZACIONES ============
         Section(t("ACTUALIZACIONES", "UPDATES"))
@@ -903,5 +916,177 @@ private fun UpdateSection(
             color = Muted.copy(alpha = 0.7f), fontSize = 9.5.sp, lineHeight = 14.sp,
             modifier = Modifier.padding(top = 4.dp)
         )
+    }
+}
+
+// ============ ELO v2.0 SECTION ============
+@Composable
+private fun EloSection(
+    prefs: AppPreferences,
+    scope: CoroutineScope,
+    activity: Activity? = null
+) {
+    val context = LocalContext.current
+    val ratingService = RatingService.getOrCreate(context)
+    val profile = ratingService.getCurrentProfile()
+    var showConfirmDelete by remember { mutableStateOf(false) }
+    var confirmText by remember { mutableStateOf("") }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = ratingService.repo.getCurrentProfile()?.let {
+                        Json { prettyPrint = true }.encodeToString(
+                            com.bchess.android.data.rating.entity.ProfileEntity.serializer(),
+                            it
+                        )
+                    } ?: return@launch
+                    BchessExport.exportRating(context, "bchess20", json)
+                } catch (e: Exception) {
+                    // Silencioso
+                }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = BchessExport.importRating(context, uri, "bchess20")
+                    val profileEntity = Json { ignoreUnknownKeys = true }.decodeFromString(
+                        com.bchess.android.data.rating.entity.ProfileEntity.serializer(),
+                        json
+                    )
+                    val current = ratingService.repo.getCurrentProfile()
+                    if (current != null) {
+                        ratingService.repo.profileDao.update(
+                            id = current.id,
+                            elo = profileEntity.currentElo,
+                            sigma = profileEntity.currentSigma,
+                            status = profileEntity.status,
+                            now = System.currentTimeMillis()
+                        )
+                    }
+                } catch (e: Exception) {
+                    // Silencioso
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Section(prefs.t("RATING ELO v2.0", "ELO v2.0 RATING"))
+        SectionBody {
+            RatingFromProfile(
+                profile = profile,
+                showSlider = true
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            ratingService.repo.recalibrate()
+                        }
+                    },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E), contentColor = Color(0xFFF0FDFB)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2DD4BF)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(prefs.t("Recalibrar rating", "Recalibrate rating"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = { exportLauncher.launch("bchess_export.bchess") },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Card2, contentColor = Text1),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(prefs.t("Exportar .bchess", "Export .bchess"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = { importLauncher.launch(arrayOf("application/octet-stream")) },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2A36), contentColor = Color(0xFF8AB4FF)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8AB4FF)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(prefs.t("Importar .bchess", "Import .bchess"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (!showConfirmDelete) {
+                Button(
+                    onClick = { showConfirmDelete = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .background(Color(0xFF3A2222), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFFFF6B6B), RoundedCornerShape(12.dp))
+                ) {
+                    Text(
+                        prefs.t("Eliminar cuenta y datos ELO", "Delete account & ELO data"),
+                        color = Color(0xFFFF6B6B), fontWeight = FontWeight.Bold, fontSize = 12.sp
+                    )
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        prefs.t("Escribe ELIMINAR para confirmar", "Type DELETE to confirm"),
+                        color = Color(0xFFFF6B6B), fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    )
+                    OutlinedTextField(
+                        value = confirmText,
+                        onValueChange = { confirmText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        placeholder = { Text("ELIMINAR", color = Muted) }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { showConfirmDelete = false; confirmText = "" },
+                            modifier = Modifier.weight(1f).height(44.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Card2, contentColor = Text1),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(prefs.t("Cancelar", "Cancel"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = {
+                                if (confirmText.trim().uppercase() == "ELIMINAR" || confirmText.trim().uppercase() == "DELETE") {
+                                    ratingService.repo.wipeAllData()
+                                    prefs.resetProfile()
+                                    showConfirmDelete = false
+                                    confirmText = ""
+                                }
+                            },
+                            modifier = Modifier.weight(1f).height(44.dp),
+                            enabled = confirmText.trim().uppercase() == "ELIMINAR" || confirmText.trim().uppercase() == "DELETE",
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (confirmText.trim().uppercase() == "ELIMINAR" || confirmText.trim().uppercase() == "DELETE") Color(0xFF8B0000) else Color(0xFF3A2222),
+                                contentColor = Color(0xFFF0FDFB)
+                            ),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF6B6B)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(prefs.t("Eliminar todo", "Delete everything"), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

@@ -23,4 +23,7 @@ interface ModalityDao {
 
     @Query("DELETE FROM modalities WHERE modeName = :name")
     fun delete(name: String)
+
+    @Query("DELETE FROM modalities")
+    fun deleteAll()
 }

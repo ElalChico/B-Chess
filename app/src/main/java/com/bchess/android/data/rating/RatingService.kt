@@ -1,5 +1,6 @@
 package com.bchess.android.data.rating
 
+import android.content.Context
 import com.bchess.android.data.GameRecord
 import com.bchess.android.data.rating.entity.ProfileEntity
 
@@ -7,6 +8,7 @@ import com.bchess.android.data.rating.entity.ProfileEntity
 class RatingService private constructor(private val repository: RatingRepository) {
 
     val profile: ProfileEntity? get() = repository.profile
+    val repo: RatingRepository get() = repository
 
     companion object {
         @Volatile
@@ -20,6 +22,11 @@ class RatingService private constructor(private val repository: RatingRepository
 
         fun get(): RatingService = INSTANCE
             ?: throw IllegalStateException("RatingService no inicializado. Llama a init(repository) primero.")
+
+        /** Devuelve la instancia creándola si aún no se inicializó (evita carreras con la UI). */
+        fun getOrCreate(context: Context): RatingService = INSTANCE ?: synchronized(this) {
+            INSTANCE ?: RatingService(RatingRepository(context.applicationContext)).also { INSTANCE = it }
+        }
     }
 
     fun recordGame(record: GameRecord) = repository.recordGame(record)

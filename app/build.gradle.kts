@@ -4,6 +4,7 @@ import java.io.File
 plugins {
     // KSP para Room (compilación ágil de procesamiento de símbolos)
     id("com.google.devtools.ksp") version "2.0.21-1.0.28"
+    id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21"
 
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -148,6 +149,10 @@ dependencies {
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+
+    // Serialization (for .bchess export/import)
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.6.3")
 
     // OkHttp for downloading APK from GitHub releases
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

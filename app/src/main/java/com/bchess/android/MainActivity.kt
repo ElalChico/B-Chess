@@ -56,6 +56,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.bchess.android.data.AppLanguage
 import com.bchess.android.data.AppPreferences
 import com.bchess.android.data.BtState
@@ -69,6 +71,7 @@ import com.bchess.android.network.TcpBridgeNetwork
 import com.bchess.android.data.NetworkMode
 import com.bchess.android.data.discoverableIntent
 import com.bchess.android.data.requiredPermissions
+import com.bchess.android.data.rating.RatingService
 import com.bchess.android.ui.GameViewModel
 import com.bchess.android.ui.screens.ConnectionFlowScreen
 import com.bchess.android.ui.screens.ConnectionsHubScreen
@@ -119,6 +122,19 @@ class MainActivity : ComponentActivity() {
         vm = ViewModelProvider(this, factory)[GameViewModel::class.java]
         vm.init()
         requestPermissionsIfNeeded()
+
+        // ELO v2.0: servicio singleton + perfil Room sembrado con el nivel
+        // declarado en el onboarding (si el perfil ya está configurado).
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val service = RatingService.getOrCreate(applicationContext)
+                if (prefs.profileConfigured) {
+                    service.repo.initProfile(prefs.profileName, prefs.seedEloFromDeclaredLevel)
+                }
+            } catch (e: Exception) {
+                Log.w("Rating", "No se pudo inicializar el perfil de rating", e)
+            }
+        }
 
         // Al volver del instalador del sistema: si la versión no cambió (el usuario
         // canceló o falló el análisis del paquete), se libera el candado de descarga
@@ -249,6 +265,14 @@ class MainActivity : ComponentActivity() {
         val continueFromProfile: () -> Unit = {
             prefs.completeProfile()
             vm.sendProfile() // asegura que el rival reciba nombre + bio + foto
+            // ELO v2.0: sembrar perfil Room con el nivel declarado.
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    RatingService.getOrCreate(this@MainActivity).repo.initProfile(
+                        prefs.profileName, prefs.seedEloFromDeclaredLevel
+                    )
+                } catch (_: Exception) {}
+            }
             when (profileNextScreen) {
                 Screen.ROOM -> {
                     screen = Screen.ROOM

@@ -86,7 +86,10 @@ object GameHistoryStore {
             tournamentId = optStringOrNull(o, "tournamentId"),
             tournamentGameIndex = o.optInt("tournamentGameIndex", 0),
             tournamentTotalGames = o.optInt("tournamentTotalGames", 0),
-            engineStrengthPercent = if (o.has("strength")) o.optInt("strength", -1).takeIf { it >= 0 } else null
+            engineStrengthPercent = if (o.has("strength")) o.optInt("strength", -1).takeIf { it >= 0 } else null,
+            initialTimeMs = o.optLong("itMs", 0L),
+            incrementMs = o.optLong("incMs", 0L),
+            engineLevel = if (o.has("engineLvl")) o.optInt("engineLvl", -1).takeIf { it >= 0 } else null
         )
     }
 
@@ -117,6 +120,9 @@ object GameHistoryStore {
         if (r.tournamentGameIndex > 0) o.put("tournamentGameIndex", r.tournamentGameIndex)
         if (r.tournamentTotalGames > 0) o.put("tournamentTotalGames", r.tournamentTotalGames)
         r.engineStrengthPercent?.let { o.put("strength", it) }
+        if (r.initialTimeMs > 0) o.put("itMs", r.initialTimeMs)
+        if (r.incrementMs > 0) o.put("incMs", r.incrementMs)
+        r.engineLevel?.let { o.put("engineLvl", it) }
         return o
     }
 

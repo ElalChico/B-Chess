@@ -43,7 +43,12 @@ data class GameRecord(
     // Fuerza del motor con la que se jugó esta partida (0..100 %). Solo para
     // partidas contra la IA. Permite calcular el rating Glicko-2 con la
     // dificultad REAL de cada partida en vez de usar la actual para todas.
-    val engineStrengthPercent: Int? = null
+    val engineStrengthPercent: Int? = null,
+    // Control de tiempo real de la partida (para el sistema ELO por modalidad).
+    val initialTimeMs: Long = 0L,
+    val incrementMs: Long = 0L,
+    // Nivel del motor (si la partida fue contra la IA); null en partidas humanas.
+    val engineLevel: Int? = null
 ) {
     fun dateLabel(): String = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault()).format(Date(dateMs))
 }

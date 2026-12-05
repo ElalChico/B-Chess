@@ -26,4 +26,7 @@ interface MatchDao {
 
     @Query("SELECT * FROM matches WHERE is_bot = 1 ORDER BY date_ms DESC")
     fun findBotMatches(): List<MatchEntity>
+
+    @Query("DELETE FROM matches")
+    fun deleteAll()
 }

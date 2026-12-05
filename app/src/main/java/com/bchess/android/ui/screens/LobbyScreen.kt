@@ -78,6 +78,9 @@ import com.bchess.android.data.StatsColors
 import com.bchess.android.data.GameRecordExtended
 import com.bchess.android.data.RatingEngine
 import com.bchess.android.data.RatingInfo
+import com.bchess.android.data.rating.RatingService
+import com.bchess.android.data.rating.entity.ProfileEntity
+import com.bchess.android.ui.screens.RatingFromProfile
 import com.bchess.android.ui.components.PhotoCropDialog
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -188,6 +191,8 @@ fun LobbyScreen(
         val extended = history.map { GameRecordExtended.fromGameRecord(it) }
         RatingEngine.compute(extended, strengthPercent)
     }
+    // Perfil ELO v2.0 desde Room (para RatingFromProfile).
+    val eloProfile = remember { RatingService.getOrCreate(context).getCurrentProfile() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         photoError = null
         if (uri != null) {
@@ -433,13 +438,14 @@ fun LobbyScreen(
                 }
             }
 
-            // ==== RATING (slider tipo Glicko-2) ====
-            // Va dentro de la tarjeta del perfil, como en B-Chess Desktop: es
-            // una fila compacta que no tapa ni desplaza el resto de la info.
+            // ==== RATING (panel completo desde Room, como B-Chess Desktop) ====
             Spacer(Modifier.height(10.dp))
             androidx.compose.material3.HorizontalDivider(color = Line)
             Spacer(Modifier.height(9.dp))
-            RatingCompact(info = ratingInfo)
+            RatingFromProfile(
+                profile = eloProfile,
+                showSlider = true
+            )
         } else {
         // Profile photo (round avatar + crop)
         SectionLabel("FOTO DE PERFIL")

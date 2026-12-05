@@ -3,8 +3,10 @@ package com.bchess.android.data.rating.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 @Entity(tableName = "profiles")
+@Serializable
 data class ProfileEntity(
     @PrimaryKey
     var id: String = "",             // UUID del perfil / nombre de usuario

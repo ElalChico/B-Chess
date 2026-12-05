@@ -223,7 +223,10 @@ fun PracticeScreen(
             localPhotoBase64 = prefs.profilePhotoBase64.takeIf { it.isNotBlank() },
             // Fuerza REAL del motor en esta partida: permite que el rating
             // Glicko-2 se calcule con la dificultad de cada partida.
-            engineStrengthPercent = strengthPercent
+            engineStrengthPercent = strengthPercent,
+            initialTimeMs = timeControl.timeMs,
+            incrementMs = timeControl.incrementMs,
+            engineLevel = null
         )
     }
 
@@ -232,7 +235,12 @@ fun PracticeScreen(
         endSaved = true
         if (saveHistory) {
             try {
-                GameHistoryStore.append(context, buildCurrentRecord(end))
+                val rec = buildCurrentRecord(end)
+                GameHistoryStore.append(context, rec)
+                // Registrar en el sistema ELO (calibración con bots, no ELO oficial).
+                try {
+                    com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(rec)
+                } catch (_: Exception) {}
             } catch (_: Exception) {}
         }
     }
