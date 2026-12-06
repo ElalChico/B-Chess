@@ -627,10 +627,12 @@ class MainActivity : ComponentActivity() {
                     onBackToHome = { fullscreen = false; screen = Screen.HOME },
                     onBackToConnections = { fullscreen = false; screen = Screen.CONEXIONES },
                     onReplayPgn = {
-                        // Get the last finished game record for replay
-                        val history = GameHistoryStore.load(activity)
-                        if (history.isNotEmpty()) {
-                            replayRecord = history[0]
+                        // Se reproduce la partida recién terminada aunque el
+                        // jugador haya decidido no guardarla en el historial.
+                        val rec = vm.lastFinishedForReplay()
+                            ?: GameHistoryStore.load(activity).firstOrNull()
+                        if (rec != null) {
+                            replayRecord = rec
                             replayReturnScreen = Screen.CONEXIONES
                             screen = Screen.REPLAY
                         }

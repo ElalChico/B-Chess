@@ -111,6 +111,11 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     private var pendingSaveRecord: GameRecord? = null
     private var pendingSaveWhite = ""
     private var pendingSaveBlack = ""
+    // Última partida terminada, se guarde o no en el historial. Permite usar
+    // «Reproducir PGN» aunque el jugador haya decidido no guardarla.
+    private var lastFinishedRecord: GameRecord? = null
+    private var lastFinishedWhite = ""
+    private var lastFinishedBlack = ""
 
     private val _showPromotionDialog = MutableStateFlow(false)
     val showPromotionDialog: StateFlow<Boolean> = _showPromotionDialog.asStateFlow()
@@ -1263,7 +1268,19 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             pendingSaveWhite = whiteName
             pendingSaveBlack = blackName
             _pendingSave.value = base
+            // Se conserva también como «última partida» para poder reproducirla
+            // aunque el jugador decida no guardarla en el historial.
+            lastFinishedRecord = base
+            lastFinishedWhite = whiteName
+            lastFinishedBlack = blackName
         } catch (_: Exception) { }
+    }
+
+    /** Última partida terminada, lista para reproducir (con PGN construido). */
+    fun lastFinishedForReplay(): GameRecord? {
+        val rec = lastFinishedRecord ?: return null
+        return if (rec.pgn.isNotBlank()) rec
+        else rec.copy(pgn = buildPgn(rec, lastFinishedWhite, lastFinishedBlack))
     }
 
     /** Guarda la partida pendiente con el comentario indicado (puede estar vacío). */
@@ -1274,8 +1291,12 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         pendingSaveRecord = null
         _pendingSave.value = null
         val saved = base.copy(annotation = annotation.trim())
+        val withPgn = saved.copy(pgn = buildPgn(saved, whiteName, blackName))
+        lastFinishedRecord = withPgn
+        lastFinishedWhite = whiteName
+        lastFinishedBlack = blackName
         try {
-            GameHistoryStore.append(appContext, saved.copy(pgn = buildPgn(saved, whiteName, blackName)))
+            GameHistoryStore.append(appContext, withPgn)
         } catch (_: Exception) { }
         // --- NUEVO: registrar partida en el sistema ELO ---
         // Room prohíbe operaciones en el hilo principal; si no, la escritura
@@ -1358,6 +1379,8 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     }
 
     private fun resetForNewSession() {
+        // Al cerrar la sesión no debe quedar un diálogo de guardado pendiente.
+        discardPendingSave()
         intentionalDisconnect = false
         tournamentSessionId = null
         engine.reset()
