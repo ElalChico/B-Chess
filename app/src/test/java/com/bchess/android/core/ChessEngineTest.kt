@@ -212,4 +212,5 @@ class ChessEngineTest {
         assertNull(engine.pieceAt(Move.algebraicToSquare("d5")!!))
         assertNotNull(engine.pieceAt(Move.algebraicToSquare("d6")!!))
     }
+
 }

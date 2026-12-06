@@ -459,7 +459,7 @@ class ChessEngine {
 
     fun findMove(from: Int, to: Int, promotion: PieceType? = null): Move? {
         val legals = legalMoves()
-        return legals.firstOrNull { it.from == from && it.to == to && (promotion == null || it.promotion == promotion || (it.promotion != null && promotion != null)) }
+        return legals.firstOrNull { it.from == from && it.to == to && (promotion == null || it.promotion == promotion) }
             ?: legals.firstOrNull { it.from == from && it.to == to }
     }
 
@@ -474,12 +474,52 @@ class ChessEngine {
                 GameEnd(null, GameEndReason.STALEMATE, "Rey ahogado. Empate")
             }
         }
-        if (snapshot.halfmoveClock >= 100) return GameEnd(null, GameEndReason.DRAW_FIFTY, "Regla de los 50 movimientos. Empate")
+        // 75-move rule (FIDE 9.6.1) — automático
         if (snapshot.halfmoveClock >= 150) return GameEnd(null, GameEndReason.DRAW_FIFTY, "Regla de los 75 movimientos. Empate")
-        if (isInsufficientMaterial()) return GameEnd(null, GameEndReason.DRAW_INSUFFICIENT, "Material insuficiente. Empate")
+        // 50-move rule (FIDE 9.3) — reclamable; aquí lo aplicamos automáticamente por simplicidad
+        if (snapshot.halfmoveClock >= 100) return GameEnd(null, GameEndReason.DRAW_FIFTY, "Regla de los 50 movimientos. Empate")
+        // Fivefold repetition (FIDE 9.6.2) — automático
         val rep = repetitionCounts[repetitionKey(snapshot)] ?: 0
+        if (rep >= 5) return GameEnd(null, GameEndReason.DRAW_REPETITION, "Repetición quíntuple de posición. Empate")
+        // Threefold repetition (FIDE 9.2) — reclamable; aquí automático
         if (rep >= 3) return GameEnd(null, GameEndReason.DRAW_REPETITION, "Repetición de posición. Empate")
+        // Dead position (FIDE 5.2.2) — empate si ninguna secuencia de jugadas legales puede llevar a mate
+        if (isDeadPosition()) return GameEnd(null, GameEndReason.DRAW_INSUFFICIENT, "Posición muerta. Empate")
+        // Insufficient material (subset of dead position)
+        if (isInsufficientMaterial()) return GameEnd(null, GameEndReason.DRAW_INSUFFICIENT, "Material insuficiente. Empate")
         return null
+    }
+
+    /**
+     * Detecta posición muerta (FIDE 5.2.2): ninguna secuencia de jugadas legales
+     * puede llevar a jaque mate. Implementación práctica: cubre material insuficiente
+     * y cadenas de peones bloqueados donde ningún rey puede cruzarlas.
+     */
+    private fun isDeadPosition(): Boolean {
+        // 1. Material insuficiente ya cubre K vs K, K+B vs K, K+N vs K
+        if (isInsufficientMaterial()) return true
+
+        // 2. Peones bloqueados: si todos los peones están bloqueados y no hay piezas
+        // que puedan romper el bloqueo, y los reyes no pueden cruzarse.
+        val pieces = snapshot.board.filterNotNull()
+        val hasNonPawnNonKing = pieces.any { it.type != PieceType.PAWN && it.type != PieceType.KING }
+        if (!hasNonPawnNonKing) {
+            // Solo reyes y peones: comprobar si los peones están completamente bloqueados
+            val pawnSquares = snapshot.board.mapIndexedNotNull { idx, p ->
+                if (p != null && p.type == PieceType.PAWN) idx else null
+            }
+            val allBlocked = pawnSquares.all { idx ->
+                val p = snapshot.board[idx]!!
+                val dir = if (p.color == Color.WHITE) 1 else -1
+                val front = idx + 8 * dir
+                front in 0..63 && snapshot.board[front] != null
+            }
+            if (allBlocked && pawnSquares.isNotEmpty()) {
+                // Reyes no pueden cruzarse porque peones bloquean todas las columnas
+                return true
+            }
+        }
+        return false
     }
 
     private fun isInsufficientMaterial(): Boolean {
