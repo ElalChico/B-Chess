@@ -104,6 +104,14 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     private val _showGameEndDialog = MutableStateFlow(false)
     val showGameEndDialog: StateFlow<Boolean> = _showGameEndDialog.asStateFlow()
 
+    // Partida pendiente de guardar: al terminar se pregunta si guardarla y se
+    // permite añadir un comentario. Hasta que el usuario decide no se escribe.
+    private val _pendingSave = MutableStateFlow<GameRecord?>(null)
+    val pendingSave: StateFlow<GameRecord?> = _pendingSave.asStateFlow()
+    private var pendingSaveRecord: GameRecord? = null
+    private var pendingSaveWhite = ""
+    private var pendingSaveBlack = ""
+
     private val _showPromotionDialog = MutableStateFlow(false)
     val showPromotionDialog: StateFlow<Boolean> = _showPromotionDialog.asStateFlow()
 
@@ -1249,14 +1257,38 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 incrementMs = lobby.incrementMs,
                 engineLevel = null
             )
-            GameHistoryStore.append(appContext, base.copy(pgn = buildPgn(base, whiteName, blackName)))
-            // --- NUEVO: registrar partida en el sistema ELO ---
-            // Room prohíbe operaciones en el hilo principal; si no, la escritura
-            // lanzaba IllegalStateException y se perdía el registro ELO.
-            viewModelScope.launch(Dispatchers.IO) {
-                try { ratingRepository.recordGame(base) } catch (_: Exception) { }
-            }
+            // La partida no se guarda todavía: primero se pregunta al jugador
+            // si quiere conservarla en el historial y con qué comentario.
+            pendingSaveRecord = base
+            pendingSaveWhite = whiteName
+            pendingSaveBlack = blackName
+            _pendingSave.value = base
         } catch (_: Exception) { }
+    }
+
+    /** Guarda la partida pendiente con el comentario indicado (puede estar vacío). */
+    fun confirmPendingSave(annotation: String) {
+        val base = pendingSaveRecord ?: return
+        val whiteName = pendingSaveWhite
+        val blackName = pendingSaveBlack
+        pendingSaveRecord = null
+        _pendingSave.value = null
+        val saved = base.copy(annotation = annotation.trim())
+        try {
+            GameHistoryStore.append(appContext, saved.copy(pgn = buildPgn(saved, whiteName, blackName)))
+        } catch (_: Exception) { }
+        // --- NUEVO: registrar partida en el sistema ELO ---
+        // Room prohíbe operaciones en el hilo principal; si no, la escritura
+        // lanzaba IllegalStateException y se perdía el registro ELO.
+        viewModelScope.launch(Dispatchers.IO) {
+            try { ratingRepository.recordGame(saved) } catch (_: Exception) { }
+        }
+    }
+
+    /** Descarta la partida pendiente: no se guarda en el historial ni en el ELO. */
+    fun discardPendingSave() {
+        pendingSaveRecord = null
+        _pendingSave.value = null
     }
 
     private fun Log_w(tag: String, e: Exception) { android.util.Log.w("VM", "handle $tag", e) }
@@ -1305,6 +1337,8 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     }
 
     fun resetGame() {
+        // Si quedara una partida sin decidir si guardarla, se descarta al empezar otra.
+        discardPendingSave()
         engine.reset()
         moveHistory.clear()
         _ui.value = _ui.value.copy(snapshot = engine.snapshot, selection = BoardSelection(null), gameEnd = null,

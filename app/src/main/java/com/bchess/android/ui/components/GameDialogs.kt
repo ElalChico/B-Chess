@@ -10,14 +10,22 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
@@ -38,6 +46,7 @@ import com.bchess.android.core.Color as ChessColor
 import com.bchess.android.core.GameEnd
 import com.bchess.android.core.Piece
 import com.bchess.android.core.PieceType
+import com.bchess.android.data.GameRecord
 import com.bchess.android.data.PieceSet
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -53,6 +62,114 @@ private fun decodePhoto(base64: String?): Bitmap? {
 }
 
 // ---------- Fin de partida ----------
+
+/**
+ * Pregunta al jugador si quiere guardar la partida recién terminada y, si
+ * acepta, permite añadir un comentario/anotación que luego se podrá consultar
+ * en el historial. Se muestra ANTES que el diálogo de resultado.
+ */
+@Composable
+fun SaveGameDialog(
+    record: GameRecord,
+    onSave: (String) -> Unit,
+    onDiscard: () -> Unit
+) {
+    var note by rememberSaveable { mutableStateOf("") }
+
+    val resultLabel = when (record.localWon) {
+        true -> "Victoria"
+        false -> "Derrota"
+        null -> "Tablas"
+    }
+    val resultColor = when (record.localWon) {
+        true -> Color(0xFF3DDC97)
+        false -> Color(0xFFFF6B6B)
+        null -> Color(0xFFD29922)
+    }
+    val opponent = record.opponent.ifBlank { "Rival" }
+    val moves = record.movesSan.size
+
+    Dialog(
+        // Si se cierra con Atrás o tocando fuera, se guarda por defecto para no
+        // perder la partida por accidente.
+        onDismissRequest = { onSave(note) },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0F1219).copy(alpha = 0.97f), RoundedCornerShape(22.dp))
+                .border(2.dp, Color(0xFF1F2430), RoundedCornerShape(22.dp))
+                .padding(20.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "¿Guardar esta partida?",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFFEEF1F5)
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(resultLabel, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = resultColor)
+                    Text(
+                        "vs $opponent · $moves jugadas",
+                        fontSize = 12.5.sp,
+                        color = Color(0xFF8B96A5),
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { if (it.length <= 500) note = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 5,
+                    shape = RoundedCornerShape(12.dp),
+                    label = { Text("Comentario / anotación (opcional)", fontSize = 12.sp) },
+                    placeholder = { Text("Ej.: buena apertura, error en el final…", fontSize = 12.sp, color = Color(0xFF8B96A5)) }
+                )
+
+                Text(
+                    "El comentario aparecerá en el historial de partidas.",
+                    fontSize = 10.5.sp,
+                    color = Color(0xFF8B96A5)
+                )
+
+                Button(
+                    onClick = { onSave(note) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFC9B15A),
+                        contentColor = Color(0xFF17130A)
+                    )
+                ) {
+                    Text("Guardar partida", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                }
+
+                OutlinedButton(
+                    onClick = onDiscard,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3440))
+                ) {
+                    Text("No guardar", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9B9B))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun GameEndDialog(

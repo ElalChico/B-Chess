@@ -48,7 +48,10 @@ data class GameRecord(
     val initialTimeMs: Long = 0L,
     val incrementMs: Long = 0L,
     // Nivel del motor (si la partida fue contra la IA); null en partidas humanas.
-    val engineLevel: Int? = null
+    val engineLevel: Int? = null,
+    // Comentario / anotación libre que el jugador escribe al terminar la partida.
+    // Se muestra en el historial y se conserva en las copias de seguridad.
+    val annotation: String = ""
 ) {
     fun dateLabel(): String = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault()).format(Date(dateMs))
 }
@@ -99,6 +102,9 @@ fun buildPgn(record: GameRecord, white: String, black: String): String {
     }
     if (record.uciMoves.isNotEmpty()) {
         sb.appendLine("[CHESSXUCI \"${record.uciMoves.joinToString(" ")}\"]")
+    }
+    if (record.annotation.isNotBlank()) {
+        sb.appendLine("[BChessNote \"${escapePgnTag(record.annotation)}\"]")
     }
     sb.appendLine()
     record.movesSan.forEachIndexed { i, san ->

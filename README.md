@@ -48,6 +48,8 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 | **Piezas** | 17 conjuntos con vista previa |
 | **Tableros** | 7 temas con vista previa |
 | **Historial** | Pestañas Historial / Torneos · Estadísticas V/D/E, racha, balance · Minigráfico últimas partidas · Límite 2 MB (auto-purga antiguas) |
+| **Guardar partida** | Al terminar, la app **pregunta si guardar** la partida y permite añadir un **comentario/anotación** que se consulta en el historial y en la reproducción |
+| **Rotación** | Vertical y horizontal (móvil girado) sin perder la partida: el tablero se adapta y la práctica usa panel lateral en horizontal |
 | **Exportar** | PGN / OGN manual desde fin de partida y perfil |
 | **Perfil rival** | Foto, estado de datos compartidos (foto/historial/PGN), revisiones a petición |
 | **Premove** | Por toque (pieza→casilla) y arrastre, cola ilimitada |

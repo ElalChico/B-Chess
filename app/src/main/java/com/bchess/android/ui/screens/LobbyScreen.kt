@@ -1475,6 +1475,22 @@ private fun HistoryItem(
                         fontWeight = FontWeight.Medium
                     )
                 }
+                // Comentario/anotación que el jugador escribió al terminar.
+                if (rec.annotation.isNotBlank()) {
+                    Text(
+                        "📝 ${rec.annotation}",
+                        fontSize = 10.sp,
+                        color = Gold,
+                        lineHeight = 14.sp,
+                        maxLines = 4,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF1A1710), RoundedCornerShape(6.dp))
+                            .border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 7.dp, vertical = 5.dp)
+                    )
+                }
                 Text(
                     "${rec.dateLabel()} · ${rec.movesSan.size} jugadas",
                     fontSize = 9.5.sp,

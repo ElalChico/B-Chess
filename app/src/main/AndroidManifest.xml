@@ -35,9 +35,8 @@
         android:theme="@style/Theme.ChessBT">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.ChessBT">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

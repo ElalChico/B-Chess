@@ -140,6 +140,22 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
                 Text(record.result, color = Gold3, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
+        // Comentario/anotación escrita al guardar la partida.
+        if (record.annotation.isNotBlank()) {
+            Text(
+                "📝 ${record.annotation}",
+                fontSize = 10.5.sp,
+                color = Gold3,
+                lineHeight = 14.sp,
+                maxLines = 3,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF1A1710), RoundedCornerShape(8.dp))
+                    .border(1.dp, Gold3.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+        }
         HudBar(oppName, false, remoteClock, record, oppPhoto)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val boardSize = minOf(maxWidth, maxHeight)

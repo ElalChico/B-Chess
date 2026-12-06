@@ -89,7 +89,8 @@ object GameHistoryStore {
             engineStrengthPercent = if (o.has("strength")) o.optInt("strength", -1).takeIf { it >= 0 } else null,
             initialTimeMs = o.optLong("itMs", 0L),
             incrementMs = o.optLong("incMs", 0L),
-            engineLevel = if (o.has("engineLvl")) o.optInt("engineLvl", -1).takeIf { it >= 0 } else null
+            engineLevel = if (o.has("engineLvl")) o.optInt("engineLvl", -1).takeIf { it >= 0 } else null,
+            annotation = o.optString("note", "")
         )
     }
 
@@ -123,6 +124,7 @@ object GameHistoryStore {
         if (r.initialTimeMs > 0) o.put("itMs", r.initialTimeMs)
         if (r.incrementMs > 0) o.put("incMs", r.incrementMs)
         r.engineLevel?.let { o.put("engineLvl", it) }
+        if (r.annotation.isNotBlank()) o.put("note", r.annotation)
         return o
     }
 

@@ -73,6 +73,7 @@ import com.bchess.android.data.discoverableIntent
 import com.bchess.android.data.requiredPermissions
 import com.bchess.android.data.rating.RatingService
 import com.bchess.android.ui.GameViewModel
+import com.bchess.android.ui.components.SaveGameDialog
 import com.bchess.android.ui.screens.ConnectionFlowScreen
 import com.bchess.android.ui.screens.ConnectionsHubScreen
 import com.bchess.android.ui.screens.GameScreen
@@ -223,6 +224,7 @@ class MainActivity : ComponentActivity() {
         val tcpError by vm.tcp.lastError.collectAsState()
         val netConnected = btState == BtState.CONNECTED || internetState == BtState.CONNECTED || tcpState == BtState.CONNECTED
         val showEndDialog by vm.showGameEndDialog.collectAsState()
+        val pendingSave by vm.pendingSave.collectAsState()
         val remoteProfile by vm.remoteProfile.collectAsState()
         val isEn = prefs.language == AppLanguage.EN
         // Encendido de Bluetooth solo cuando el usuario pulsa una acción.
@@ -617,7 +619,7 @@ class MainActivity : ComponentActivity() {
                     onTournamentNext = { vm.requestNewGame("tournament") },
                     onBackToRoom = { vm.backToRoom() },
                     onGameEndDismiss = { vm.dismissEndDialog() },
-                    showEndDialog = showEndDialog,
+                    showEndDialog = showEndDialog && pendingSave == null,
                     onViewEndResult = { vm.showEndDialog() },
                     onNewTournament = { roomTournament = true; screen = Screen.ROOM },
                     onViewProfile = { rivalProfileFromScreen = Screen.GAME; screen = Screen.RIVAL_PROFILE },
@@ -877,6 +879,16 @@ class MainActivity : ComponentActivity() {
                     },
                     title = { Text("Conexión finalizada", fontWeight = FontWeight.Bold) },
                     text = { Text(notice) }
+                )
+            }
+
+            // Al terminar una partida se pregunta si guardarla y se permite
+            // añadir un comentario que quedará visible en el historial.
+            pendingSave?.let { record ->
+                SaveGameDialog(
+                    record = record,
+                    onSave = { note -> vm.confirmPendingSave(note) },
+                    onDiscard = { vm.discardPendingSave() }
                 )
             }
         }

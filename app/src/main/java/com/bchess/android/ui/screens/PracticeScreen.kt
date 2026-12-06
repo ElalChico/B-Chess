@@ -95,6 +95,7 @@ import com.bchess.android.data.strengthLevelName
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.ChessBoard
 import com.bchess.android.ui.components.GameEndDialog
+import com.bchess.android.ui.components.SaveGameDialog
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -151,6 +152,10 @@ fun PracticeScreen(
     var saveHistory by remember { mutableStateOf(true) }
     var paused by remember { mutableStateOf(false) }
     var endSaved by remember { mutableStateOf(false) }
+    // Partida terminada pendiente de que el jugador decida si guardarla.
+    var pendingSave by remember { mutableStateOf<GameRecord?>(null) }
+    // Comentario confirmado (para mostrarlo también en la reproducción).
+    var savedAnnotation by remember { mutableStateOf("") }
     // --- Control del turno del motor -------------------------------------
     // `engineRequestPending`: hay una petición de jugada al motor en vuelo
     //   (evita lanzar dos corrutinas a la vez, que corromperían el motor).
@@ -234,16 +239,10 @@ fun PracticeScreen(
         if (endSaved) return
         endSaved = true
         if (saveHistory) {
+            // No se guarda directamente: se pregunta al jugador y se le deja
+            // escribir un comentario que se verá en el historial.
             try {
-                val rec = buildCurrentRecord(end)
-                GameHistoryStore.append(context, rec)
-                // Registrar en el sistema ELO (calibración con bots, no ELO oficial).
-                // Room no admite escrituras en el hilo principal: va a IO.
-                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    try {
-                        com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(rec)
-                    } catch (_: Exception) {}
-                }
+                pendingSave = buildCurrentRecord(end)
             } catch (_: Exception) {}
         }
     }
@@ -305,6 +304,8 @@ fun PracticeScreen(
     fun resetGame() {
         endDialogDismissed = false
         endSaved = false
+        pendingSave = null
+        savedAnnotation = ""
         premoves = emptyList()
         paused = false
         // Estado del turno del motor: la partida nueva empieza limpia.
@@ -898,7 +899,7 @@ fun PracticeScreen(
                 }
             }
 
-            if (gameEnd != null && !endDialogDismissed) {
+            if (gameEnd != null && !endDialogDismissed && pendingSave == null) {
                 val end = gameEnd!!
                 val record = buildCurrentRecord(end)
                 val localName = playerName
@@ -929,10 +930,34 @@ fun PracticeScreen(
                     },
                     onReplayPgn = {
                         saveEndIfNeeded(end)
-                        onReplay(buildCurrentRecord(end))
+                        onReplay(buildCurrentRecord(end).copy(annotation = savedAnnotation))
                     },
                     onDismiss = { endDialogDismissed = true }
                 )
+            }
+
+            // Preferencia de guardado: se pregunta si guardar y se permite
+            // añadir un comentario que quedará en el historial.
+            if (saveHistory) {
+                pendingSave?.let { rec ->
+                    SaveGameDialog(
+                        record = rec,
+                        onSave = { note ->
+                            val annotated = rec.copy(annotation = note.trim())
+                            savedAnnotation = note.trim()
+                            try { GameHistoryStore.append(context, annotated) } catch (_: Exception) {}
+                            // Registrar en ELO (calibración con bots, no ELO oficial).
+                            // Room no admite escrituras en el hilo principal.
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                try {
+                                    com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(annotated)
+                                } catch (_: Exception) {}
+                            }
+                            pendingSave = null
+                        },
+                        onDiscard = { pendingSave = null }
+                    )
+                }
             }
         }
     }
@@ -1080,7 +1105,7 @@ private fun PracticeSetup(
                 Column(Modifier.weight(1f)) {
                     Text("Guardar en historial", color = PracticeText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        if (saveHistory) "Se guardará automáticamente al terminar" else "Esta partida no se guardará",
+                        if (saveHistory) "Al terminar se preguntará si quieres guardarla" else "Esta partida no se guardará",
                         color = PracticeMuted, fontSize = 10.sp
                     )
                 }

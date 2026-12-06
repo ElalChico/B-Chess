@@ -3,6 +3,8 @@ package com.bchess.android.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,18 +91,73 @@ fun GameScreen(
     onViewProfile: () -> Unit = {},
     onViewHistory: () -> Unit = {}
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Bg)
-            .padding(horizontal = if (isFullscreen) 8.dp else 10.dp, vertical = 8.dp)
-    ) {
-        // Clock values shared by both player bars (opponent's above the board, local below)
-        val localClockMs = if (ui.localColor == ChessColor.WHITE) ui.clock.whiteMs else ui.clock.blackMs
-        val localIsLowTime = ui.lobby.timeMs > 0 && localClockMs < 30000 // 30 seconds threshold
-        val remoteClockMs = if (ui.remoteColor == ChessColor.WHITE) ui.clock.whiteMs else ui.clock.blackMs
-        val remoteIsLowTime = ui.lobby.timeMs > 0 && remoteClockMs < 30000
+    // Clock values shared by both player bars (opponent's above the board, local below)
+    val localClockMs = if (ui.localColor == ChessColor.WHITE) ui.clock.whiteMs else ui.clock.blackMs
+    val localIsLowTime = ui.lobby.timeMs > 0 && localClockMs < 30000 // 30 seconds threshold
+    val remoteClockMs = if (ui.remoteColor == ChessColor.WHITE) ui.clock.whiteMs else ui.clock.blackMs
+    val remoteIsLowTime = ui.lobby.timeMs > 0 && remoteClockMs < 30000
 
+    val opponentBar: @Composable () -> Unit = {
+        // Oponenta arriba: username + reloj grande
+        StackedBar(
+            name = ui.remoteName.ifBlank { remoteProfile?.name ?: "Rival" },
+            isYou = false,
+            isTurn = ui.snapshot.sideToMove == ui.remoteColor,
+            clockMs = remoteClockMs,
+            totalMs = ui.lobby.timeMs,
+            showClock = ui.lobby.timeMs > 0,
+            inCheck = ui.inCheck && ui.snapshot.sideToMove == ui.remoteColor,
+            sideLabel = if (ui.remoteColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
+            remotePhoto = remoteProfile?.photoBase64,
+            isLowTime = remoteIsLowTime
+        )
+    }
+    val localBar: @Composable () -> Unit = {
+        // Tu barra abajo (con reloj, menú y opciones) — usa localNameOverride (desde prefs) como fuente principal para evitar duplicados en invitado
+        StackedBar(
+            name = localNameOverride.ifBlank { ui.localName.ifBlank { "Jugador" } },
+            isYou = true,
+            isTurn = ui.snapshot.sideToMove == ui.localColor,
+            clockMs = localClockMs,
+            totalMs = ui.lobby.timeMs,
+            showClock = ui.lobby.timeMs > 0,
+            inCheck = ui.inCheck && ui.snapshot.sideToMove == ui.localColor,
+            sideLabel = if (ui.localColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
+            photoBase64 = localPhotoBase64,
+            isLowTime = localIsLowTime,
+            showMenu = false,
+            gameEnd = ui.gameEnd,
+            onExitFullscreen = onToggleFullscreen,
+            onResign = onResign
+        )
+    }
+    val boardArea: @Composable (Modifier) -> Unit = { boardModifier ->
+        BoxWithConstraints(
+            modifier = boardModifier.clickable { onClearSelection() },
+            contentAlignment = Alignment.Center
+        ) {
+            val boardSize = minOf(maxWidth, maxHeight)
+            ChessBoard(
+                snapshot = ui.snapshot,
+                perspective = ui.localColor,
+                selection = BoardSelection(
+                    from = ui.selection.from,
+                    legalTargets = ui.selection.legalTargets,
+                    lastMove = ui.selection.lastMove,
+                    checkKingSquare = ui.checkKing,
+                    errorSquare = ui.selection.errorSquare
+                ),
+                onSquareTap = onSquareTap,
+                modifier = Modifier.size(boardSize).aspectRatio(1f),
+                theme = boardTheme,
+                pieceSet = pieceSet,
+                showMoveIndicators = moveIndicators,
+                showCoordinates = showCoordinates,
+                premoves = ui.premoves
+            )
+        }
+    }
+    val topStatus: @Composable () -> Unit = {
         // Fila superior: estado + control + menú de tres puntos
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
@@ -161,70 +218,8 @@ fun GameScreen(
                 OverflowMenu(onResign = onResign, onExitFullscreen = onDisconnect)
             }
         }
-        Spacer(Modifier.height(6.dp))
-
-        // Oponenta arriba: username + reloj grande
-        StackedBar(
-            name = ui.remoteName.ifBlank { remoteProfile?.name ?: "Rival" },
-            isYou = false,
-            isTurn = ui.snapshot.sideToMove == ui.remoteColor,
-            clockMs = remoteClockMs,
-            totalMs = ui.lobby.timeMs,
-            showClock = ui.lobby.timeMs > 0,
-            inCheck = ui.inCheck && ui.snapshot.sideToMove == ui.remoteColor,
-            sideLabel = if (ui.remoteColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
-            remotePhoto = remoteProfile?.photoBase64,
-            isLowTime = remoteIsLowTime
-        )
-        Spacer(Modifier.height(4.dp))
-
-        // Board sized to the smallest available dimension -> never overflows
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clickable { onClearSelection() },
-            contentAlignment = Alignment.Center
-        ) {
-            val boardSize = minOf(maxWidth, maxHeight)
-            ChessBoard(
-                snapshot = ui.snapshot,
-                perspective = ui.localColor,
-                selection = BoardSelection(
-                    from = ui.selection.from,
-                    legalTargets = ui.selection.legalTargets,
-                    lastMove = ui.selection.lastMove,
-                    checkKingSquare = ui.checkKing,
-                    errorSquare = ui.selection.errorSquare
-                ),
-                onSquareTap = onSquareTap,
-                modifier = Modifier.size(boardSize).aspectRatio(1f),
-                theme = boardTheme,
-                pieceSet = pieceSet,
-                showMoveIndicators = moveIndicators,
-                showCoordinates = showCoordinates,
-                premoves = ui.premoves
-            )
-        }
-
-        // Tu barra abajo (con reloj, menú y opciones) — usa localNameOverride (desde prefs) como fuente principal para evitar duplicados en invitado
-        StackedBar(
-            name = localNameOverride.ifBlank { ui.localName.ifBlank { "Jugador" } },
-            isYou = true,
-            isTurn = ui.snapshot.sideToMove == ui.localColor,
-            clockMs = localClockMs,
-            totalMs = ui.lobby.timeMs,
-            showClock = ui.lobby.timeMs > 0,
-            inCheck = ui.inCheck && ui.snapshot.sideToMove == ui.localColor,
-            sideLabel = if (ui.localColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
-            photoBase64 = localPhotoBase64,
-            isLowTime = localIsLowTime,
-            showMenu = false,
-            gameEnd = ui.gameEnd,
-            onExitFullscreen = onToggleFullscreen,
-            onResign = onResign
-        )
-
+    }
+    val infoControls: @Composable () -> Unit = {
         ui.lastError?.let {
             Text(it, color = Red, fontSize = 12.5.sp, modifier = Modifier.padding(top = 4.dp, start = 4.dp))
         }
@@ -333,6 +328,47 @@ fun GameScreen(
                         Text(if (ui.soundEnabled) "Desactivar" else "Activar", color = Gold, fontSize = 12.sp)
                     }
                 }
+            }
+        }
+    }
+
+    val padH = if (isFullscreen) 8.dp else 10.dp
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Bg)
+    ) {
+        val landscape = maxWidth > maxHeight
+        if (landscape) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                boardArea(Modifier.weight(0.62f).fillMaxHeight())
+                Column(
+                    modifier = Modifier
+                        .weight(0.38f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    topStatus()
+                    opponentBar()
+                    localBar()
+                    infoControls()
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = padH, vertical = 8.dp)
+            ) {
+                topStatus()
+                Spacer(Modifier.height(6.dp))
+                opponentBar()
+                Spacer(Modifier.height(4.dp))
+                boardArea(Modifier.fillMaxWidth().weight(1f))
+                localBar()
+                infoControls()
             }
         }
 
