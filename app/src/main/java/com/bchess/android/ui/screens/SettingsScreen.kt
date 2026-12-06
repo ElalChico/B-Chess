@@ -927,8 +927,16 @@ private fun EloSection(
     activity: Activity? = null
 ) {
     val context = LocalContext.current
-    val ratingService = RatingService.getOrCreate(context)
-    val profile = ratingService.getCurrentProfile()
+    // getOrCreate solo prepara la instancia; nunca lanzamos consultas Room desde
+    // el hilo principal (Room lanza IllegalStateException y cerraba Settings).
+    val ratingService = remember(context) { RatingService.getOrCreate(context) }
+    var profile by remember { mutableStateOf<com.bchess.android.data.rating.entity.ProfileEntity?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
+    LaunchedEffect(reloadKey) {
+        profile = withContext(Dispatchers.IO) {
+            try { ratingService.getCurrentProfile() } catch (_: Exception) { null }
+        }
+    }
     var showConfirmDelete by remember { mutableStateOf(false) }
     var confirmText by remember { mutableStateOf("") }
     val exportLauncher = rememberLauncherForActivityResult(
@@ -937,11 +945,13 @@ private fun EloSection(
         if (uri != null) {
             scope.launch {
                 try {
-                    val json = ratingService.repo.getCurrentProfile()?.let {
-                        Json { prettyPrint = true }.encodeToString(
-                            com.bchess.android.data.rating.entity.ProfileEntity.serializer(),
-                            it
-                        )
+                    val json = withContext(Dispatchers.IO) {
+                        ratingService.repo.getCurrentProfile()?.let {
+                            Json { prettyPrint = true }.encodeToString(
+                                com.bchess.android.data.rating.entity.ProfileEntity.serializer(),
+                                it
+                            )
+                        }
                     } ?: return@launch
                     BchessExport.exportRating(context, "bchess20", json)
                 } catch (e: Exception) {
@@ -961,16 +971,19 @@ private fun EloSection(
                         com.bchess.android.data.rating.entity.ProfileEntity.serializer(),
                         json
                     )
-                    val current = ratingService.repo.getCurrentProfile()
-                    if (current != null) {
-                        ratingService.repo.profileDao.update(
-                            id = current.id,
-                            elo = profileEntity.currentElo,
-                            sigma = profileEntity.currentSigma,
-                            status = profileEntity.status,
-                            now = System.currentTimeMillis()
-                        )
+                    withContext(Dispatchers.IO) {
+                        val current = ratingService.repo.getCurrentProfile()
+                        if (current != null) {
+                            ratingService.repo.profileDao.update(
+                                id = current.id,
+                                elo = profileEntity.currentElo,
+                                sigma = profileEntity.currentSigma,
+                                status = profileEntity.status,
+                                now = System.currentTimeMillis()
+                            )
+                        }
                     }
+                    reloadKey++
                 } catch (e: Exception) {
                     // Silencioso
                 }
@@ -992,8 +1005,11 @@ private fun EloSection(
             ) {
                 Button(
                     onClick = {
-                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            ratingService.repo.recalibrate()
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                try { ratingService.repo.recalibrate() } catch (_: Exception) { }
+                            }
+                            reloadKey++
                         }
                     },
                     modifier = Modifier.weight(1f).height(44.dp),
@@ -1067,10 +1083,16 @@ private fun EloSection(
                         Button(
                             onClick = {
                                 if (confirmText.trim().uppercase() == "ELIMINAR" || confirmText.trim().uppercase() == "DELETE") {
-                                    ratingService.repo.wipeAllData()
-                                    prefs.resetProfile()
-                                    showConfirmDelete = false
-                                    confirmText = ""
+                                    // Room no permite escrituras en el hilo principal.
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            try { ratingService.repo.wipeAllData() } catch (_: Exception) { }
+                                        }
+                                        prefs.resetProfile()
+                                        showConfirmDelete = false
+                                        confirmText = ""
+                                        reloadKey++
+                                    }
                                 }
                             },
                             modifier = Modifier.weight(1f).height(44.dp),

@@ -238,9 +238,12 @@ fun PracticeScreen(
                 val rec = buildCurrentRecord(end)
                 GameHistoryStore.append(context, rec)
                 // Registrar en el sistema ELO (calibración con bots, no ELO oficial).
-                try {
-                    com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(rec)
-                } catch (_: Exception) {}
+                // Room no admite escrituras en el hilo principal: va a IO.
+                coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    try {
+                        com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(rec)
+                    } catch (_: Exception) {}
+                }
             } catch (_: Exception) {}
         }
     }

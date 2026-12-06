@@ -192,13 +192,17 @@ fun LobbyScreen(
         RatingEngine.compute(extended, strengthPercent)
     }
     // Perfil ELO v2.0 desde Room (para RatingFromProfile).
-    // getOrCreate puede fallar si Room no está listo; usamos fallback seguro.
-    val eloProfile = remember {
-        try {
-            RatingService.getOrCreate(context).getCurrentProfile()
-        } catch (e: Exception) {
-            android.util.Log.w("LobbyScreen", "RatingService no disponible", e)
-            null
+    // Room prohíbe consultas en el hilo principal, así que cargamos en IO.
+    var eloProfile by remember { mutableStateOf<ProfileEntity?>(null) }
+    var eloProfileKey by remember { mutableStateOf(0) }
+    LaunchedEffect(eloProfileKey) {
+        eloProfile = withContext(Dispatchers.IO) {
+            try {
+                RatingService.getOrCreate(context).getCurrentProfile()
+            } catch (e: Exception) {
+                android.util.Log.w("LobbyScreen", "RatingService no disponible", e)
+                null
+            }
         }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->

@@ -1251,7 +1251,11 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             )
             GameHistoryStore.append(appContext, base.copy(pgn = buildPgn(base, whiteName, blackName)))
             // --- NUEVO: registrar partida en el sistema ELO ---
-            ratingRepository.recordGame(base)
+            // Room prohíbe operaciones en el hilo principal; si no, la escritura
+            // lanzaba IllegalStateException y se perdía el registro ELO.
+            viewModelScope.launch(Dispatchers.IO) {
+                try { ratingRepository.recordGame(base) } catch (_: Exception) { }
+            }
         } catch (_: Exception) { }
     }
 
