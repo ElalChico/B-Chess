@@ -192,7 +192,15 @@ fun LobbyScreen(
         RatingEngine.compute(extended, strengthPercent)
     }
     // Perfil ELO v2.0 desde Room (para RatingFromProfile).
-    val eloProfile = remember { RatingService.getOrCreate(context).getCurrentProfile() }
+    // getOrCreate puede fallar si Room no está listo; usamos fallback seguro.
+    val eloProfile = remember {
+        try {
+            RatingService.getOrCreate(context).getCurrentProfile()
+        } catch (e: Exception) {
+            android.util.Log.w("LobbyScreen", "RatingService no disponible", e)
+            null
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         photoError = null
         if (uri != null) {
