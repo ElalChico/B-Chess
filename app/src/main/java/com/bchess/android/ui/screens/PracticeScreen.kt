@@ -423,7 +423,8 @@ fun PracticeScreen(
                     // Se razona sobre el snapshot REAL de la partida, no sobre
                     // una reconstrucción del historial (podía divergir y el
                     // motor devolvía jugadas que no existían en el tablero).
-                    val response = engineManager.bestMoveFromSnapshot(engine.snapshot, strengthPercent)
+                    // Usar siempre el valor actual de prefs (por si se cambió en Ajustes)
+                    val response = engineManager.bestMoveFromSnapshot(engine.snapshot, prefs.strengthPercent)
                     // Si mientras pensaba se reinició la partida, la respuesta
                     // ya no sirve: se descarta.
                     if (token != gameToken) return@launch

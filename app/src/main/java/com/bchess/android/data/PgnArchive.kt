@@ -94,6 +94,8 @@ object PgnArchive {
         val opponentName = if (localIsWhite) black else white
         val timeControl = parseTimeControl(tags["TimeControl"].orEmpty())
         val dateMs = parseDate(tags["Date"])
+        // Leer anotación/comentario del PGN (etiqueta BChessNote)
+        val annotation = tags["BChessNote"]?.let { unescapeTag(it) } ?: ""
         val record = GameRecord(
             dateMs = dateMs,
             opponent = opponentName,
@@ -110,7 +112,8 @@ object PgnArchive {
             finalFen = engine.toFEN(),
             playerName = playerName,
             uciMoves = uciMoves,
-            localIsHost = tags["BChessRole"]?.let { it.equals("host", ignoreCase = true) }
+            localIsHost = tags["BChessRole"]?.let { it.equals("host", ignoreCase = true) },
+            annotation = annotation
         )
         return record.copy(pgn = buildPgn(record, white, black))
     }

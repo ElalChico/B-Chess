@@ -29,7 +29,8 @@ object GameHistoryStore {
                 out.add(recordFromJson(arr.getJSONObject(i)))
             }
         } catch (_: Exception) { }
-        return out
+        // Asegurar orden: más reciente primero, usando ms como desempate
+        return out.sortedByDescending { it.dateMs }
     }
 
     /** Serializa una lista de partidas a JSON (copia de seguridad). */
@@ -156,7 +157,13 @@ object GameHistoryStore {
         val existing = load(context).toMutableList()
         var added = 0
         var corrected = 0
-        imported.distinctBy(::gameKey).forEach { rec ->
+        
+        // Ordenar por fecha (más reciente primero) y por ms si misma fecha
+        val sortedImported = imported
+            .distinctBy(::gameKey)
+            .sortedByDescending { it.dateMs }
+        
+        sortedImported.forEach { rec ->
             val idx = existing.indexOfFirst { gameKey(it) == gameKey(rec) }
             if (idx >= 0) {
                 val old = existing[idx]
@@ -182,19 +189,23 @@ object GameHistoryStore {
                 added++
             }
         }
-        writeAll(context, existing)
+        
+        // Re-ordenar todo el historial: más reciente primero, usando ms como desempate
+        val sortedAll = existing.sortedByDescending { it.dateMs }
+        writeAll(context, sortedAll)
         return added + corrected
     }
 
     /**
      * Clave independiente de la orientación (quién es local), para reconocer
      * la misma partida al reimportarla y poder corregir su perspectiva.
+     * Incluye fecha con hora (ms) para evitar colisiones en el mismo día.
      */
     private fun gameKey(record: GameRecord): String {
         val moves = record.uciMoves.takeIf { it.isNotEmpty() }?.joinToString(" ")
             ?: record.movesSan.joinToString(" ")
         return listOf(
-            SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(record.dateMs)),
+            SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date(record.dateMs)),
             record.result,
             record.timeLabel,
             moves

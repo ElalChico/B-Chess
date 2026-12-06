@@ -366,6 +366,63 @@ fun SettingsScreen(
             )
         }
 
+        // ============ STOCKFISH (PRÁCTICA) ============
+        Section(t("STOCKFISH (PRÁCTICA)", "STOCKFISH (PRACTICE)"))
+        SectionBody {
+            var strength by remember { mutableIntStateOf(prefs.strengthPercent) }
+            val levelName = com.bchess.android.data.strengthLevelName(strength, isEn)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        t("Nivel de dificultad", "Difficulty level"),
+                        color = Text1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "$strength% · $levelName",
+                        color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+                androidx.compose.material3.Slider(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = strength.toFloat(),
+                    valueRange = 0f..100f,
+                    onValueChange = { strength = it.toInt(); prefs.setStrengthPercent(strength) },
+                    steps = 100,
+                    enabled = true,
+                    colors = androidx.compose.material3.SliderDefaults.colors(
+                        thumbColor = Gold,
+                        activeTrackColor = Gold,
+                        inactiveTrackColor = Line2
+                    )
+                )
+                // Etiquetas de referencia
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(t("Principiante (0%)", "Beginner (0%)"), color = Muted, fontSize = 9.sp)
+                    Text(t("Intermedio (50%)", "Intermediate (50%)"), color = Muted, fontSize = 9.sp)
+                    Text(t("Muy difícil (100%)", "Very hard (100%)"), color = Muted, fontSize = 9.sp)
+                }
+                ToggleRow(
+                    t("Progresión automática", "Auto progression"),
+                    t("Sube el nivel tras ganar X partidas", "Raise level after winning X games"),
+                    prefs.progressiveLevel
+                ) { prefs.setProgressiveLevel(it) }
+                Text(
+                    t(
+                        "0% = aleatorio · 25% = casual · 50% = club · 75% = fuerte · 100% = experto. Cambios surten efecto en la siguiente partida.",
+                        "0% = random · 25% = casual · 50% = club · 75% = strong · 100% = expert. Changes take effect in the next game."
+                    ),
+                    color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+                )
+            }
+        }
+
         // ============ PRIVACIDAD Y COMPARTIR ============
         Section(t("COMPARTIR CON EL RIVAL", "SHARING WITH OPPONENT"))
         SectionBody {
