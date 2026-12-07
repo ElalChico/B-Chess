@@ -1,5 +1,5 @@
 /*
- * B-CHESS · © Elal Chico
+ * B-CHESS · © S4moth
  * Sistema de diseño unificado: botones, campos y tarjetas.
  */
 package com.bchess.android.ui.theme
@@ -54,7 +54,7 @@ val Green = Color(0xFF3DDC97)
 val Blue = Color(0xFF5B9DF9)
 val Red = Color(0xFFFF6B6B)
 
-const val APP_SIGN = "B-Chess · © Elal Chico"
+const val APP_SIGN = "B-Chess · © S4moth"
 
 /** Botón primario: negro, texto dorado, borde fino dorado. */
 @Composable

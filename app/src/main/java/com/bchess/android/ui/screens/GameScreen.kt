@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -39,6 +40,7 @@ import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.GameEndDialog
 import com.bchess.android.ui.components.PromotionPieceDialog
 import com.bchess.android.ui.components.TournamentEndDialog
+import com.bchess.core.broadcast.BroadcastState
 
 private val Bg = Color(0xFF0B0D10)
 private val Card = Color(0xFF171D25)
@@ -89,8 +91,18 @@ fun GameScreen(
     onBackToHome: () -> Unit = {},
     onBackToConnections: () -> Unit = {},
     onViewProfile: () -> Unit = {},
-    onViewHistory: () -> Unit = {}
+    onViewHistory: () -> Unit = {},
+    onOpenBroadcast: () -> Unit = {}
 ) {
+    // Modo espectador: el tablero muestra el stream ajeno (solo lectura).
+    // La partida local NO se toca: solo cambia lo que se pinta.
+    val spectatorSnapshot = ui.broadcastSnapshot
+    val spectatorBoard = ui.broadcastBoard
+    val isSpectating = ui.broadcastState is BroadcastState.Spectating && spectatorBoard != null
+    val shownBoard = if (isSpectating) spectatorBoard!! else ui.snapshot
+    val shownWhiteName = if (isSpectating) spectatorSnapshot?.whiteName.orEmpty() else ""
+    val shownBlackName = if (isSpectating) spectatorSnapshot?.blackName.orEmpty() else ""
+
     // Clock values shared by both player bars (opponent's above the board, local below)
     val localClockMs = if (ui.localColor == ChessColor.WHITE) ui.clock.whiteMs else ui.clock.blackMs
     val localIsLowTime = ui.lobby.timeMs > 0 && localClockMs < 30000 // 30 seconds threshold
@@ -100,14 +112,14 @@ fun GameScreen(
     val opponentBar: @Composable () -> Unit = {
         // Oponenta arriba: username + reloj grande
         StackedBar(
-            name = ui.remoteName.ifBlank { remoteProfile?.name ?: "Rival" },
+            name = if (isSpectating) shownWhiteName.ifBlank { "Blancas" } else ui.remoteName.ifBlank { remoteProfile?.name ?: "Rival" },
             isYou = false,
-            isTurn = ui.snapshot.sideToMove == ui.remoteColor,
-            clockMs = remoteClockMs,
-            totalMs = ui.lobby.timeMs,
-            showClock = ui.lobby.timeMs > 0,
-            inCheck = ui.inCheck && ui.snapshot.sideToMove == ui.remoteColor,
-            sideLabel = if (ui.remoteColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
+            isTurn = shownBoard.sideToMove == if (isSpectating) ChessColor.WHITE else ui.remoteColor,
+            clockMs = if (isSpectating) spectatorSnapshot?.whiteMs ?: 0L else remoteClockMs,
+            totalMs = if (isSpectating) spectatorSnapshot?.whiteMs ?: 0L else ui.lobby.timeMs,
+            showClock = if (isSpectating) (spectatorSnapshot?.whiteMs ?: 0L) > 0L else ui.lobby.timeMs > 0,
+            inCheck = ui.inCheck && shownBoard.sideToMove == if (isSpectating) ChessColor.WHITE else ui.remoteColor,
+            sideLabel = if (isSpectating) "BLANCAS" else if (ui.remoteColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
             remotePhoto = remoteProfile?.photoBase64,
             isLowTime = remoteIsLowTime
         )
@@ -115,14 +127,14 @@ fun GameScreen(
     val localBar: @Composable () -> Unit = {
         // Tu barra abajo (con reloj, menú y opciones) — usa localNameOverride (desde prefs) como fuente principal para evitar duplicados en invitado
         StackedBar(
-            name = localNameOverride.ifBlank { ui.localName.ifBlank { "Jugador" } },
+            name = if (isSpectating) shownBlackName.ifBlank { "Negras" } else localNameOverride.ifBlank { ui.localName.ifBlank { "Jugador" } },
             isYou = true,
-            isTurn = ui.snapshot.sideToMove == ui.localColor,
-            clockMs = localClockMs,
-            totalMs = ui.lobby.timeMs,
-            showClock = ui.lobby.timeMs > 0,
-            inCheck = ui.inCheck && ui.snapshot.sideToMove == ui.localColor,
-            sideLabel = if (ui.localColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
+            isTurn = shownBoard.sideToMove == if (isSpectating) ChessColor.BLACK else ui.localColor,
+            clockMs = if (isSpectating) spectatorSnapshot?.blackMs ?: 0L else localClockMs,
+            totalMs = if (isSpectating) spectatorSnapshot?.blackMs ?: 0L else ui.lobby.timeMs,
+            showClock = if (isSpectating) (spectatorSnapshot?.blackMs ?: 0L) > 0L else ui.lobby.timeMs > 0,
+            inCheck = ui.inCheck && shownBoard.sideToMove == if (isSpectating) ChessColor.BLACK else ui.localColor,
+            sideLabel = if (isSpectating) "NEGRAS" else if (ui.localColor == ChessColor.WHITE) "BLANCAS" else "NEGRAS",
             photoBase64 = localPhotoBase64,
             isLowTime = localIsLowTime,
             showMenu = false,
@@ -133,27 +145,27 @@ fun GameScreen(
     }
     val boardArea: @Composable (Modifier) -> Unit = { boardModifier ->
         BoxWithConstraints(
-            modifier = boardModifier.clickable { onClearSelection() },
+            modifier = boardModifier.clickable { if (!isSpectating) onClearSelection() },
             contentAlignment = Alignment.Center
         ) {
             val boardSize = minOf(maxWidth, maxHeight)
             ChessBoard(
-                snapshot = ui.snapshot,
-                perspective = ui.localColor,
-                selection = BoardSelection(
+                snapshot = shownBoard,
+                perspective = if (isSpectating) ChessColor.WHITE else ui.localColor,
+                selection = if (isSpectating) BoardSelection(null) else BoardSelection(
                     from = ui.selection.from,
                     legalTargets = ui.selection.legalTargets,
                     lastMove = ui.selection.lastMove,
                     checkKingSquare = ui.checkKing,
                     errorSquare = ui.selection.errorSquare
                 ),
-                onSquareTap = onSquareTap,
+                onSquareTap = { square -> if (!isSpectating) onSquareTap(square) },
                 modifier = Modifier.size(boardSize).aspectRatio(1f),
                 theme = boardTheme,
                 pieceSet = pieceSet,
                 showMoveIndicators = moveIndicators,
                 showCoordinates = showCoordinates,
-                premoves = ui.premoves
+                premoves = if (isSpectating) emptyList() else ui.premoves
             )
         }
     }
@@ -172,6 +184,23 @@ fun GameScreen(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
+            val broadcastLive = ui.broadcastState is BroadcastState.Live
+            if (broadcastLive) {
+                Box(
+                    modifier = Modifier
+                        .background(Color(0xFF12241B), RoundedCornerShape(6.dp))
+                        .border(1.dp, Color(0xFF1E3B2B), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = "EN VIVO · ${ui.broadcastSpectators}",
+                        color = Green,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
             if (ui.premoves.isNotEmpty()) {
                 Box(
                     modifier = Modifier
@@ -215,7 +244,11 @@ fun GameScreen(
             }
             if (ui.gameEnd == null) {
                 Spacer(Modifier.width(6.dp))
-                OverflowMenu(onResign = onResign, onExitFullscreen = onDisconnect)
+                OverflowMenu(
+                    onResign = onResign,
+                    onExitFullscreen = onDisconnect,
+                    onStartBroadcast = onOpenBroadcast
+                )
             }
         }
     }
@@ -462,6 +495,8 @@ fun GameScreen(
 }
 
 private fun statusText(ui: UiGameState): String = when {
+    ui.broadcastState is BroadcastState.Spectating ->
+        "Viendo la transmisión ${ui.broadcastStreamId.orEmpty()} · solo lectura"
     ui.gameEnd != null -> ui.gameEnd.message
     ui.pendingReconnect && ui.disconnectedSide == "remote" -> "Rival desconectado · reintentando conexión..."
     ui.pendingReconnect && ui.disconnectedSide == "local" -> "Conexión perdida · reintentando..."
@@ -823,7 +858,8 @@ private fun ActionBtn(label: String, weak: Boolean, modifier: Modifier = Modifie
 private fun OverflowMenu(
     onResign: () -> Unit,
     compact: Boolean = false,
-    onExitFullscreen: (() -> Unit)? = null
+    onExitFullscreen: (() -> Unit)? = null,
+    onStartBroadcast: (() -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     val buttonSize = if (compact) 30.dp else 34.dp
@@ -862,6 +898,20 @@ private fun OverflowMenu(
                 },
                 onClick = { expanded = false; onResign() }
             )
+            if (onStartBroadcast != null) {
+                DropdownMenuItem(
+                    text = { Text("Transmitir partida", color = Text1, fontWeight = FontWeight.Bold, fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Cast,
+                            contentDescription = null,
+                            tint = Green,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = { expanded = false; onStartBroadcast() }
+                )
+            }
             if (onExitFullscreen != null) {
                 DropdownMenuItem(
                     text = { Text("Salir", color = Text1, fontWeight = FontWeight.Bold, fontSize = 13.sp) },

@@ -552,7 +552,7 @@ private fun DeveloperCard(
                     if (githubAvatar != null) {
                         Image(
                             githubAvatar,
-                            contentDescription = "Foto de GitHub de Elal Chico",
+                            contentDescription = "Foto de GitHub de S4moth",
                             modifier = Modifier.fillMaxSize().clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
@@ -561,7 +561,7 @@ private fun DeveloperCard(
                     }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("Creado por Elal Chico", color = Text1, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Creado por S4moth", color = Text1, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text("Hacking ético & OpenSource · Soberanía tecnológica", color = Muted, fontSize = 10.5.sp, maxLines = 1)
                 }
                 Icon(
@@ -679,7 +679,7 @@ private fun AboutDeveloperDialog(
                         if (githubAvatar != null) {
                             Image(
                                 githubAvatar,
-                                contentDescription = "Foto de GitHub de Elal Chico",
+                                contentDescription = "Foto de GitHub de S4moth",
                                 modifier = Modifier.fillMaxSize().clip(CircleShape),
                                 contentScale = ContentScale.Crop
                             )
@@ -688,7 +688,7 @@ private fun AboutDeveloperDialog(
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Elal Chico", color = Text1, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("S4moth", color = Text1, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Text("Desarrollador de B-Chess", color = Muted, fontSize = 14.sp)
                     }
                     Text(

@@ -74,6 +74,8 @@ import com.bchess.android.data.requiredPermissions
 import com.bchess.android.data.rating.RatingService
 import com.bchess.android.ui.GameViewModel
 import com.bchess.android.ui.components.SaveGameDialog
+import com.bchess.android.ui.components.BroadcastPanelDialog
+import com.bchess.android.ui.components.ScreenCutRelayViewerDialog
 import com.bchess.android.ui.screens.ConnectionFlowScreen
 import com.bchess.android.ui.screens.ConnectionsHubScreen
 import com.bchess.android.ui.screens.GameScreen
@@ -208,6 +210,8 @@ class MainActivity : ComponentActivity() {
         var replayRecord by remember { mutableStateOf<GameRecord?>(null) }
         var rivalProfileFromScreen by remember { mutableStateOf<Screen?>(null) }
         var returnToPracticeFromSettings by remember { mutableStateOf(false) }
+        var broadcastPanelOpen by remember { mutableStateOf(false) }
+        var screenCutRelayOpen by remember { mutableStateOf(false) }
         val updateScope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
 
         LaunchedEffect(screen) { if (screen == Screen.PROFILE) history = GameHistoryStore.load(activity) }
@@ -624,6 +628,7 @@ class MainActivity : ComponentActivity() {
                     onNewTournament = { roomTournament = true; screen = Screen.ROOM },
                     onViewProfile = { rivalProfileFromScreen = Screen.GAME; screen = Screen.RIVAL_PROFILE },
                     onViewHistory = { screen = Screen.PROFILE },
+                    onOpenBroadcast = { broadcastPanelOpen = true },
                     onBackToHome = { fullscreen = false; screen = Screen.HOME },
                     onBackToConnections = { fullscreen = false; screen = Screen.CONEXIONES },
                     onReplayPgn = {
@@ -891,6 +896,49 @@ class MainActivity : ComponentActivity() {
                     record = record,
                     onSave = { note -> vm.confirmPendingSave(note) },
                     onDiscard = { vm.discardPendingSave() }
+                )
+            }
+
+            // Panel de transmisión/espectador en vivo.
+            if (broadcastPanelOpen) {
+                BroadcastPanelDialog(
+                    ui = ui,
+                    onDismiss = { broadcastPanelOpen = false },
+                    onStart = { relayUrl, streamId, password, token ->
+                        vm.startBroadcast(
+                            config = com.bchess.core.broadcast.BroadcastConfig(
+                                enabled = true,
+                                role = com.bchess.core.broadcast.BroadcastRole.BROADCASTER,
+                                targets = setOf(
+                                    com.bchess.core.broadcast.BroadcastTarget.MOBILE,
+                                    com.bchess.core.broadcast.BroadcastTarget.DESKTOP_EXE,
+                                    com.bchess.core.broadcast.BroadcastTarget.DESKTOP_WEB
+                                ),
+                                password = password.ifBlank { null },
+                                maxSpectators = 50,
+                                relayUrl = relayUrl,
+                                relayToken = token.ifBlank { null }
+                            ),
+                            streamId = streamId
+                        )
+                    },
+                    onStop = { vm.stopBroadcast("Transmisión detenida") },
+                    onJoin = { relayUrl, streamId, password, token ->
+                        vm.joinBroadcastAsSpectator(
+                            relayUrl = relayUrl,
+                            streamId = streamId,
+                            password = password.ifBlank { null },
+                            token = token.ifBlank { null }
+                        )
+                    },
+                    onOpenScreenCutRelay = { screenCutRelayOpen = true }
+                )
+            }
+
+            // Visor de ScreenCutRelay (solo lectura de otra transmision).
+            if (screenCutRelayOpen) {
+                ScreenCutRelayViewerDialog(
+                    onDismiss = { screenCutRelayOpen = false }
                 )
             }
         }

@@ -1,5 +1,5 @@
 /*
- * B-Chess · © Elal Chico
+ * B-Chess · © S4moth
  * Señalización WebRTC vía Firebase Realtime Database.
  * Solo intercambia metadatos (SDP/ICE) para el "apretón de manos";
  * una vez establecida la conexión P2P, Firebase queda fuera de la partida.

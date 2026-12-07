@@ -3,9 +3,9 @@
 **Juega al ajedrez entre dos móviles sin servidores, sin cuentas, sin registro.**
 Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distancia · Stockfish local
 
-[![Descargar B-Chess APK](https://img.shields.io/github/v/release/ElalChico/B-Chess?label=Descargar%20APK&color=0078D4&logo=github&style=for-the-badge)](https://github.com/ElalChico/B-Chess/releases/latest)
-[![B-Chess Desktop](https://img.shields.io/badge/Desktop-Windows-2ea043?style=for-the-badge&logo=github)](https://github.com/ElalChico/B-Chess-Desktop)
-[![B-Chess Web](https://img.shields.io/badge/Web-Navegador-blue?style=for-the-badge&logo=google-chrome)](https://elalchico.github.io/B-Chess-Desktop/)
+[![Descargar B-Chess APK](https://img.shields.io/github/v/release/S4moth/B-Chess?label=Descargar%20APK&color=0078D4&logo=github&style=for-the-badge)](https://github.com/S4moth/B-Chess/releases/latest)
+[![B-Chess Desktop](https://img.shields.io/badge/Desktop-Windows-2ea043?style=for-the-badge&logo=github)](https://github.com/S4moth/B-Chess-Desktop)
+[![B-Chess Web](https://img.shields.io/badge/Web-Navegador-blue?style=for-the-badge&logo=google-chrome)](https://s4moth.github.io/B-Chess-Desktop/)
 
 > **Instala el APK en Android 8 o superior.** La app se actualiza sola desde GitHub Releases: al iniciar consulta si hay versión nueva y muestra un botón para descargar e instalar, conservando tus partidas, perfil y ajustes (mismo paquete y misma firma de release).
 
@@ -15,9 +15,9 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 | Plataforma | Enlace |
 |------------|--------|
-| **Android (APK universal 4 ABIs)** | [⬇️ Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Página de releases](https://github.com/ElalChico/B-Chess/releases) |
-| **Windows (Desktop nativo + PWA)** | [B-Chess Desktop](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
-| **Web (PWA en navegador)** | [B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) |
+| **Android (APK universal 4 ABIs)** | [⬇️ Última release](https://github.com/S4moth/B-Chess/releases/latest) · [Página de releases](https://github.com/S4moth/B-Chess/releases) |
+| **Windows (Desktop nativo + PWA)** | [B-Chess Desktop](https://github.com/S4moth/B-Chess-Desktop/releases/latest) |
+| **Web (PWA en navegador)** | [B-Chess Web](https://s4moth.github.io/B-Chess-Desktop/) |
 
 > 💡 **Compatibilidad multiplataforma:** Android, Desktop y Web usan el mismo protocolo P2P y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
 
@@ -58,6 +58,66 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 ---
 
+## 📡 Transmisión en directo y espectador (B3)
+
+> B-Chess puede **transmitir** la partida en curso y, a la vez, **ver** la partida
+> que esté emitiendo otra app (incluido **ScreenCutRelay**). El canal de
+> transmisión es **independiente**: no interfiere con la partida, el reloj ni el
+> motor.
+
+| | |
+|---|---|
+| **Protocolo** | B3 — un JSON por línea con discriminador `type` (`start`, `move`, `clock`, `snapshot`, `end`, `join`, `joinAck`, `leave`, `status`, `ping`, `pong`, `error`) |
+| **Transporte** | WebSocket sin dependencias, endpoint `/broadcast/{código}?role=broadcaster\|spectator` |
+| **Relay** | Incluido en B-Chess Desktop (`node relay-server.js`) y arranca solo con la app de escritorio (puerto **5892**, `0.0.0.0`) |
+
+### Emitir (APK y EXE)
+
+| Plataforma | Cómo |
+|---|---|
+| **Android** | Partida ▸ menú **⋮ ▸ Transmitir partida** → rellena **URL del relay**, **código de transmisión**, contraseña y token (opcionales) → *Transmitir*. Aparece la insignia **EN VIVO · N espectadores**. |
+| **Windows** | Panel **📡 Transmitir** (inyectado en la interfaz) → *Iniciar transmisión*. La insignia *EN VIVO* aparece junto al reloj. |
+
+### Ver (espectador)
+
+| Plataforma | Cómo |
+|---|---|
+| **Android** | Partida ▸ **⋮ ▸ Transmitir partida** → pestaña **Espectador** → URL del relay + código → *Unirse*. El tablero y los relojes pasan a **solo lectura** y reflejan la partida remota. |
+| **Windows** | Panel 📡 → *Ver transmisión* (visor web incrustado) o botón **Tablero ScreenCutRelay**. |
+| **Navegador** | `http://<IP-del-relay>:5892/spectator?stream=<CÓDIGO>` (también acepta `&password=` y `&token=`). |
+
+### Configurar ScreenCutRelay para que B-Chess la vea
+
+ScreenCutRelay es **otro emisor** (scrcpy + OCR del teclado físico → PGN).
+Para que B-Chess lo vea, en `config.json` de ScreenCutRelay:
+
+```json
+{
+  "b3": {
+    "relayUrl": "ws://192.168.1.50:5892",
+    "streamId": "SCREENCUT",
+    "password": ""
+  }
+}
+```
+
+Y en la interfaz de ScreenCutRelay, botón **📡 Transmitir a B-Chess** → *Iniciar*.
+A partir de ahí, en B-Chess se entra como espectador con ese mismo **código**.
+
+> ℹ️ ScreenCutRelay solo reconoce el PGN, así que transmite las jugadas en **SAN**
+> (notación algebraica) sin FEN. B-Chess reconstruye el tablero reproduciendo esa
+> lista de jugadas sobre la posición inicial.
+
+### Topologías que funcionan
+
+`APK ↔ APK` · `APK → Web` · `APK → EXE` · `EXE ↔ EXE` · `EXE → APK` · `EXE → Web` · `ScreenCutRelay → APK/EXE/Web`
+
+> 🔎 Todos los dispositivos deben llegar al relay por IP (LAN o internet). En
+> redes Wi-FiDomésticas sin salida a internet, `ws://` y `http://` en claro están
+> permitidos en el APK mediante `network_security_config.xml`.
+
+---
+
 ## 📊 ELO v2.0 (novedad v1.0.102)
 
 > El sistema de rating está **integrado en la app** (Room, sin servidores).
@@ -91,9 +151,9 @@ Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`update
 
 | Proyecto | Descripción |
 |----------|-------------|
-| **B-Chess Desktop** | Windows nativo + PWA. Mismo protocolo P2P y Stockfish. [GitHub](https://github.com/ElalChico/B-Chess-Desktop) · [Releases](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
-| **B-Chess Web** | PWA del Desktop corriendo en navegador. [Abrir](https://elalchico.github.io/B-Chess-Desktop/) |
-| **Chess-X** | Proyecto hermano: mismo Bluetooth, sin Stockfish, más ligero. [GitHub](https://github.com/ElalChico/chess-x) |
+| **B-Chess Desktop** | Windows nativo + PWA. Mismo protocolo P2P y Stockfish. [GitHub](https://github.com/S4moth/B-Chess-Desktop) · [Releases](https://github.com/S4moth/B-Chess-Desktop/releases/latest) |
+| **B-Chess Web** | PWA del Desktop corriendo en navegador. [Abrir](https://s4moth.github.io/B-Chess-Desktop/) |
+| **Chess-X** | Proyecto hermano: mismo Bluetooth, sin Stockfish, más ligero. [GitHub](https://github.com/S4moth/chess-x) |
 
 ---
 
@@ -123,18 +183,18 @@ Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`update
 
 ## 👤 Autor
 
-Creado por **[Elal Chico](https://github.com/ElalChico)**.
+Creado por **[S4moth](https://github.com/S4moth)**.
 
 > Hacking ético & OpenSource | Soberanía tecnológica al alcance de todos: herramientas propias, sin ataduras ni permisos ocultos | Comprometido con la justicia, el antiespecismo y el conocimiento al servicio de la crítica social.
 
-[![Perfil GitHub](https://img.shields.io/badge/GitHub-ElalChico-181717?style=for-the-badge&logo=github)](https://github.com/ElalChico)
+[![Perfil GitHub](https://img.shields.io/badge/GitHub-S4moth-181717?style=for-the-badge&logo=github)](https://github.com/S4moth)
 
 ---
 
 ## 📄 Licencia
 
-Código bajo **MIT** (`LICENSE`): puedes modificarlo, contribuir y redistribuirlo, incluso comercialmente, manteniendo el aviso de copyright `© 2026 Elal Chico`.
+Código bajo **MIT** (`LICENSE`): puedes modificarlo, contribuir y redistribuirlo, incluso comercialmente, manteniendo el aviso de copyright `© 2026 S4møth`.
 
 ---
 
-> **¿Problemas?** Abre un [Issue](https://github.com/ElalChico/B-Chess/issues) en GitHub.
+> **¿Problemas?** Abre un [Issue](https://github.com/S4moth/B-Chess/issues) en GitHub.

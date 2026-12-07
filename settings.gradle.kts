@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "B-Chess"
 include(":app")
+include(":shared-core")

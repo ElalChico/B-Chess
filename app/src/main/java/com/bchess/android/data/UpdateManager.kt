@@ -63,11 +63,11 @@ class UpdateManager private constructor(context: Context) {
         .build()
 
     // GitHub repo para releases
-    private val repoOwner = "ElalChico"
+    private val repoOwner = "S4moth"
     private val repoName = "B-Chess"
     private val apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases?per_page=20"
     // Manifiesto estático en GitHub Pages: sin cuota de API (60/h por IP) y servido por CDN.
-    private val manifestUrl = "https://elalchico.github.io/B-Chess/update.json"
+    private val manifestUrl = "https://s4moth.github.io/B-Chess/update.json"
     private val apkPrefixes = listOf("B-Chess-", "Chess-X-")
     // URL oficial de la API para descargar assets (evita el 302 a URLs firmadas del browser_download_url)
     private fun apiAssetUrl(id: Long) =
@@ -285,7 +285,7 @@ class UpdateManager private constructor(context: Context) {
 
     /**
      * Lee el manifiesto estático publicado en GitHub Pages:
-     *   https://elalchico.github.io/B-Chess/update.json
+     *   https://s4moth.github.io/B-Chess/update.json
      *
      * - Envía If-None-Match con el ETag cacheado: si no cambió, GitHub Pages
      *   responde 304 y no se descarga ni un byte de contenido.

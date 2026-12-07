@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    B-Chess · © S4møth
+    Política de seguridad de red.
+
+    Motivo de permitir tráfico cleartext (http/ws):
+      - El relay de transmisión B3 se conecta por ws:// a un servidor de la
+        red local (192.168.x.x:5892, 10.x.x.x:5892, etc.), cuya IP es
+        dinámica y no se puede enumerar en una lista de dominios.
+      - El visor de ScreenCutRelay muestra http://<host>:5000/.
+
+    El tráfico sensible (Firebase, actualizaciones y cuentas) sigue yendo por
+    HTTPS con los certificados del sistema: aquí solo se permite HTTP sin
+    cifrar, que es inherentemente anónimo y se usa únicamente en la LAN.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

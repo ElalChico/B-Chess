@@ -1,5 +1,5 @@
 /*
- * B-Chess · © Elal Chico
+ * B-Chess · © S4moth
  * Conexiones: centro de la sesión activa (BT / P2P / IP).
  * - Con conexión: ver el perfil del rival, seguir configurando la partida
  *   (Sala) o volver a ella si está en curso. Cerrar esta pantalla NO cierra

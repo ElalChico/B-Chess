@@ -1,5 +1,5 @@
 /*
- * B-Chess · © Elal Chico
+ * B-Chess · © S4moth
  * Selector de conjunto de piezas tipo dial: navegación fácil con botones grandes
  * y vista de todas las piezas del conjunto seleccionado.
  */

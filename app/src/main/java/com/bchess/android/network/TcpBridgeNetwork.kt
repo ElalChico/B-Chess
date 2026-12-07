@@ -1,5 +1,5 @@
 /*
- * B-Chess · © Elal Chico
+ * B-Chess · © S4moth
  * Modo LAN / cross-play PC↔móvil: conexión TCP directa por IP:puerto usando el
  * protocolo de líneas de la versión de PC (DirectPeer). Es un adaptador:
  *

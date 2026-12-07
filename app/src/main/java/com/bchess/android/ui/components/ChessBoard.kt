@@ -1,5 +1,5 @@
 /*
- * CHESS-X · © Elal Chico
+ * CHESS-X · © S4moth
  * Tablero de ajedrez con estilos vectoriales, coordenadas y resaltados de juego.
  */
 

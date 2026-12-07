@@ -1,5 +1,5 @@
 /*
- * B-CHESS · © Elal Chico
+ * B-CHESS · © S4moth
  * Diálogo de recorte de foto de perfil.
  *
  * La foto se dibuja con una matriz EXPLÍCITA (escala + desplazamiento) sobre

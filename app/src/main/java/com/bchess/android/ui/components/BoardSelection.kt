@@ -1,5 +1,5 @@
 /*
- * CHESS-X · © Elal Chico
+ * CHESS-X · © S4moth
  * Clase de datos para la selección de casillas en el tablero.
  */
 

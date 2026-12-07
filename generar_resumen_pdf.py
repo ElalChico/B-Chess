@@ -34,7 +34,7 @@ pdf.add_page()
 
 pdf.chapter_title("1. Estado del proyecto")
 pdf.chapter_body(
-    "Repositorio: https://github.com/ElalChico/B-Chess (rama main)\n"
+    "Repositorio: https://github.com/S4moth/B-Chess (rama main)\n"
     "Codigo fuente subido completo respetando el .gitignore (no se suben build/, .gradle/, keystore/, keystore.properties ni APKs).\n"
     "El APK no se sube al historial de git; se adjunta al Release de GitHub."
 )
@@ -51,9 +51,9 @@ pdf.chapter_body(
 
 pdf.chapter_title("3. APK subido a Release de GitHub")
 pdf.chapter_body(
-    "Release v1.0.5 publicado: https://github.com/ElalChico/B-Chess/releases/tag/v1.0.5\n"
+    "Release v1.0.5 publicado: https://github.com/S4moth/B-Chess/releases/tag/v1.0.5\n"
     "APK adjunto: B-Chess-1.0.5.apk\n"
-    "URL directa de descarga: https://github.com/ElalChico/B-Chess/releases/download/v1.0.5/B-Chess-1.0.5.apk\n"
+    "URL directa de descarga: https://github.com/S4moth/B-Chess/releases/download/v1.0.5/B-Chess-1.0.5.apk\n"
     "El CI de GitHub Actions compila y firma el APK automaticamente al publicar un tag v*.\n"
     "Secrets de GitHub configurados: BCHESS_ANDROID_KEYSTORE_BASE64 y BCHESS_ANDROID_KEYSTORE_PROPERTIES_BASE64."
 )
@@ -63,13 +63,13 @@ pdf.chapter_body(
     "Titulo: B-Chess · Ajedrez por Bluetooth\n"
     "Descripcion: 'Ajedrez por bluetooth. Super liviano. Con Stockfish.'\n"
     "Boton de descarga directa al Release mas reciente (releases/latest).\n"
-    "Seccion 'Proyecto relacionado': Chess-X (https://github.com/ElalChico/chess-x) con boton.\n"
-    "Seccion 'El desarrollador': creado por Elal Chico con bio y enlace a https://github.com/ElalChico."
+    "Seccion 'Proyecto relacionado': Chess-X (https://github.com/S4moth/chess-x) con boton.\n"
+    "Seccion 'El desarrollador': creado por S4moth con bio y enlace a https://github.com/S4moth.\n"
 )
 
 pdf.chapter_title("5. Actualizaciones limpias (sin desinstalar)")
 pdf.chapter_body(
-    "UpdateManager apunta a ElalChico/B-Chess y descarga e instala de verdad el APK desde GitHub Releases.\n"
+    "UpdateManager apunta a S4moth/B-Chess y descarga e instala de verdad el APK desde GitHub Releases.\n"
     "Banner de actualizacion en Home (UpdateFooter) y seccion en Configuracion (SettingsScreen) con boton 'Descargar e instalar', barra de progreso y estados.\n"
     "El APK se descarga al cache privado de la app (no al almacenamiento externo), evitando que el FileProvider falle y que queden copias en el movil.\n"
     "cleanupStaleDownloads() borra APKs de actualizaciones anteriores al iniciar el check.\n"
@@ -79,11 +79,11 @@ pdf.chapter_body(
 
 pdf.chapter_title("6. Perfil del desarrollador en Home")
 pdf.chapter_body(
-    "Tarjeta 'Creado por Elal Chico' con avatar sincronizado desde GitHub (se mantiene siempre).\n"
-    "Boton 'Mi perfil de GitHub' -> https://github.com/ElalChico\n"
+    "Tarjeta 'Creado por S4møth' con avatar sincronizado desde GitHub (se mantiene siempre).\n"
+    "Boton 'Mi perfil de GitHub' -> https://github.com/S4moth\n"
     "Boton 'Acerca de este desarrollador' con dialogo que muestra:\n"
     "  'Desarrollador autodidacta | Hacking ético & software libre | Comprometido con la justicia, el antiespecismo y la tecnología al servicio de la crítica social.'\n"
-    "Boton 'Más detalles en GitHub' -> https://github.com/ElalChico.\n"
+    "Boton 'Más detalles en GitHub' -> https://github.com/S4moth.\n"
     "La foto de perfil que configure el usuario tiene prioridad sobre el avatar de GitHub."
 )
 

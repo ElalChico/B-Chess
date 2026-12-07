@@ -1,5 +1,5 @@
 /*
- * B-Chess · © Elal Chico
+ * B-Chess · © S4moth
  * Capa de abstracción de red: Bluetooth (actual) e Internet P2P (WebRTC/Firebase).
  * El motor y la UI no necesitan saber qué transporte se usa.
  */

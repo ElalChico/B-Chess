@@ -1,0 +1,42 @@
+{
+  "name": "B-Chess Web",
+  "short_name": "B-Chess",
+  "description": "Ajedrez P2P en el navegador: Stockfish, Bluetooth, LAN, torneos. Compatible con la app Android.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "background_color": "#0B0D10",
+  "theme_color": "#0B0D10",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["games", "sports"],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Práctica vs Stockfish",
+      "short_name": "Práctica",
+      "url": "./index.html#practice",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Jugar en línea",
+      "short_name": "Jugar",
+      "url": "./index.html#play",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

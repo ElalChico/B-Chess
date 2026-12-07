@@ -1,5 +1,5 @@
 /*
- * CHESS-X · © Elal Chico
+ * CHESS-X · © S4moth
  * Diálogos de finalización: fin de partida (mismo color / nuevo color / torneo),
  * fin de torneo (marcador) y selección de pieza al promover.
  */

@@ -1,5 +1,5 @@
 /*
- * B-Chess · © Elal Chico
+ * B-Chess · © S4moth
  * Modo Internet P2P: señalización Firebase (solo handshake) + WebRTC DataChannel
  * (SCTP confiable y ordenado). Es el hermano intercambiable de BluetoothClassicManager
  * y transporta EXACTAMENTE el mismo protocolo de juego (BtMessage JSON line),

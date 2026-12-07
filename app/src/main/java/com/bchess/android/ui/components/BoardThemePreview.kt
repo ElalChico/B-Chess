@@ -1,5 +1,5 @@
 /*
- * B-Chess · © Elal Chico
+ * B-Chess · © S4moth
  * Selector de tema de tablero con vista previa estilo chess-bt-android:
  * mini-tablero 3x2 (2 filas, 3 columnas) con las casillas del tema.
  */

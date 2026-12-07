@@ -10,6 +10,9 @@ import androidx.lifecycle.viewModelScope
 import com.bchess.android.core.*
 import com.bchess.android.data.*
 import com.bchess.android.data.rating.RatingRepository
+import com.bchess.core.broadcast.*
+import com.bchess.android.network.BroadcastRelayEndpoint
+import com.bchess.android.network.BroadcastWebSocketTransport
 import com.bchess.android.network.ChessNetwork
 import com.bchess.android.network.TcpBridgeNetwork
 import com.bchess.android.network.WebRTCNetworkManager
@@ -51,7 +54,14 @@ data class UiGameState(
     val pendingReconnect: Boolean = false, // esperando reconexión para reanudar
     val savedGameState: String? = null, // JSON del estado para reanudar
     val resumable: Boolean = false, // hay una partida pausada lista para reanudar
-    val disconnectNotice: String? = null // cartel persistente: rival finalizó o se perdió la conexión
+    val disconnectNotice: String? = null, // cartel persistente: rival finalizó o se perdió la conexión
+    val broadcastState: BroadcastState = BroadcastState.Idle, // Estado del sistema de transmisión
+    val broadcastConfig: BroadcastConfig = BroadcastConfig(), // Configuración de transmisión
+    val broadcastSpectators: Int = 0, // Número de espectadores conectados
+    val broadcastLastError: String? = null, // Último error del sistema de broadcast
+    val broadcastStreamId: String? = null, // Código del stream activo
+    val broadcastSnapshot: BroadcastSnapshot? = null, // Último estado recibido como espectador
+    val broadcastBoard: BoardSnapshot? = null // Tablero del stream (modo espectador, solo lectura)
 )
 
 /**
@@ -68,6 +78,9 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     lateinit var tcp: TcpBridgeNetwork
     lateinit var clock: ClockManager
     lateinit var sound: SoundManager
+    private lateinit var broadcastManager: BroadcastManager
+    private var broadcastTransport: BroadcastWebSocketTransport? = null
+    private var lastBroadcastClockSentAt: Long = 0L
 
     /** Transporte activo: BT (clásico) o INTERNET (WebRTC P2P). */
     var networkMode: NetworkMode = NetworkMode.BT
@@ -138,6 +151,10 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         tcp = TcpBridgeNetwork(viewModelScope)
         tcp.localColorProvider = { MessageParser.stringFromColor(_ui.value.localColor) }
         sound = SoundManager(appContext)
+        broadcastManager = BroadcastManager(
+            transportProvider = { broadcastTransport },
+            snapshotProvider = { buildBroadcastSnapshot() }
+        )
         checkSignalEnabled = appContext.getSharedPreferences("chessbt_prefs", Context.MODE_PRIVATE).getBoolean("check_sig", true)
 
         // Connection notification callback (Bluetooth)
@@ -224,7 +241,452 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         observeBluetooth()
         observeInternet()
         observeTcp()
+        observeBroadcast()
     }
+
+    // ================= Transmisión / espectador =================
+
+    /** Actualiza la configuración del panel sin abrir todavía el canal. */
+    fun configureBroadcast(config: BroadcastConfig) {
+        _ui.value = _ui.value.copy(broadcastConfig = config)
+    }
+
+    /**
+     * Inicia una transmisión por el relay WebSocket.
+     *
+     * El canal es independiente del juego. Un relay caído solo deja el estado
+     * de broadcast en error; la partida continúa normalmente.
+     */
+    fun startBroadcast(
+        config: BroadcastConfig,
+        streamId: String = generateBroadcastStreamId()
+    ) {
+        if (!this::broadcastManager.isInitialized) return
+        if (broadcastManager.state.value is BroadcastState.Live) {
+            _ui.value = _ui.value.copy(broadcastLastError = "Ya hay una transmisión activa")
+            return
+        }
+
+        val cleanStreamId = streamId.trim().uppercase()
+        val relayUrl = config.relayUrl.orEmpty()
+        val endpoint = BroadcastRelayEndpoint.create(
+            baseUrl = relayUrl,
+            streamId = cleanStreamId,
+            role = BroadcastRole.BROADCASTER,
+            token = config.relayToken
+        )
+        if (endpoint == null) {
+            _ui.value = _ui.value.copy(
+                broadcastLastError = "Revisa la URL del relay y el código de transmisión"
+            )
+            return
+        }
+
+        val effectiveConfig = config.copy(
+            enabled = true,
+            role = BroadcastRole.BROADCASTER,
+            relayUrl = relayUrl.trim()
+        )
+        _ui.value = _ui.value.copy(
+            broadcastConfig = effectiveConfig,
+            broadcastStreamId = cleanStreamId,
+            broadcastLastError = null
+        )
+
+        val transport = BroadcastWebSocketTransport(
+            url = endpoint,
+            headers = BroadcastRelayEndpoint.authHeaders(config.relayToken)
+        )
+        broadcastTransport = transport
+
+        val info = BroadcastStreamInfo(
+            streamId = cleanStreamId,
+            broadcasterName = localName.ifBlank { "S4møth" },
+            whiteName = broadcastWhiteName(),
+            blackName = broadcastBlackName(),
+            gameMode = broadcastGameMode(),
+            initialFen = engine.toFEN(),
+            timeMs = _ui.value.lobby.timeMs,
+            incrementMs = _ui.value.lobby.incrementMs,
+            startedAt = System.currentTimeMillis()
+        )
+
+        transport.connect(object : BroadcastWebSocketTransport.Listener {
+            override fun onOpen() {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    val started = runCatching {
+                        broadcastManager.startBroadcast(info, effectiveConfig)
+                    }.getOrDefault(false)
+                    if (!started) {
+                        _ui.value = _ui.value.copy(
+                            broadcastLastError = "No se pudo iniciar la transmisión"
+                        )
+                    }
+                }
+            }
+
+            override fun onLine(line: String) {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    runCatching { broadcastManager.onLine(line) }
+                }
+            }
+
+            override fun onClosed(reason: String) {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    broadcastTransport = null
+                    broadcastManager.onMessage(
+                        BroadcastError(code = "closed", text = reason)
+                    )
+                }
+            }
+
+            override fun onError(message: String) {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    broadcastTransport = null
+                    broadcastManager.onMessage(
+                        BroadcastError(code = "transport", text = message)
+                    )
+                }
+            }
+        })
+    }
+
+    /** Se une a un stream existente como espectador de solo lectura. */
+    fun joinBroadcastAsSpectator(
+        relayUrl: String,
+        streamId: String,
+        password: String? = null,
+        token: String? = null,
+        spectatorName: String = localName.ifBlank { "Espectador" }
+    ) {
+        if (!this::broadcastManager.isInitialized) return
+        val cleanStreamId = streamId.trim().uppercase()
+        val endpoint = BroadcastRelayEndpoint.create(
+            baseUrl = relayUrl,
+            streamId = cleanStreamId,
+            role = BroadcastRole.SPECTATOR,
+            token = token
+        )
+        if (endpoint == null) {
+            _ui.value = _ui.value.copy(
+                broadcastLastError = "Revisa la URL del relay y el código de transmisión"
+            )
+            return
+        }
+
+        _ui.value = _ui.value.copy(
+            broadcastStreamId = cleanStreamId,
+            broadcastLastError = null,
+            broadcastConfig = _ui.value.broadcastConfig.copy(
+                enabled = true,
+                role = BroadcastRole.SPECTATOR,
+                relayUrl = relayUrl.trim()
+            )
+        )
+
+        val transport = BroadcastWebSocketTransport(
+            url = endpoint,
+            headers = BroadcastRelayEndpoint.authHeaders(token)
+        )
+        broadcastTransport = transport
+        val placeholderInfo = BroadcastStreamInfo(
+            streamId = cleanStreamId,
+            broadcasterName = "",
+            whiteName = "",
+            blackName = "",
+            gameMode = "spectator",
+            initialFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            timeMs = 0L,
+            incrementMs = 0L,
+            startedAt = System.currentTimeMillis()
+        )
+
+        transport.connect(object : BroadcastWebSocketTransport.Listener {
+            override fun onOpen() {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    val joined = runCatching {
+                        broadcastManager.joinAsSpectator(
+                            streamId = cleanStreamId,
+                            spectatorName = spectatorName.ifBlank { "Espectador" },
+                            password = password,
+                            info = placeholderInfo
+                        )
+                    }.getOrDefault(false)
+                    if (!joined) {
+                        _ui.value = _ui.value.copy(
+                            broadcastLastError = "No se pudo pedir entrar en la transmisión"
+                        )
+                    }
+                }
+            }
+
+            override fun onLine(line: String) {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    runCatching { broadcastManager.onLine(line) }
+                }
+            }
+
+            override fun onClosed(reason: String) {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    broadcastTransport = null
+                    broadcastManager.onMessage(
+                        BroadcastError(code = "closed", text = reason)
+                    )
+                }
+            }
+
+            override fun onError(message: String) {
+                viewModelScope.launch {
+                    if (broadcastTransport !== transport) return@launch
+                    broadcastTransport = null
+                    broadcastManager.onMessage(
+                        BroadcastError(code = "transport", text = message)
+                    )
+                }
+            }
+        })
+    }
+
+    /** Detiene la transmisión o abandona el stream como espectador. */
+    fun stopBroadcast(reason: String = "Transmisión finalizada") {
+        if (this::broadcastManager.isInitialized) {
+            runCatching {
+                if (broadcastManager.state.value is BroadcastState.Spectating) {
+                    broadcastManager.leaveSpectator(reason)
+                } else {
+                    broadcastManager.stopBroadcast(reason)
+                }
+            }
+        }
+        runCatching { broadcastTransport?.close() }
+        broadcastTransport = null
+        _ui.value = _ui.value.copy(
+            broadcastState = BroadcastState.Idle,
+            broadcastSpectators = 0,
+            broadcastLastError = null
+        )
+    }
+
+    private fun observeBroadcast() {
+        viewModelScope.launch {
+            broadcastManager.state.collect { state ->
+                _ui.value = _ui.value.copy(
+                    broadcastState = state,
+                    broadcastSpectators = broadcastManager.spectatorCount,
+                    broadcastLastError = (state as? BroadcastState.Error)?.message
+                )
+            }
+        }
+        viewModelScope.launch {
+            broadcastManager.events.collect { event ->
+                when (event) {
+                    is BroadcastEvent.GameUpdate -> {
+                        _ui.value = _ui.value.copy(
+                            broadcastSnapshot = event.snapshot,
+                            broadcastBoard = buildSpectatorBoard(event.snapshot)
+                        )
+                    }
+                    is BroadcastEvent.SpectatorJoined -> {
+                        _ui.value = _ui.value.copy(
+                            broadcastSpectators = broadcastManager.spectatorCount
+                        )
+                    }
+                    is BroadcastEvent.SpectatorLeft -> {
+                        _ui.value = _ui.value.copy(
+                            broadcastSpectators = broadcastManager.spectatorCount
+                        )
+                    }
+                    is BroadcastEvent.Closed -> {
+                        _ui.value = _ui.value.copy(
+                            broadcastSpectators = broadcastManager.spectatorCount,
+                            broadcastLastError = event.reason
+                        )
+                    }
+                    is BroadcastEvent.JoinRequest -> Unit
+                }
+            }
+        }
+    }
+
+    /** Convierte el FEN del stream en un tablero de solo lectura. */
+    private fun parseBroadcastBoard(fen: String): BoardSnapshot? {
+        if (fen.isBlank()) return null
+        return runCatching {
+            val scratch = ChessEngine()
+            if (scratch.parseFEN(fen)) scratch.snapshot else null
+        }.getOrNull()
+    }
+
+    /**
+     * Reconstruye el tablero del stream en modo espectador.
+     *
+     * Prioridad:
+     *   1) Si el emisor manda las jugadas en SAN (por ejemplo ScreenCutRelay,
+     *      que solo reconoce el PGN), se reproducen sobre la posicion inicial.
+     *   2) Si no, se usa el FEN recibido en el snapshot.
+     */
+    private fun buildSpectatorBoard(snapshot: BroadcastSnapshot): BoardSnapshot? {
+        if (snapshot.moves.isNotEmpty()) {
+            val scratch = ChessEngine()
+            // Posicion inicial del stream. Si el emisor no manda un FEN valido
+            // (por ejemplo "start"), se usa la posicion estandar.
+            val candidates = listOf(
+                broadcastManager.streamInfo?.initialFen,
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+            )
+            for (initial in candidates) {
+                if (initial.isNullOrBlank()) continue
+                val fresh = ChessEngine()
+                val parsed = runCatching { fresh.parseFEN(initial) }.getOrDefault(false)
+                if (!parsed) continue
+                var allApplied = true
+                for (san in snapshot.moves) {
+                    if (!fresh.applySan(san)) {
+                        allApplied = false
+                        break
+                    }
+                }
+                if (allApplied) return fresh.snapshot
+            }
+        }
+        return parseBroadcastBoard(snapshot.fen)
+    }
+
+    private fun buildBroadcastSnapshot(): BroadcastSnapshot {
+        val streamId = broadcastManager.streamInfo?.streamId
+            ?: _ui.value.broadcastStreamId.orEmpty()
+        val clockState = if (this::clock.isInitialized) clock.state.value else null
+        return BroadcastSnapshot(
+            streamId = streamId,
+            fen = engine.toFEN(),
+            moves = moveHistory.toList(),
+            whiteName = broadcastWhiteName(),
+            blackName = broadcastBlackName(),
+            whiteMs = clockState?.whiteMs ?: _ui.value.lobby.timeMs,
+            blackMs = clockState?.blackMs ?: _ui.value.lobby.timeMs,
+            sideToMove = if (clockState?.sideToMove == Color.BLACK) "black" else "white",
+            paused = clockState?.paused ?: _ui.value.paused,
+            ply = moveHistory.size,
+            gameMode = broadcastGameMode(),
+            ts = System.currentTimeMillis()
+        )
+    }
+
+    private fun publishBroadcastSnapshot() {
+        if (!this::broadcastManager.isInitialized) return
+        if (broadcastManager.state.value !is BroadcastState.Live) return
+        runCatching { broadcastManager.publishSnapshot(buildBroadcastSnapshot()) }
+    }
+
+    private fun publishBroadcastMove(
+        ply: Int,
+        from: Int,
+        to: Int,
+        promotion: String,
+        san: String,
+        uci: String,
+        fen: String
+    ) {
+        if (!this::broadcastManager.isInitialized) return
+        if (broadcastManager.state.value !is BroadcastState.Live) return
+        runCatching {
+            broadcastManager.publishMove(
+                ply = ply,
+                from = from,
+                to = to,
+                promotion = promotion,
+                san = san,
+                uci = uci,
+                fen = fen
+            )
+        }
+    }
+
+    private fun publishBroadcastClock(clockState: ClockState) {
+        if (!this::broadcastManager.isInitialized) return
+        if (broadcastManager.state.value !is BroadcastState.Live) return
+        val now = System.currentTimeMillis()
+        if (now - lastBroadcastClockSentAt < 1_000L) return
+        lastBroadcastClockSentAt = now
+        runCatching {
+            broadcastManager.publishClock(
+                whiteMs = clockState.whiteMs,
+                blackMs = clockState.blackMs,
+                sideToMove = if (clockState.sideToMove == Color.BLACK) "black" else "white",
+                paused = clockState.paused
+            )
+        }
+    }
+
+    private fun publishBroadcastEnd(end: GameEnd) {
+        if (!this::broadcastManager.isInitialized) return
+        if (broadcastManager.state.value !is BroadcastState.Live) return
+        val result = when (end.winner) {
+            Color.WHITE -> "white"
+            Color.BLACK -> "black"
+            null -> "draw"
+        }
+        runCatching {
+            broadcastManager.publishEnd(
+                result = result,
+                reason = end.reason.name,
+                finalFen = engine.toFEN(),
+                pgn = buildBroadcastPgn(result)
+            )
+        }
+        // El relay entrega el último mensaje antes del cierre WebSocket.
+        viewModelScope.launch {
+            delay(1_200L)
+            if (broadcastManager.state.value is BroadcastState.Live) {
+                stopBroadcast("Partida finalizada")
+            }
+        }
+    }
+
+    private fun buildBroadcastPgn(result: String): String {
+        val pgnResult = when (result) {
+            "white" -> "1-0"
+            "black" -> "0-1"
+            else -> "1/2-1/2"
+        }
+        val moves = buildList {
+            moveHistory.forEachIndexed { index, san ->
+                if (index % 2 == 0) add("${index / 2 + 1}.")
+                add(san)
+            }
+        }.joinToString(" ")
+        return buildString {
+            appendLine("[Event \"B-Chess\"]")
+            appendLine("[White \"${broadcastWhiteName()}\"]")
+            appendLine("[Black \"${broadcastBlackName()}\"]")
+            appendLine("[Result \"$pgnResult\"]")
+            appendLine()
+            appendLine(moves)
+            appendLine(pgnResult)
+        }
+    }
+
+    private fun broadcastWhiteName(): String =
+        if (_ui.value.localColor == Color.WHITE) localName else remoteName.ifBlank { "Rival" }
+
+    private fun broadcastBlackName(): String =
+        if (_ui.value.localColor == Color.WHITE) remoteName.ifBlank { "Rival" } else localName
+
+    private fun broadcastGameMode(): String = when (networkMode) {
+        NetworkMode.BT -> "bt"
+        NetworkMode.INTERNET -> "p2p"
+        NetworkMode.TCP -> "lan"
+    }
+
+    private fun generateBroadcastStreamId(): String =
+        java.util.UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
 
     /** Oculta el diálogo de fin de partida para ver el tablero con la partida jugada. */
     fun dismissEndDialog() {
@@ -280,6 +742,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         viewModelScope.launch {
             clock.state.collect { cs ->
                 _ui.value = _ui.value.copy(clock = cs)
+                publishBroadcastClock(cs)
             }
         }
     }
@@ -798,6 +1261,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             ),
             premoves = emptyList()
         )
+        publishBroadcastSnapshot()
         if (isHost) {
             netSend(StartGameMessage(fen, timeMs, incMs,
                 MessageParser.stringFromColor(myColor),
@@ -834,6 +1298,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             inCheck = false, checkKing = null, selection = BoardSelection(null),
             history = emptyList()
         )
+        publishBroadcastSnapshot()
         launchCountdown()
     }
 
@@ -1012,6 +1477,15 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         } else if (isCapture) sound.play(SoundType.CAPTURE)
         saveGameStateLocally()
         netSend(MoveMessage(from, to, promotion?.name?.take(1) ?: "", san, uci, fenAfter, System.currentTimeMillis()))
+        publishBroadcastMove(
+            ply = moveHistory.size - 1,
+            from = from,
+            to = to,
+            promotion = promotion?.name?.take(1).orEmpty(),
+            san = san,
+            uci = uci,
+            fen = fenAfter
+        )
         if (end != null) {
             _ui.value = _ui.value.copy(gameEnd = end, premoves = emptyList())
             sound.play(SoundType.CHECKMATE)
@@ -1098,6 +1572,15 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                         // Si el rival te pone en jaque, cancela los premueves encolados
                         if (inCheck) cancelPremovesOnCheck()
                         saveGameStateLocally()
+                        publishBroadcastMove(
+                            ply = moveHistory.size - 1,
+                            from = msg.from,
+                            to = msg.to,
+                            promotion = msg.promotion,
+                            san = san,
+                            uci = msg.uci.ifBlank { move.uci() },
+                            fen = engine.toFEN()
+                        )
                         // Tras el movimiento del rival, ahora es nuestro turno
                         if (prefs.vibrateOnMyTurn) sound.vibrateMyTurn()
                         if (end != null) {
@@ -1202,6 +1685,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
 
     private fun saveGameRecord(end: GameEnd) {
         // La partida terminó: ya no hay nada que reanudar
+        publishBroadcastEnd(end)
         clearSavedGame()
         _ui.value = _ui.value.copy(pendingReconnect = false, resumable = false, savedGameState = null)
         try {
@@ -1379,6 +1863,10 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
     }
 
     private fun resetForNewSession() {
+        // El canal de transmisión no sobrevive a la sesión de juego.
+        if (this::broadcastManager.isInitialized && broadcastManager.state.value !is BroadcastState.Idle) {
+            stopBroadcast("Sesión finalizada")
+        }
         // Al cerrar la sesión no debe quedar un diálogo de guardado pendiente.
         discardPendingSave()
         intentionalDisconnect = false
@@ -1411,6 +1899,9 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
 
     fun onClearedCleanup() {
         intentionalDisconnect = true
+        if (this::broadcastManager.isInitialized) {
+            runCatching { stopBroadcast("ViewModel destruido") }
+        }
         try { bluetooth.release() } catch (_: Exception) {}
         try { internet.disconnect() } catch (_: Exception) {}
         try { tcp.disconnect() } catch (_: Exception) {}

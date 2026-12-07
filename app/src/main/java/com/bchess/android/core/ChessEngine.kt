@@ -551,6 +551,100 @@ class ChessEngine {
         }
     }
 
+    /**
+     * Interpreta una jugada en notación SAN ("e4", "Nxf3", "O-O", "e8=Q+") y
+     * la aplica a la posición actual.
+     *
+     * Necesario en el modo espectador: hay fuentes (por ejemplo
+     * ScreenCutRelay) que solo transmiten las jugadas en SAN, sin FEN ni
+     * coordenadas, y el tablero se reconstruye aplicándolas una a una.
+     */
+    fun applySan(san: String): Boolean {
+        val move = parseSan(san) ?: return false
+        return doMove(move)
+    }
+
+    /** Devuelve la jugada legal que corresponde a [san] (sin aplicarla). */
+    fun parseSan(san: String): Move? {
+        var text = san.trim()
+        if (text.isEmpty()) return null
+        // Se quitan los marcadores de jaque, mate y jugada dudosa.
+        text = text.trimEnd('+', '#', '!', '?')
+        text = text.replace("0-0-0", "O-O-O").replace("0-0", "O-O")
+
+        // Promocion: "e8=Q"
+        var promoType: PieceType? = null
+        val promoIndex = text.indexOf('=')
+        if (promoIndex >= 0) {
+            val promoChar = text.substring(promoIndex + 1).trim().uppercase().firstOrNull()
+            promoType = when (promoChar) {
+                'Q' -> PieceType.QUEEN
+                'R' -> PieceType.ROOK
+                'B' -> PieceType.BISHOP
+                'N' -> PieceType.KNIGHT
+                else -> PieceType.QUEEN
+            }
+            text = text.substring(0, promoIndex)
+        }
+
+        // Enroque
+        if (text == "O-O" || text == "O-O-O") {
+            val kingside = text == "O-O"
+            return legalMoves().firstOrNull {
+                if (kingside) it.isCastleKingside else it.isCastleQueenside
+            }
+        }
+
+        // Casilla de destino: las dos ultimas cifras/letras que forman casilla.
+        val destMatch = Regex("([a-h][1-8])").find(text) ?: return null
+        val destSquare = Move.algebraicToSquare(destMatch.groupValues[1]) ?: return null
+        val prefix = text.substring(0, destMatch.range.first)
+
+        var pieceType = PieceType.PAWN
+        var disambiguation = ""
+        if (prefix.isNotEmpty()) {
+            val type = when (prefix[0].uppercaseChar()) {
+                'K' -> PieceType.KING
+                'Q' -> PieceType.QUEEN
+                'R' -> PieceType.ROOK
+                'B' -> PieceType.BISHOP
+                'N' -> PieceType.KNIGHT
+                else -> null
+            }
+            if (type != null) {
+                pieceType = type
+                disambiguation = prefix.substring(1).filter { it.isLetterOrDigit() }
+            } else {
+                disambiguation = prefix.filter { it.isLetterOrDigit() }
+            }
+        }
+
+        val capture = text.contains('x')
+        val candidates = legalMoves().filter { move ->
+            val piece = snapshot.board[move.from] ?: return@filter false
+            if (piece.type != pieceType) return@filter false
+            if (move.to != destSquare) return@filter false
+            if (promoType != null && move.promotion != promoType) return@filter false
+            if (capture && !move.isCapture) return@filter false
+            if (disambiguation.isNotEmpty()) {
+                val matches = disambiguation.any { c ->
+                    if (c.isDigit()) {
+                        (move.from / 8 + 1).toString() == c.toString()
+                    } else {
+                        ('a' + move.from % 8).toString() == c.lowercaseChar().toString()
+                    }
+                }
+                if (!matches) return@filter false
+            }
+            true
+        }
+        if (candidates.isEmpty()) return null
+        if (candidates.size == 1) return candidates.first()
+        // Si hay varias (desambiguacion incompleta), se prefiere la que
+        // genera exactamente el mismo SAN.
+        return candidates.firstOrNull { toSAN(it) == san.trim() } ?: candidates.first()
+    }
+
     private fun copy(s: BoardSnapshot): BoardSnapshot =
         BoardSnapshot(s.board.copyOf(), s.sideToMove, s.castling, s.enPassantSquare, s.halfmoveClock, s.fullmoveNumber)
 }

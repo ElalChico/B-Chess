@@ -129,6 +129,9 @@ tasks.configureEach {
 }
 
 dependencies {
+    // Core compartido (motor de transmisión/espectador para Android, web y escritorio).
+    implementation(project(":shared-core"))
+
     // Core Android
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-compose:1.9.3")

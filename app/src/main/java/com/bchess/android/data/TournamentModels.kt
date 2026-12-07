@@ -1,5 +1,5 @@
 /*
- * CHESS-X · © Elal Chico
+ * CHESS-X · © S4moth
  * Modo torneo: N partidas seguidas con colores alternos y marcador acumulado.
  */
 package com.bchess.android.data
