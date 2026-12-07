@@ -20,7 +20,7 @@ class LocalChessEngineStrengthTest {
     fun `depth grows with strength and clamps out of range percents`() {
         val engine = LocalChessEngine()
         assertEquals(1, engine.depthFor(0))
-        assertEquals(6, engine.depthFor(100))
+        assertEquals(8, engine.depthFor(100))
         // Fuera de rango se comporta como los extremos (mismo criterio que
         // bestMove, que hace coerceIn(0, 100) antes de consultar la curva).
         assertEquals(engine.depthFor(0), engine.depthFor(-1))

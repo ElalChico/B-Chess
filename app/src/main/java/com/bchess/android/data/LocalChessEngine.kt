@@ -313,10 +313,15 @@ class LocalChessEngine {
         // 2) Profundidad objetivo: 1 (principiante) hasta 5 (muy difícil).
         val targetDepth = depthFor(normalized)
         // 3) Presupuesto de tiempo: los niveles altos piensan más, como un motor real.
+        // Depth 7-8 en minimax puro necesita tiempo suficiente.
         val budgetMs = if (normalized < 28) {
             300L + normalized * 22L
-        } else {
+        } else if (normalized < 70) {
             900L + (normalized - 28) * 35L
+        } else if (normalized < 90) {
+            2400L + (normalized - 70) * 120L   // 70% -> 2.4s, 89% -> ~4.7s
+        } else {
+            5000L + (normalized - 90) * 500L   // 90% -> 5s, 100% -> 10s
         }
         val deadline = System.currentTimeMillis() + budgetMs
 
@@ -357,10 +362,12 @@ class LocalChessEngine {
     internal fun depthFor(percent: Int): Int = when {
         percent <= 15 -> 1
         percent <= 27 -> 2
-        percent <= 40 -> 4
-        percent <= 60 -> 4
-        percent <= 80 -> 5
-        else -> 6
+        percent <= 40 -> 3
+        percent <= 55 -> 4
+        percent <= 70 -> 5
+        percent <= 85 -> 6
+        percent <= 95 -> 7
+        else -> 8
     }
 
     private class SearchTimeout : RuntimeException()
