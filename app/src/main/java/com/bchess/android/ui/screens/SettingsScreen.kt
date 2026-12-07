@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import com.bchess.android.data.AppLanguage
 import com.bchess.android.data.AppPreferences
 import com.bchess.android.data.BackupManager
 import com.bchess.android.data.BoardTheme
+import com.bchess.android.data.LastMoveColor
 import com.bchess.android.data.PieceSet
 import com.bchess.android.data.UpdateManager
 import com.bchess.android.data.UpdateState
@@ -230,6 +232,13 @@ fun SettingsScreen(
                 t("Activa el premove en todas las partidas (botón PREMOVE)", "Enable premove in every match (PREMOVE button)"),
                 prefs.premoveEnabled
             ) { prefs.setPremoveEnabled(it) }
+            // Paleta de color para el resaltado del último movimiento
+            Text(t("Color del último movimiento", "Last move color"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+            LastMoveColorPalette(
+                selected = prefs.lastMoveColor,
+                isEn = isEn,
+                onSelect = { color -> prefs.setLastMoveColor(color) }
+            )
         }
 
         // ============ SONIDOS ============
@@ -973,6 +982,45 @@ private fun UpdateSection(
             color = Muted.copy(alpha = 0.7f), fontSize = 9.5.sp, lineHeight = 14.sp,
             modifier = Modifier.padding(top = 4.dp)
         )
+    }
+}
+
+// ============ Paleta de color para resaltado del último movimiento ============
+@Composable
+private fun LastMoveColorPalette(
+    selected: LastMoveColor,
+    isEn: Boolean,
+    onSelect: (LastMoveColor) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LastMoveColor.values()
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        colors.forEach { color ->
+            val isSelected = color == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .background(if (isSelected) Color(color.value) else Card2, RoundedCornerShape(8.dp))
+                    .border(if (isSelected) 2.dp else 1.dp, if (isSelected) Gold else Line2, RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onSelect(color) }
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    if (isEn) color.labelEn else color.labelEs,
+                    color = if (isSelected) Color.Black else Text1,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 

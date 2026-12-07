@@ -17,14 +17,7 @@ enum class BoardTheme(
     val boardBackground: Color,
     val panelBackground: Color
 ) {
-    LICHESS(
-        "Marrón Lichess",
-        "Lichess",
-        Color(0xFFF0D9B5),
-        Color(0xFFB58863),
-        Color(0xFF12171D),
-        Color(0xFF1A232C)
-    ),
+    // Default: DARK (antes LICHESS) — coincide con Desktop v2.2.94+
     DARK(
         "Oscuro gris",
         "Dark Grey",
@@ -32,6 +25,14 @@ enum class BoardTheme(
         Color(0xFF5D6775),
         Color(0xFF11161B),
         Color(0xFF1A2027)
+    ),
+    LICHESS(
+        "Marrón Lichess",
+        "Lichess",
+        Color(0xFFF0D9B5),
+        Color(0xFFB58863),
+        Color(0xFF12171D),
+        Color(0xFF1A232C)
     ),
     FOREST(
         "Verde profundo",
@@ -72,7 +73,45 @@ enum class BoardTheme(
         Color(0xFF4A463E),
         Color(0xFF131312),
         Color(0xFF1D1D1B)
-    )
+    ),
+    // GM-3000: paletas de torneo de alta gama (coinciden con Desktop pieces.js)
+    GM3000(
+        "GM-3000",
+        "GM-3000",
+        Color(0xFFEEEED2),
+        Color(0xFF769656),
+        Color(0xFF11161B),
+        Color(0xFF1A2027)
+    ),
+    GM3000_AZUL(
+        "GM-3000 Azul",
+        "GM-3000 Blue",
+        Color(0xFFE8EEF2),
+        Color(0xFF7E9BB5),
+        Color(0xFF11161B),
+        Color(0xFF1A2027)
+    ),
+    GM3000_MADERA(
+        "GM-3000 Madera",
+        "GM-3000 Wood",
+        Color(0xFFF0D9B5),
+        Color(0xFFA9744F),
+        Color(0xFF11161B),
+        Color(0xFF1A2027)
+    ),
+    GM3000_NOCHE(
+        "GM-3000 Noche",
+        "GM-3000 Night",
+        Color(0xFFCFD1C9),
+        Color(0xFF565B52),
+        Color(0xFF11161B),
+        Color(0xFF1A2027)
+    );
+
+    companion object {
+        // Default: DARK (migración v3: LICHESS → DARK)
+        val DEFAULT = DARK
+    }
 }
 
 enum class PieceSet(
@@ -122,6 +161,26 @@ enum class SoundPack(val labelEs: String, val labelEn: String) {
     }
 }
 
+/** Colores para el resaltado del último movimiento (coinciden con Desktop LAST_MOVE_COLORS). */
+enum class LastMoveColor(
+    val id: String,
+    val labelEs: String,
+    val labelEn: String,
+    val value: Long // ARGB packed
+) {
+    YELLOW("yellow", "Amarillo", "Yellow", 0x6AF6D850),      // rgba(246, 216, 80, .42)
+    RED("red", "Rojo claro", "Red", 0x73FF7878),              // rgba(255, 120, 120, .45)
+    GREEN("green", "Verde claro", "Green", 0x6678DC8C),       // rgba(120, 220, 140, .40)
+    AQUA("aqua", "Aqua claro", "Aqua", 0x666EDCDC),           // rgba(110, 220, 220, .40)
+    BLUE("blue", "Azul claro", "Blue", 0x6BAAAAFF),           // rgba(120, 170, 255, .42)
+    PURPLE("purple", "Violeta claro", "Purple", 0x66C88CFF);  // rgba(200, 140, 255, .40)
+
+    companion object {
+        val DEFAULT = YELLOW
+        fun fromId(id: String): LastMoveColor = values().firstOrNull { it.id == id } ?: DEFAULT
+    }
+}
+
 enum class AppLanguage(val code: String, val label: String) {
     ES("es", "Español"),
     EN("en", "English")
@@ -151,7 +210,7 @@ class AppPreferences(context: Context) {
     val soundPack: SoundPack get() = _soundPack
 
     private var _boardTheme by mutableStateOf(
-        runCatching { BoardTheme.valueOf(p.getString("theme", BoardTheme.LICHESS.name)!!) }.getOrDefault(BoardTheme.LICHESS)
+        runCatching { BoardTheme.valueOf(p.getString("theme", BoardTheme.DEFAULT.name)!!) }.getOrDefault(BoardTheme.DEFAULT)
     )
     val boardTheme: BoardTheme get() = _boardTheme
 
@@ -209,6 +268,54 @@ class AppPreferences(context: Context) {
     private var _progressiveWins by mutableStateOf(p.getInt("progressive_wins", 0))
     val progressiveWins: Int get() = _progressiveWins
 
+    // ==== Ajustes de IA y reloj (migración v3/v4) ====
+    private var _settingsVersion by mutableStateOf(p.getInt("settings_version", 1))
+    val settingsVersion: Int get() = _settingsVersion
+
+    /** Velocidad de la IA: instant, fast, normal, slow. Default "normal" (v3: fast → normal). */
+    private var _aiSpeed by mutableStateOf(p.getString("ai_speed", "normal") ?: "normal")
+    val aiSpeed: String get() = _aiSpeed
+
+    /** Control de tiempo vs IA (formato "base+inc" en segundos). Default "600+0" = 10+0 (v3: 300+0 → 600+0). */
+    private var _clockAI by mutableStateOf(p.getString("clock_ai", "600+0") ?: "600+0")
+    val clockAI: String get() = _clockAI
+
+    /** Control de tiempo online (formato "base+inc" en segundos). Default "600+0" = 10+0. */
+    private var _clockOnline by mutableStateOf(p.getString("clock_online", "600+0") ?: "600+0")
+    val clockOnline: String get() = _clockOnline
+
+    // Migración de ajustes (se ejecuta una sola vez al crear la instancia)
+    init {
+        migrateSettings()
+    }
+
+    private fun migrateSettings() {
+        val currentVersion = _settingsVersion
+        if (currentVersion < 3) {
+            // v3: Tema LICHESS → DARK, IA fast → normal, reloj IA 5+0 → 10+0
+            if (_boardTheme == BoardTheme.LICHESS) {
+                _boardTheme = BoardTheme.DARK
+                p.edit().putString("theme", BoardTheme.DARK.name).apply()
+            }
+            if (_aiSpeed == "fast") {
+                _aiSpeed = "normal"
+                p.edit().putString("ai_speed", "normal").apply()
+            }
+            if (_clockAI == "300+0") {
+                _clockAI = "600+0"
+                p.edit().putString("clock_ai", "600+0").apply()
+            }
+            _settingsVersion = 3
+            p.edit().putInt("settings_version", 3).apply()
+        }
+        if (currentVersion < 4) {
+            // v4: premoveStyle unificado (atenuado/gm2000/movefull → gm200 | full)
+            // El APK usa solo premoveEnabled (boolean); full premove es Desktop-only.
+            _settingsVersion = 4
+            p.edit().putInt("settings_version", 4).apply()
+        }
+    }
+
     fun setStrengthPercent(v: Int) {
         val c = v.coerceIn(0, 100)
         _strengthPercent = c
@@ -241,6 +348,12 @@ class AppPreferences(context: Context) {
     /** Modo premove global: estado inicial del botón PREMOVE en todas las partidas. */
     private var _premoveEnabled by mutableStateOf(p.getBoolean("premove_enabled", false))
     val premoveEnabled: Boolean get() = _premoveEnabled
+
+    /** Color del resaltado del último movimiento (default: Amarillo). */
+    private var _lastMoveColor by mutableStateOf(
+        runCatching { LastMoveColor.fromId(p.getString("last_move_color", LastMoveColor.DEFAULT.id)!!) }.getOrDefault(LastMoveColor.DEFAULT)
+    )
+    val lastMoveColor: LastMoveColor get() = _lastMoveColor
 
     fun setSoundEnabled(v: Boolean) { _soundEnabled = v; p.edit().putBoolean("sound", v).apply() }
     fun setSoundVolume(v: Int) { val c = v.coerceIn(0, 100); _soundVolume = c; p.edit().putInt("volume", c).apply() }
@@ -286,6 +399,11 @@ class AppPreferences(context: Context) {
     fun setMoveIndicators(v: Boolean) { _moveIndicators = v; p.edit().putBoolean("move_ind", v).apply() }
     fun setShowCoordinates(v: Boolean) { _showCoordinates = v; p.edit().putBoolean("show_coordinates", v).apply() }
     fun setPremoveEnabled(v: Boolean) { _premoveEnabled = v; p.edit().putBoolean("premove_enabled", v).apply() }
+    fun setLastMoveColor(v: LastMoveColor) { _lastMoveColor = v; p.edit().putString("last_move_color", v.id).apply() }
+
+    fun setAiSpeed(v: String) { _aiSpeed = v; p.edit().putString("ai_speed", v).apply() }
+    fun setClockAI(v: String) { _clockAI = v; p.edit().putString("clock_ai", v).apply() }
+    fun setClockOnline(v: String) { _clockOnline = v; p.edit().putString("clock_online", v).apply() }
 
     // ==== ELO v2.0: nivel declarado en el onboarding ====
     // -1 = sin responder; 0 = principiante; 1 = intermedio; 2 = avanzado.

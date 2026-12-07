@@ -147,6 +147,26 @@ Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`update
 
 ---
 
+## 🖥️ Funciones exclusivas de B-Chess Desktop
+
+> Estas características están implementadas **solo en la versión de escritorio** (Windows EXE + PWA Web) y **no** en el APK Android. El APK mantiene su foco en partidas P2P/Bluetooth con motor local optimizado para móvil.
+
+| Función | Descripción |
+|---------|-------------|
+| **Full Premove (visual)** | La pieza se **mueve de verdad** en la vista mientras esperas tu turno (no solo marca casillas rojas). Permite **encadenar** varias premoves y **encimar** (si el destino tiene tu pieza, se dibuja encima; si el rival captura la de abajo, tu premove ejecuta captura; si no, falla y se limpia). Cancelación: clic fuera del tablero limpia todo. Dos modos: `GM-200` (marcas rojas clásicas) y `Full` (predeterminado, pieza real). |
+| **Modo Explorar** | Permite **mover piezas de ambos colores** respetando turno y legalidad (partida sombra independiente). No afecta la partida real, al motor ni a la red. Barra superior con **Reiniciar** (vuelve a posición de entrada) y **Continuar** (sale y vuelve a la partida). Si el adversario mueve mientras exploras, aviso *"El adversario ya hizo su movimiento"*; la exploración NO se cancela. Si la partida termina, aviso y exploración sigue hasta pulsar Continuar. |
+| **Explorar con arrastre + PGN paralelo** | En exploración también se puede **arrastrar** con el mouse. Línea de exploración guardada como PGN paralelo: `{san, from, to}` + `fens[]` + `ply`. Si te mueves en una jugada anterior, trunca la continuación y reescribe desde ahí. Panel de movimientos muestra la línea; al tocar una jugada salta a ese FEN y puedes seguir jugando. Botón **Copiar PGN** con cabeceras simples. Barra de exploración sobre el historial (panel derecho) con fondo sólido. |
+| **Temas GM-3000** | 4 paletas de torneo de alta gama: `GM-3000` (verde), `GM-3000 Azul`, `GM-3000 Madera`, `GM-3000 Noche`. |
+| **Selector color con imágenes reales** | En configuración, los botones "Blancas" / "Negras" muestran el **rey del set de piezas activo** (no glifos Unicode). Al cambiar de set, el icono cambia también. |
+| **Resaltado último movimiento + paleta** | 6 colores elegibles: Amarillo (default), Rojo claro, Verde claro, Aqua claro, Azul claro, Violeta claro. Persistido en preferencias. |
+| **Panel de transmisión rediseñado** | Overlay a pantalla completa (no navega a otra pantalla). Estado de conexión con píldora: Desconectado / Conectando / Conectado / Error (verde en vivo). Botón **Guardar y continuar** cierra el panel y vuelve a configurar el resto de la partida. Iconos SVG de línea profesional (torre emisión, enlace, candado, usuario, monitor, ojo, copiar, rejilla), **sin emojis**, **sin brillos ni neón**. Fondo negro, bordes finos, acento dorado. |
+| **Rail con botón transmisión** | Ítem del rail (icono emisión) con **luz verde/roja** según estado real del broadcast. Aparece en "Personalizar barra". |
+| **Pulido visual global** | Botones **sólidos** sin transparencias. Inicio: fondo `#000000` + marco blanco 1dp interior + botones principales iguales. Perfil: tipografía común (sin mayúsculas/letter-spacing), avatar circular borde neutro, sin sombras/glow. Avatar dev 200dp (140 móvil), **no descargable**, enlaces estilo botón GitHub. Ajustes: paleta resaltado dentro de "Último movimiento", firma `$ s4møth_` verde sobre negro. Selector color fondo amarillo ultra oscuro `#221d0d`/`#3a3012`. Historial fondo `#000000`, encabezados gráficas como tarjetas (borde izquierdo verde, fondo `#0d0e10`, título mayúsculas). Acciones partida con iconos línea profesional. Scrollbar reservado para evitar salto de tamaño al cambiar pestaña. |
+| **Full Premove preciso** | Destinos **paran en la primera pieza** (esa casilla sí es destino: captura o encime). Peones no atraviesan piezas. Rey **nunca** es destino. Enroque: rey marca g/c si torre en sitio y sin piezas entre medias (se valida al ejecutar). Captura al paso: conserva campo `ep` en posición inicial y al forzar peón en diagonal a casilla vacía retira peón capturado. |
+| **Arrastre estable** | Si `pointermove` llega con `buttons == 0` (se perdió evento soltar), suelta la pieza sola (elimina fantasma y clase `drag-source`). Nuevo arrastre limpia el anterior. |
+
+---
+
 ## 🖥️ Otras plataformas
 
 | Proyecto | Descripción |

@@ -74,6 +74,7 @@ import com.bchess.android.core.Color as ChessColor
 import com.bchess.android.core.GameEnd
 import com.bchess.android.core.GameEndReason
 import com.bchess.android.core.Move
+import com.bchess.android.core.Piece
 import com.bchess.android.core.PieceType
 import com.bchess.android.core.PremoveExecutor
 import com.bchess.android.data.AppPreferences
@@ -90,6 +91,8 @@ import com.bchess.android.data.PredefinedControls
 import com.bchess.android.data.SoundManager
 import com.bchess.android.data.SoundType
 import com.bchess.android.data.TimeControlOption
+import com.bchess.android.ui.components.ChessBoard
+import com.bchess.android.ui.components.pieceResource
 import com.bchess.android.data.formatClock
 import com.bchess.android.data.strengthLevelName
 import com.bchess.android.ui.components.BoardSelection
@@ -730,7 +733,8 @@ fun PracticeScreen(
             onBackToGame = { forceSetup = false },
             error = error,
             saveHistory = saveHistory,
-            onSaveHistoryChange = { saveHistory = it }
+            onSaveHistoryChange = { saveHistory = it },
+            pieceSet = pieceSet
         )
     } else {
         BoxWithConstraints(
@@ -1035,7 +1039,8 @@ private fun PracticeSetup(
     onBackToGame: () -> Unit,
     error: String?,
     saveHistory: Boolean,
-    onSaveHistoryChange: (Boolean) -> Unit
+    onSaveHistoryChange: (Boolean) -> Unit,
+    pieceSet: PieceSet
 ) {
     Column(
         modifier = Modifier.fillMaxSize().background(PracticeBg).verticalScroll(rememberScrollState())
@@ -1086,13 +1091,13 @@ private fun PracticeSetup(
         ) {
             Text("Elige tu color", color = PracticeText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PracticeColorOption("Blancas", playerColor == ChessColor.WHITE, Modifier.weight(1f)) {
+                PracticeColorOption("Blancas", playerColor == ChessColor.WHITE, Modifier.weight(1f), pieceSet, ChessColor.WHITE) {
                     onPlayerColorChange(ChessColor.WHITE)
                 }
-                PracticeColorOption("Negras", playerColor == ChessColor.BLACK, Modifier.weight(1f)) {
+                PracticeColorOption("Negras", playerColor == ChessColor.BLACK, Modifier.weight(1f), pieceSet, ChessColor.BLACK) {
                     onPlayerColorChange(ChessColor.BLACK)
                 }
-                PracticeColorOption("Aleatorio", playerColor == null, Modifier.weight(1f)) {
+                PracticeColorOption("Aleatorio", playerColor == null, Modifier.weight(1f), pieceSet, null) {
                     onPlayerColorChange(null)
                 }
             }
@@ -1178,8 +1183,15 @@ private fun PracticeColorOption(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    pieceSet: PieceSet,
+    color: ChessColor?,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val kingRes = if (color != null) {
+        pieceResource(context, Piece(PieceType.KING, color), pieceSet)
+    } else 0
+
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
@@ -1198,6 +1210,14 @@ private fun PracticeColorOption(
         ) {
             if (label == "Aleatorio") {
                 Icon(Icons.Outlined.Shuffle, null, tint = if (selected) PracticeGold else PracticeMuted, modifier = Modifier.size(16.dp).padding(end = 4.dp))
+            } else if (kingRes != 0) {
+                Image(
+                    painter = painterResource(id = kingRes),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .padding(end = 6.dp)
+                )
             }
             Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
         }

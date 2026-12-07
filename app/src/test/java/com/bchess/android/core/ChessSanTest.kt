@@ -21,8 +21,8 @@ class ChessSanTest {
         assertTrue(engine.applySan("e4"))
         assertTrue(engine.applySan("e5"))
         assertTrue(
-            engine.toFEN().startsWith("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq"),
-            engine.toFEN()
+            "FEN no coincide tras e4 e5: " + engine.toFEN(),
+            engine.toFEN().startsWith("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq")
         )
     }
 
