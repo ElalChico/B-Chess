@@ -1,4 +1,21 @@
-# B-Chess 1.0.109 - Release Notes
+# B-Chess 1.0.110 - Release Notes
+
+## Correcciones
+
+**🔧 Motor de ajedrez: fuerza real en nivel máximo**
+
+- **Android (minimax Kotlin)**: `depthFor(100%)` sube de 6 → **8**; presupuesto de tiempo en 100%: 4.5s → **10s**. La curva de profundidad ahora es 1/2/3/4/5/6/7/8 por tramos 0-15/27/40/55/70/85/95/100. Test actualizado (`LocalChessEngineStrengthTest`).
+- **Desktop (Stockfish WASM)**: dificultades 8-10 usan **solo `movetime`** (sin límite de depth). Tiempos reales: diff 8 = 4.6s, diff 9 = 11.1s, diff 10 = **26.6s**. `UCI_LimitStrength + UCI_Elo + Skill Level` ya limitan la fuerza internamente; Stockfish usa todo el tiempo para buscar lo más profundo posible.
+
+## Cambios internos
+
+- `gradle.properties`: `bchessVersion=1.0.110`
+- `LocalChessEngine.kt`: profundidad y presupuesto de tiempo escalados para minimax puro
+- `engine.js` (Desktop): `thinkTimeMs` exponencial en 8-10 + `go movetime` sin límite depth
+
+---
+
+### Historial anterior (1.0.109)
 
 ## Nuevas características
 
@@ -50,10 +67,10 @@
 
 ## Instalación
 
-Descargar `B-Chess-1.0.109.apk` desde
+Descargar `B-Chess-1.0.110.apk` desde
 [Releases](https://github.com/S4moth/B-Chess/releases/latest) e instalar.
 
-Actualización desde 1.0.108: `adb install -r B-Chess-1.0.109.apk`
+Actualización desde 1.0.109: `adb install -r B-Chess-1.0.110.apk`
 (conserva los datos por la misma firma).
 
 Requisitos: Android 8.0 (API 26) o superior.
