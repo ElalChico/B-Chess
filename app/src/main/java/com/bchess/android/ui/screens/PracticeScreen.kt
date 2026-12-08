@@ -77,6 +77,7 @@ import com.bchess.android.core.Move
 import com.bchess.android.core.Piece
 import com.bchess.android.core.PieceType
 import com.bchess.android.core.PremoveExecutor
+import com.bchess.android.data.AiSpeed
 import com.bchess.android.data.AppPreferences
 import com.bchess.android.data.BoardTheme
 import com.bchess.android.data.ClockManager
@@ -427,7 +428,7 @@ fun PracticeScreen(
                     // una reconstrucción del historial (podía divergir y el
                     // motor devolvía jugadas que no existían en el tablero).
                     // Usar siempre el valor actual de prefs (por si se cambió en Ajustes)
-                    val response = engineManager.bestMoveFromSnapshot(engine.snapshot, prefs.strengthPercent)
+                    val response = engineManager.bestMoveFromSnapshot(engine.snapshot, prefs.strengthPercent, prefs.aiSpeed)
                     // Si mientras pensaba se reinició la partida, la respuesta
                     // ya no sirve: se descarta.
                     if (token != gameToken) return@launch
@@ -722,6 +723,8 @@ fun PracticeScreen(
                 if (!enabled) { prefs.setProgressiveWins(0); progressiveWins = 0 }
             },
             progressiveWins = progressiveWins,
+            aiSpeed = prefs.aiSpeed,
+            onAiSpeedChange = { prefs.setAiSpeed(it) },
             timeControl = timeControl,
             timeControls = (PredefinedControls.options + timeControl).distinctBy { it.timeMs to it.incrementMs },
             onTimeControlChange = { timeControl = it },
@@ -761,6 +764,7 @@ fun PracticeScreen(
                             premoveEnabled = gameStarted && !paused && gameEnd == null,
                             strengthPercent = strengthPercent,
                             timeLabel = timeControl.label,
+                            aiSpeed = prefs.aiSpeed,
                             onOpenSettings = { forceSetup = true },
                             premoveMode = premoveMode,
                             onTogglePremoveMode = {
@@ -840,6 +844,7 @@ fun PracticeScreen(
                         premoveEnabled = gameStarted && !paused && gameEnd == null,
                         strengthPercent = strengthPercent,
                         timeLabel = timeControl.label,
+                        aiSpeed = prefs.aiSpeed,
                         onOpenSettings = { forceSetup = true },
                         premoveMode = premoveMode,
                         onTogglePremoveMode = {
@@ -1028,6 +1033,8 @@ private fun PracticeSetup(
     progressiveEnabled: Boolean,
     onProgressiveChange: (Boolean) -> Unit,
     progressiveWins: Int,
+    aiSpeed: String,
+    onAiSpeedChange: (String) -> Unit,
     timeControl: TimeControlOption,
     timeControls: List<TimeControlOption>,
     onTimeControlChange: (TimeControlOption) -> Unit,
@@ -1065,6 +1072,7 @@ private fun PracticeSetup(
         StockfishPresentation()
         Text("Configura antes de comenzar", color = PracticeText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         PracticeLevel(strengthPercent, onStrengthChange, enabled = installed)
+        PracticeSpeed(selected = aiSpeed, onSelect = onAiSpeedChange, enabled = installed)
         PracticeProgressive(
             enabled = progressiveEnabled,
             wins = progressiveWins,
@@ -1230,6 +1238,7 @@ private fun PracticeHeader(
     premoveEnabled: Boolean, // para toggle premove (siempre activo si hay partida en curso)
     strengthPercent: Int,
     timeLabel: String,
+    aiSpeed: String = AiSpeed.NORMAL,
     onOpenSettings: () -> Unit,
     premoveMode: Boolean,
     onTogglePremoveMode: () -> Unit,
@@ -1242,7 +1251,7 @@ private fun PracticeHeader(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Practicar", color = PracticeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
-                "${strengthLevelName(strengthPercent)} · $strengthPercent% · $timeLabel",
+                "${strengthLevelName(strengthPercent)} · $strengthPercent% · ${AiSpeed.labelEs(aiSpeed)} · $timeLabel",
                 color = PracticeMuted,
                 fontSize = 10.5.sp,
                 maxLines = 1,
@@ -1508,6 +1517,50 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
             "0% · Principiante  →  100% · Muy difícil",
             color = PracticeMuted, fontSize = 9.5.sp
         )
+    }
+}
+
+@Composable
+private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled: Boolean) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
+            .border(1.dp, PracticeLine, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("Velocidad de respuesta", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(AiSpeed.descriptionEs(selected), color = PracticeMuted, fontSize = 10.sp)
+            }
+            Text(AiSpeed.labelEs(selected), color = PracticeGold, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            AiSpeed.ALL.forEach { id ->
+                val selectedChip = id == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selectedChip) Color(0xFF26200F) else Color(0xFF1A1E24))
+                        .border(
+                            1.dp,
+                            if (selectedChip) PracticeGold else PracticeLine,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable(enabled = enabled) { onSelect(id) }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        AiSpeed.labelEs(id),
+                        color = if (selectedChip) PracticeGold else PracticeText,
+                        fontSize = 11.sp,
+                        fontWeight = if (selectedChip) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -1,6 +1,11 @@
 /*
  * B-Chess · © S4moth
  * Conexiones: centro de la sesión activa (BT / P2P / IP).
+ *
+ * Estilo inspirado en B-Chess Desktop: fondo negro puro, paneles casi negros,
+ * bordes finos #1D1E21, acento dorado #CFA64F, tipografía Inter-like y
+ * botones con esquinas cerradas (10 dp).
+ *
  * - Con conexión: ver el perfil del rival, seguir configurando la partida
  *   (Sala) o volver a ella si está en curso. Cerrar esta pantalla NO cierra
  *   la conexión.
@@ -23,26 +28,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddCircle
-import androidx.compose.material.icons.outlined.Bluetooth
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Computer
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Lan
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,30 +47,41 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.bchess.android.data.RemoteProfile
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.AddCircle
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ChevronRight
 
-// ===== Paleta minimalista =====
-private val ScreenBg = Color(0xFF0F1416)
-private val Card = Color(0xFF161C1F)
-private val CardDeep = Color(0xFF121719)
-private val Line = Color(0xFF263134)
-private val LineSoft = Color(0xFF1E272A)
-private val ScreenText = Color(0xFFF1F4F2)
-private val ScreenMuted = Color(0xFF95A29D)
-private val Muted2 = Color(0xFF6C7A76)
-private val Green = Color(0xFF5FD3A0)
-private val Blue = Color(0xFF6FA8FF)
-private val Gold = Color(0xFFC9B15A)
-private val Danger = Color(0xFFFF7A7A)
-private val OnAccent = Color(0xFF0C1411)
+// ===== Paleta B-Chess Desktop (css/app.css :root) =====
+private val Bg = Color(0xFF000000)          // fondo de la app
+private val Panel = Color(0xFF101012)       // paneles / tarjetas
+private val PanelDeep = Color(0xFF0A0A0B)   // paneles hundidos / secundarios
+private val Line = Color(0xFF1D1E21)        // borde fino
+private val LineSoft = Color(0xFF16171A)    // separador interno
+private val Line2 = Color(0xFF2B2C31)       // borde algo más visible
+private val TextMain = Color(0xFFE6E6E6)
+private val TextMuted = Color(0xFF9AA0AB)
+private val TextDim = Color(0xFF6B7280)
+private val Gold = Color(0xFFCFA64F)
+private val GoldDim = Color(0x24CFA64F)     // rgba(207,166,79,0.14)
+private val GoldBorder = Color(0x80CFA64F)  // 50% alpha
+private val OkGreen = Color(0xFF6FAE8F)
+private val Danger = Color(0xFFD08D82)
 
-private val CardShape = RoundedCornerShape(18.dp)
+private val CardShape = RoundedCornerShape(12.dp)
+private val ButtonShape = RoundedCornerShape(8.dp)
+private val TileShape = RoundedCornerShape(10.dp)
 
 @Composable
 fun ConnectionsHubScreen(
@@ -87,7 +90,7 @@ fun ConnectionsHubScreen(
     isHost: Boolean,
     localName: String,
     remoteName: String,
-    remoteProfile: RemoteProfile?,
+    remoteProfile: com.bchess.android.data.RemoteProfile?,
     gameInProgress: Boolean,
     lobby: com.bchess.android.data.LobbyState = com.bchess.android.data.LobbyState(),
     onViewRivalProfile: () -> Unit,
@@ -102,32 +105,38 @@ fun ConnectionsHubScreen(
     onStartTournament: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    val rivalName = remoteProfile?.name?.ifBlank { remoteName.ifBlank { "Rival" } }
-        ?: remoteName.ifBlank { "Rival" }
     var showTournamentDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(ScreenBg)
+            .background(Bg)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Volver
         TextButton(
             onClick = onBack,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
         ) {
-            Text("← Volver al inicio", color = ScreenMuted, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text("‹ Volver", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
 
         // ===== Cabecera =====
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Conexiones", color = ScreenText, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "Conexiones",
+                    color = TextMain,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.2.sp
+                )
                 Text(
                     if (connected) "Sesión en curso" else "Elige cómo jugar",
-                    color = ScreenMuted, fontSize = 12.sp
+                    color = TextMuted,
+                    fontSize = 11.5.sp
                 )
             }
             Spacer(Modifier.weight(1f))
@@ -136,109 +145,81 @@ fun ConnectionsHubScreen(
 
         if (connected) {
             ConnectedContent(
-                rivalName = rivalName,
+                isHost = isHost,
+                remoteName = remoteName,
                 remoteProfile = remoteProfile,
                 networkModeName = networkModeName,
-                isHost = isHost,
                 gameInProgress = gameInProgress,
+                lobby = lobby,
                 onViewRivalProfile = onViewRivalProfile,
                 onConfigureMatch = onConfigureMatch,
                 onBackToGame = onBackToGame,
                 onFinishConnection = onFinishConnection
             )
         } else {
-            // ===== CONEXIONES =====
-            SectionLabel("CONEXIONES")
-
             // ===== Bluetooth (prioridad alta) =====
+            SectionLabel("POR BLUETOOTH")
             BigAction(
                 icon = Icons.Outlined.Bluetooth,
                 title = "Crear partida Bluetooth",
-                subtitle = if (connected) {
-                    "Conectado · ${if (lobby.isHost) "Anfitrión" else "Invitado"}"
-                } else {
-                    "Sé anfitrión: muestra tu QR o espera al invitado"
-                },
-                accent = Green,
-                filled = true,
-                onClick = {
-                    if (connected) {
-                        // Si ya está conectado, dirige a configurar partida o volver a juego
-                        if (gameInProgress) onBackToGame() else onConfigureMatch()
-                    } else {
-                        // Si no está conectado, iniciar proceso de conexión
-                        onCreateMatch()
-                    }
-                }
+                subtitle = "Sé anfitrión: muestra tu QR o espera al invitado",
+                primary = true,
+                onClick = onCreateMatch
             )
-
-            // Invitado por Bluetooth: antes no había forma de entrar a este
-            // flujo desde Conexiones (solo se abría el modo anfitrión).
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = CardShape,
-                color = Card,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
-            ) {
-                ListRow(
-                    icon = Icons.Outlined.Search,
-                    accent = Green,
-                    title = "Unirse a un móvil",
-                    subtitle = "Busca anfitriones cercanos o escanea su QR",
-                    onClick = onSearchMatch
+            RowActionCard(
+                rows = listOf(
+                    IconRowSpec(
+                        icon = Icons.Outlined.Search,
+                        title = "Unirse a un móvil",
+                        subtitle = "Busca anfitriones cercanos o escanea su QR",
+                        onClick = onSearchMatch
+                    )
                 )
-            }
-
-            // ===== Peer-to-Peer (Internet) =====
-            ListRow(
-                icon = Icons.Outlined.Public,
-                accent = Blue,
-                title = "Peer-to-Peer",
-                subtitle = "Juega en línea con un código de sala",
-                onClick = onPlayOnline
             )
 
-            // ===== Red local / PC =====
-            HorizontalDivider(color = LineSoft)
-            ListRow(
-                icon = Icons.Outlined.Lan,
-                accent = Gold,
-                title = "Red local",
-                subtitle = "Cross-play con B-Chess Desktop (IP:puerto)",
-                onClick = onPlayLan
+            // ===== En línea / red local =====
+            SectionLabel("EN LÍNEA Y RED LOCAL")
+            RowActionCard(
+                rows = listOf(
+                    IconRowSpec(
+                        icon = Icons.Outlined.Public,
+                        title = "Peer-to-Peer",
+                        subtitle = "Juega en línea con un código de sala",
+                        onClick = onPlayOnline
+                    ),
+                    IconRowSpec(
+                        icon = Icons.Outlined.Lan,
+                        title = "Red local",
+                        subtitle = "Cross-play con B-Chess Desktop (IP:puerto)",
+                        onClick = onPlayLan
+                    )
+                )
             )
 
             // ===== Torneos =====
             SectionLabel("TORNEOS")
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = CardShape,
-                color = Card,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Line)
-            ) {
-                Column {
-                    ListRow(
+            RowActionCard(
+                rows = listOf(
+                    IconRowSpec(
                         icon = Icons.Outlined.EmojiEvents,
-                        accent = Gold,
                         title = "Crear torneo",
                         subtitle = "Elige Bluetooth, P2P o red local",
                         onClick = { showTournamentDialog = true }
-                    )
-                    HorizontalDivider(color = LineSoft)
-                    ListRow(
+                    ),
+                    IconRowSpec(
                         icon = Icons.Outlined.History,
-                        accent = ScreenMuted,
                         title = "Torneos guardados",
                         subtitle = "Historial y resultados de tus series",
                         onClick = onTournamentHistory
                     )
-                }
-            }
+                )
+            )
+            Spacer(Modifier.height(4.dp))
         }
     }
 
     if (showTournamentDialog) {
-        TournamentConnectionDialog(
+        TournamentDialog(
             onSelect = { kind ->
                 showTournamentDialog = false
                 onStartTournament(kind)
@@ -248,255 +229,286 @@ fun ConnectionsHubScreen(
     }
 }
 
-/** Contenido cuando hay una conexión activa. */
 @Composable
 private fun ConnectedContent(
-    rivalName: String,
-    remoteProfile: RemoteProfile?,
-    networkModeName: String,
     isHost: Boolean,
+    remoteName: String,
+    remoteProfile: com.bchess.android.data.RemoteProfile?,
+    networkModeName: String,
     gameInProgress: Boolean,
+    lobby: com.bchess.android.data.LobbyState,
     onViewRivalProfile: () -> Unit,
     onConfigureMatch: () -> Unit,
     onBackToGame: () -> Unit,
     onFinishConnection: () -> Unit
 ) {
-    // Estado del transporte
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            if (isHost) "Anfitrión" else "Invitado",
-            color = ScreenMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold
-        )
-        Text("·", color = Muted2)
-        Text(networkModeName, color = Green, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-    }
+    val rivalName = remoteName.ifBlank { "Rival" }
 
-    // Perfil del rival (botón grande)
+    // Perfil del rival
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onViewRivalProfile),
         shape = CardShape,
-        color = Card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+        color = Panel,
+        border = BorderStroke(1.dp, Line)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(13.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            RemoteAvatarMini(remoteProfile?.photoBase64, rivalName.ifBlank { "R" })
+            RemoteAvatarMini(remoteProfile?.photoBase64, rivalName)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     "Ver perfil de $rivalName",
-                    color = ScreenText, fontWeight = FontWeight.Bold, fontSize = 14.5.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                    color = TextMain,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                if (remoteProfile != null) {
-                    Text(
-                        "${remoteProfile.total} jugadas · ${remoteProfile.wins}V · ${remoteProfile.losses}D · ${remoteProfile.draws}E",
-                        color = ScreenMuted, fontSize = 11.sp
-                    )
-                } else {
-                    Text("Sincronizando perfil…", color = ScreenMuted, fontSize = 11.sp)
-                }
+                Text(
+                    "$networkModeName · ${if (isHost) "Anfitrión" else "Invitado"}",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
             }
-            ChevronGreen()
+            Icon(
+                Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = TextDim,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 
-    // Acción principal
+    // Acción principal (dorado, estilo botón primario de Desktop)
     BigAction(
         icon = if (gameInProgress) Icons.Outlined.EmojiEvents else Icons.Outlined.AddCircle,
         title = if (gameInProgress) "Volver a la partida" else "Configurar partida",
         subtitle = if (gameInProgress) "La partida sigue en curso"
         else if (isHost) "Elige modo y reloj; el rival te espera"
         else "Espera a que el anfitrión inicie la partida",
-        accent = Green,
-        filled = true,
+        primary = true,
         onClick = if (gameInProgress) onBackToGame else onConfigureMatch
     )
 
-    Text(
-        "Cerrar esta pantalla no cierra la conexión.",
-        color = Muted2, fontSize = 11.sp,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        modifier = Modifier.fillMaxWidth()
+    // Finalizar conexión (botón de peligro, estilo Desktop)
+    DangerButton(
+        text = "Finalizar conexión",
+        onClick = onFinishConnection
     )
+}
 
-    OutlinedButton(
-        onClick = onFinishConnection,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-        shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Danger.copy(alpha = 0.4f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Danger, containerColor = Color(0xFF201416))
+// =====================================================================
+// Piezas de estilo (tema B-Chess Desktop)
+// =====================================================================
+
+/** Fila de datos para una card de acciones: icono en baldosa, textos y chevron. */
+private data class IconRowSpec(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val subtitle: String,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun RowActionCard(rows: List<IconRowSpec>) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CardShape,
+        color = Panel,
+        border = BorderStroke(1.dp, Line)
     ) {
-        Text("Finalizar conexión", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+        Column {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(LineSoft))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = row.onClick)
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    IconTile(icon = row.icon, tint = Gold, background = GoldDim)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(row.title, color = TextMain, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            row.subtitle,
+                            color = TextMuted,
+                            fontSize = 11.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = TextDim,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
-/** Botón grande de acción principal/secundaria con icono y descripción. */
+/** Botón grande de acción. [primary] = estilo botón primario Desktop (borde y texto dorados). */
 @Composable
 private fun BigAction(
-    icon: ImageVector,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
-    accent: Color,
-    filled: Boolean,
+    primary: Boolean,
     onClick: () -> Unit
 ) {
+    val border = if (primary) GoldBorder else Line
+    val iconTint = if (primary) Gold else TextMuted
+    val iconBg = if (primary) GoldDim else Color(0xFF17181B)
+    val titleColor = if (primary) Gold else TextMain
+    val chevron = if (primary) Gold else TextDim
     Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp).clickable(onClick = onClick),
-        shape = CardShape,
-        color = if (filled) Color(0xFF12211B) else CardDeep,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (filled) Green.copy(alpha = 0.6f) else Line
-        )
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick),
+        shape = ButtonShape,
+        color = Panel,
+        border = BorderStroke(1.dp, border)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            IconTile(icon = icon, accent = if (filled) Green else ScreenMuted, big = true)
+            IconTile(icon = icon, tint = iconTint, background = iconBg, big = true)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    color = if (filled) Green else ScreenText,
-                    fontSize = 16.sp, fontWeight = FontWeight.ExtraBold
+                    color = titleColor,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.3.sp
                 )
-                Text(subtitle, color = ScreenMuted, fontSize = 11.5.sp, maxLines = 2)
+                Text(subtitle, color = TextMuted, fontSize = 11.5.sp, maxLines = 2)
             }
             Icon(
                 Icons.Outlined.ChevronRight,
                 contentDescription = null,
-                tint = if (filled) Green else Muted2,
+                tint = chevron,
                 modifier = Modifier.size(20.dp)
             )
         }
     }
 }
 
-/** Fila de lista: icono, título, descripción y chevron. */
+/** Botón de peligro estilo Desktop: fondo casi negro, borde rojizo, texto salmón. */
 @Composable
-private fun ListRow(
-    icon: ImageVector,
-    accent: Color,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+private fun DangerButton(text: String, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick),
+        shape = ButtonShape,
+        color = Color(0xFF140E0E),
+        border = BorderStroke(1.dp, Danger.copy(alpha = 0.45f))
     ) {
-        IconTile(icon = icon, accent = accent, big = false)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = ScreenText, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = ScreenMuted, fontSize = 11.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(text, color = Danger, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
         }
-        Icon(
-            Icons.Outlined.ChevronRight,
-            contentDescription = null,
-            tint = Muted2,
-            modifier = Modifier.size(18.dp)
-        )
     }
 }
 
-/** Cuadro de icono con fondo tintado. */
+/** Cuadro de icono (baldosa) al estilo Desktop. */
 @Composable
-private fun IconTile(icon: ImageVector, accent: Color, big: Boolean) {
+private fun IconTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    background: Color,
+    big: Boolean = false
+) {
     val size = if (big) 46.dp else 40.dp
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(if (big) 14.dp else 12.dp))
-            .background(accent.copy(alpha = 0.14f)),
+        Modifier.size(size).clip(TileShape).background(background),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = accent, modifier = Modifier.size(if (big) 24.dp else 21.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(if (big) 24.dp else 21.dp))
     }
 }
 
+/** Etiqueta de sección en mayúsculas (estilo Desktop). */
 @Composable
 private fun SectionLabel(text: String) {
     Text(
         text,
-        color = Muted2,
+        color = TextDim,
         fontSize = 10.5.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 1.4.sp,
-        modifier = Modifier.padding(top = 2.dp)
+        letterSpacing = 1.6.sp,
+        modifier = Modifier.padding(start = 2.dp, top = 2.dp)
     )
 }
 
+/** Píldora de estado de conexión. */
 @Composable
 private fun StatusPill(connected: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (connected) Color(0xFF12211B) else Card,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (connected) Green.copy(alpha = 0.45f) else Line
-        )
+    val dot = if (connected) OkGreen else TextDim
+    val text = if (connected) "Conectado" else "Sin conexión"
+    val bg = if (connected) Color(0x1F6FAE8F) else Panel
+    val border = if (connected) OkGreen.copy(alpha = 0.45f) else Line2
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, border, CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Box(Modifier.size(7.dp).background(if (connected) Green else Muted2, CircleShape))
-            Text(
-                if (connected) "Conectado" else "Sin conexión",
-                color = if (connected) Green else ScreenMuted,
-                fontSize = 11.sp, fontWeight = FontWeight.Bold
-            )
-        }
+        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+        Text(
+            text,
+            color = if (connected) OkGreen else TextMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
 @Composable
-private fun ChevronGreen() {
-    Icon(
-        Icons.Outlined.ChevronRight,
-        contentDescription = null,
-        tint = Green,
-        modifier = Modifier.size(20.dp)
-    )
-}
-
-/** Selector del transporte para crear un torneo. */
-@Composable
-private fun TournamentConnectionDialog(
+private fun TournamentDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = Card,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Line)
+            shape = RoundedCornerShape(14.dp),
+            color = Panel,
+            border = BorderStroke(1.dp, Line2)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Crear torneo", color = ScreenText, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        "Crear torneo",
+                        color = TextMain,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                     Text(
                         "Elige el tipo de conexión. Configurarás las partidas en la sala.",
-                        color = ScreenMuted, fontSize = 11.5.sp, lineHeight = 16.sp
+                        color = TextMuted,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
                     )
                 }
-                ChoiceRow(Icons.Outlined.AddCircle, Green, "Bluetooth", "Dispositivos cercanos") { onSelect("bt") }
-                ChoiceRow(Icons.Outlined.Public, Blue, "Peer-to-Peer", "Internet con código de sala") { onSelect("p2p") }
-                ChoiceRow(Icons.Outlined.Computer, Gold, "Red local / PC", "IP:puerto") { onSelect("lan") }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text("Cancelar", color = ScreenMuted, fontSize = 13.sp)
+                TournamentChoice(Icons.Outlined.Bluetooth, "Bluetooth", "Dispositivos cercanos") { onSelect("bt") }
+                TournamentChoice(Icons.Outlined.Public, "Peer-to-Peer", "Internet con código de sala") { onSelect("p2p") }
+                TournamentChoice(Icons.Outlined.Computer, "Red local / PC", "IP:puerto") { onSelect("lan") }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text("Cancelar", color = TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -504,27 +516,28 @@ private fun TournamentConnectionDialog(
 }
 
 @Composable
-private fun ChoiceRow(
-    icon: ImageVector,
-    accent: Color,
+private fun TournamentChoice(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(CardDeep)
-            .border(1.dp, Line, RoundedCornerShape(14.dp))
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(ButtonShape)
+            .background(PanelDeep)
+            .border(1.dp, Line, ButtonShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        IconTile(icon = icon, accent = accent, big = false)
+        IconTile(icon = icon, tint = Gold, background = GoldDim)
         Column(Modifier.weight(1f)) {
-            Text(title, color = ScreenText, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = ScreenMuted, fontSize = 11.sp)
+            Text(title, color = TextMain, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = TextMuted, fontSize = 11.sp)
         }
-        Icon(Icons.Outlined.ChevronRight, null, tint = accent, modifier = Modifier.size(18.dp))
+        Icon(Icons.Outlined.ChevronRight, null, tint = Gold, modifier = Modifier.size(18.dp))
     }
 }

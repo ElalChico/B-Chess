@@ -1,4 +1,41 @@
-# B-Chess 1.0.113 - Release Notes
+# B-Chess 1.0.114 - Release Notes
+
+## Mejoras
+
+**⚡ Velocidad de respuesta del motor seleccionable**
+
+- Nueva opción **"Velocidad de respuesta"** para Stockfish con 4 niveles:
+  - **Instantáneo** (~0,2 s; el motor responde al instante)
+  - **Rápido** (la mitad del tiempo de cálculo habitual)
+  - **Normal** (equilibrado, por defecto; comportamiento actual)
+  - **Lento** (el doble de tiempo de cálculo; piensa más a fondo, tope 45 s)
+- Disponible en **Práctica** (setup de la partida, junto a la fuerza) y en
+  **Ajustes ▸ Stockfish (Práctica)**. También se muestra en la cabecera de la
+  partida junto al nivel y el reloj.
+- La velocidad escala solo el presupuesto de tiempo del motor; la fuerza
+  (profundidad y ruido) sigue controlada por el nivel. Los cambios surten
+  efecto al instante, incluso en mitad de una partida.
+- La preferencia se guarda como `ai_speed` (compatibilidad con instalaciones
+  anteriores) y se incluye ahora en la **copia de seguridad**.
+- Tests nuevos: escalado del presupuesto por velocidad, orden
+  instantáneo < rápido < normal < lento y validación de valores.
+
+**🎨 Botones de Conexiones rediseño (tema B-Chess Desktop)**
+
+- La pantalla de **Conexiones** adopta el tema del escritorio: fondo negro
+  puro, paneles casi negros (`#101012`), bordes finos (`#1D1E21`), acento
+  dorado (`#CFA64F`), iconos en "baldosa" y esquinas cerradas.
+- **Crear partida Bluetooth** y **Volver a la partida / Configurar partida**:
+  botón primario dorado estilo Desktop.
+- **Unirse a un móvil**, **Peer-to-Peer**, **Red local** y los botones de
+  torneo: tarjetas negras con filas separadas por líneas finas e icono dorado.
+- **Finalizar conexión**: botón de peligro estilo Desktop (borde rojizo, texto
+  salmón).
+- El diálogo de "Crear torneo" también sigue el nuevo estilo.
+
+---
+
+### Historial anterior (1.0.113)
 
 ## Mejoras
 
@@ -210,11 +247,11 @@
 - **Descarga directa (última versión, siempre actualizada):**
   [`B-Chess-latest.apk`](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
 - **Descarga de esta versión exacta:**
-  [`B-Chess-1.0.113.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.113/B-Chess-1.0.113.apk)
+  [`B-Chess-1.0.114.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.114/B-Chess-1.0.114.apk)
 - **Página de la release (todos los archivos):**
   [releases/latest](https://github.com/ElalChico/B-Chess/releases/latest)
 
-Actualización desde 1.0.111 o 1.0.112: `adb install -r B-Chess-1.0.113.apk`
+Actualización desde 1.0.111 o 1.0.112: `adb install -r B-Chess-1.0.114.apk`
 (conserva los datos por la misma firma).
 
 Requisitos: Android 8.0 (API 26) o superior.

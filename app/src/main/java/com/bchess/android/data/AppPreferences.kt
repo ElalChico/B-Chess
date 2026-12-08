@@ -272,8 +272,11 @@ class AppPreferences(context: Context) {
     private var _settingsVersion by mutableStateOf(p.getInt("settings_version", 1))
     val settingsVersion: Int get() = _settingsVersion
 
-    /** Velocidad de la IA: instant, fast, normal, slow. Default "normal" (v3: fast → normal). */
-    private var _aiSpeed by mutableStateOf(p.getString("ai_speed", "normal") ?: "normal")
+    /** Velocidad de respuesta del motor: "instant" | "fast" | "normal" | "slow"
+     *  (ver [AiSpeed]). Default "normal". Valores desconocidos se normalizan. */
+    private var _aiSpeed by mutableStateOf(
+        p.getString("ai_speed", AiSpeed.NORMAL).let { if (AiSpeed.isValid(it)) it!! else AiSpeed.NORMAL }
+    )
     val aiSpeed: String get() = _aiSpeed
 
     /** Control de tiempo vs IA (formato "base+inc" en segundos). Default "600+0" = 10+0 (v3: 300+0 → 600+0). */
@@ -292,14 +295,11 @@ class AppPreferences(context: Context) {
     private fun migrateSettings() {
         val currentVersion = _settingsVersion
         if (currentVersion < 3) {
-            // v3: Tema LICHESS → DARK, IA fast → normal, reloj IA 5+0 → 10+0
+            // v3: Tema LICHESS → DARK, reloj IA 5+0 → 10+0
+            // (el valor antiguo "fast" ya es válido como velocidad "fast")
             if (_boardTheme == BoardTheme.LICHESS) {
                 _boardTheme = BoardTheme.DARK
                 p.edit().putString("theme", BoardTheme.DARK.name).apply()
-            }
-            if (_aiSpeed == "fast") {
-                _aiSpeed = "normal"
-                p.edit().putString("ai_speed", "normal").apply()
             }
             if (_clockAI == "300+0") {
                 _clockAI = "600+0"
@@ -401,7 +401,12 @@ class AppPreferences(context: Context) {
     fun setPremoveEnabled(v: Boolean) { _premoveEnabled = v; p.edit().putBoolean("premove_enabled", v).apply() }
     fun setLastMoveColor(v: LastMoveColor) { _lastMoveColor = v; p.edit().putString("last_move_color", v.id).apply() }
 
-    fun setAiSpeed(v: String) { _aiSpeed = v; p.edit().putString("ai_speed", v).apply() }
+    /** Guarda la velocidad de respuesta; valores desconocidos caen en NORMAL. */
+    fun setAiSpeed(v: String) {
+        val valid = if (AiSpeed.isValid(v)) v else AiSpeed.NORMAL
+        _aiSpeed = valid
+        p.edit().putString("ai_speed", valid).apply()
+    }
     fun setClockAI(v: String) { _clockAI = v; p.edit().putString("clock_ai", v).apply() }
     fun setClockOnline(v: String) { _clockOnline = v; p.edit().putString("clock_online", v).apply() }
 

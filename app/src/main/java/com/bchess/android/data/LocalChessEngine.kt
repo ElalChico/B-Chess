@@ -270,9 +270,9 @@ class LocalChessEngine {
      *
      * Si el historial no se puede reconstruir fielmente devuelve "".
      */
-    suspend fun bestMove(moves: List<String>, strengthPercent: Int): String {
+    suspend fun bestMove(moves: List<String>, strengthPercent: Int, speed: String = AiSpeed.NORMAL): String {
         val state = snapshotOf(moves)?.snapshot
-        return bestMoveFromState(state, strengthPercent)
+        return bestMoveFromState(state, strengthPercent, speed)
     }
 
     /**
@@ -283,21 +283,25 @@ class LocalChessEngine {
      * que pueda haber divergido del historial (lo que devolvía jugadas
      * inexistentes y bloqueaba la partida).
      */
-    suspend fun bestMoveFromSnapshot(state: BoardSnapshot, strengthPercent: Int): String =
-        bestMoveFromState(state, strengthPercent)
+    suspend fun bestMoveFromSnapshot(
+        state: BoardSnapshot,
+        strengthPercent: Int,
+        speed: String = AiSpeed.NORMAL
+    ): String =
+        bestMoveFromState(state, strengthPercent, speed)
 
     /**
      * Búsqueda principal. Las búsquedas se serializan ([searchMutex]) porque
      * el motor auxiliar y el contador de nodos son estado compartido.
      */
-    private suspend fun bestMoveFromState(rootState: BoardSnapshot?, strengthPercent: Int): String =
+    private suspend fun bestMoveFromState(rootState: BoardSnapshot?, strengthPercent: Int, speed: String): String =
         searchMutex.withLock {
             withContext(Dispatchers.Default) {
-                if (rootState == null) "" else searchBest(rootState, strengthPercent)
+                if (rootState == null) "" else searchBest(rootState, strengthPercent, speed)
             }
         }
 
-    private fun searchBest(rootState: BoardSnapshot, strengthPercent: Int): String {
+    private fun searchBest(rootState: BoardSnapshot, strengthPercent: Int, speed: String): String {
         val rootMoves = legalMovesOf(rootState)
         if (rootMoves.isEmpty()) return ""
 
@@ -312,17 +316,9 @@ class LocalChessEngine {
 
         // 2) Profundidad objetivo: 1 (principiante) hasta 5 (muy difícil).
         val targetDepth = depthFor(normalized)
-        // 3) Presupuesto de tiempo: los niveles altos piensan más, como un motor real.
-        // Depth 7-8 en minimax puro necesita tiempo suficiente.
-        val budgetMs = if (normalized < 28) {
-            300L + normalized * 22L
-        } else if (normalized < 70) {
-            900L + (normalized - 28) * 35L
-        } else if (normalized < 90) {
-            2400L + (normalized - 70) * 120L   // 70% -> 2.4s, 89% -> ~4.7s
-        } else {
-            5000L + (normalized - 90) * 500L   // 90% -> 5s, 100% -> 10s
-        }
+        // 3) Presupuesto de tiempo: los niveles altos piensan más, como un motor real,
+        //    escalado por la velocidad elegida por el jugador (instantáneo/rápido/normal/lento).
+        val budgetMs = timeBudgetMs(normalized, speed)
         val deadline = System.currentTimeMillis() + budgetMs
 
         // 4) Ruido de evaluación en la raíz: niveles bajos cometen más errores;
@@ -368,6 +364,34 @@ class LocalChessEngine {
         percent <= 85 -> 6
         percent <= 95 -> 7
         else -> 8
+    }
+
+    /**
+     * Presupuesto de tiempo según la velocidad elegida.
+     *
+     * El presupuesto base depende del nivel (los niveles altos piensan más);
+     * la velocidad solo escala ese presupuesto:
+     *  - instant: ~0,15s fijo (el motor responde al momento)
+     *  - fast:    la mitad del presupuesto base
+     *  - normal:  el presupuesto base (por defecto)
+     *  - slow:    el doble (tope 45 s), para que piense más a fondo
+     */
+    internal fun timeBudgetMs(normalized: Int, speed: String): Long {
+        val base = if (normalized < 28) {
+            300L + normalized * 22L
+        } else if (normalized < 70) {
+            900L + (normalized - 28) * 35L
+        } else if (normalized < 90) {
+            2400L + (normalized - 70) * 120L   // 70% -> 2.4s, 89% -> ~4.7s
+        } else {
+            5000L + (normalized - 90) * 500L   // 90% -> 5s, 100% -> 10s
+        }
+        return when (speed) {
+            AiSpeed.INSTANT -> 150L
+            AiSpeed.FAST -> (base / 2).coerceAtLeast(100L)
+            AiSpeed.SLOW -> (base * 2).coerceAtMost(45_000L)
+            else -> base // AiSpeed.NORMAL o valor desconocido
+        }
     }
 
     private class SearchTimeout : RuntimeException()

@@ -55,6 +55,7 @@ object BackupManager {
             .put("shareHistory", prefs.privacy.shareHistory)
             .put("sharePgn", prefs.privacy.sharePgn)
             .put("strength", prefs.strengthPercent)
+            .put("aiSpeed", prefs.aiSpeed)
             .put("vibrateCheck", prefs.vibrateOnCheck)
             .put("vibrateTurn", prefs.vibrateOnMyTurn)
             .put("progressive", prefs.progressiveLevel)
@@ -135,6 +136,7 @@ object BackupManager {
         )
 
         if (s.has("strength")) prefs.setStrengthPercent(s.optInt("strength", prefs.strengthPercent))
+        if (s.has("aiSpeed")) prefs.setAiSpeed(s.optString("aiSpeed", prefs.aiSpeed))
         if (s.has("vibrateCheck")) prefs.setVibrateOnCheck(s.optBoolean("vibrateCheck", prefs.vibrateOnCheck))
         if (s.has("vibrateTurn")) prefs.setVibrateOnMyTurn(s.optBoolean("vibrateTurn", prefs.vibrateOnMyTurn))
         if (s.has("progressive")) prefs.setProgressiveLevel(s.optBoolean("progressive", prefs.progressiveLevel))

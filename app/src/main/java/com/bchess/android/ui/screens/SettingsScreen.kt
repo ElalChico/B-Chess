@@ -417,6 +417,35 @@ fun SettingsScreen(
                     Text(t("Intermedio (50%)", "Intermediate (50%)"), color = Muted, fontSize = 9.sp)
                     Text(t("Muy difícil (100%)", "Very hard (100%)"), color = Muted, fontSize = 9.sp)
                 }
+                // Velocidad de respuesta del motor
+                Text(
+                    t("Velocidad de respuesta", "Response speed"),
+                    color = Text1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    when (prefs.aiSpeed) {
+                        com.bchess.android.data.AiSpeed.INSTANT -> t("instantánea: el motor responde al instante", "Instant: the engine replies at once")
+                        com.bchess.android.data.AiSpeed.FAST -> t("rápida: la mitad de tiempo de cálculo", "Fast: half the thinking time")
+                        com.bchess.android.data.AiSpeed.SLOW -> t("lenta: el doble de tiempo para pensar", "Slow: twice the thinking time")
+                        else -> t("normal: equilibrio entre rapidez y fuerza", "Normal: balance of speed and strength")
+                    },
+                    color = Muted, fontSize = 11.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    com.bchess.android.data.AiSpeed.ALL.forEach { id ->
+                        val sel = prefs.aiSpeed == id
+                        val label = when (id) {
+                            com.bchess.android.data.AiSpeed.INSTANT -> t("Instantáneo", "Instant")
+                            com.bchess.android.data.AiSpeed.FAST -> t("Rápido", "Fast")
+                            com.bchess.android.data.AiSpeed.SLOW -> t("Lento", "Slow")
+                            else -> t("Normal", "Normal")
+                        }
+                        Chip(label, sel, Modifier.weight(1f)) { prefs.setAiSpeed(id) }
+                    }
+                }
                 ToggleRow(
                     t("Progresión automática", "Auto progression"),
                     t("Sube el nivel tras ganar X partidas", "Raise level after winning X games"),
