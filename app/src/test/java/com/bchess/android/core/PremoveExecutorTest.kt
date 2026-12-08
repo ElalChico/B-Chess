@@ -10,7 +10,8 @@ import org.junit.Test
  * Cubren los bugs reportados en Práctica:
  *  - los premoves se perdían al tocar el tablero,
  *  - un premove inválido dejaba el resto de la cola colgado,
- *  - en jaque la cola no se cancelaba,
+ *  - un premove que captura al atacante NO se ejecutaba estando en jaque
+ *    (se descartaba toda la cola y la pieza parecía "bloqueada"),
  *  - y la partida se bloqueaba (nadie movía) porque doMove devolvía `true`
  *    sin aplicar la jugada.
  */
@@ -81,13 +82,26 @@ class PremoveExecutorTest {
     }
 
     @Test
-    fun `jaque cancela toda la cola`() {
+    fun `premove que no resuelve el jaque invalida toda la cola`() {
         val e = engineInCheck()
-        val queue = listOf(sq("h7") to sq("h8"), sq("d7") to sq("d8"))
+        // El negro está en jaque por el alfil de f7. h7-h5 no resuelve el jaque.
+        val queue = listOf(sq("h7") to sq("h5"))
         val out = PremoveExecutor.execute(e, queue, Color.BLACK)
-        assertTrue("En jaque la cola se descarta: $out", out is PremoveExecutor.Outcome.InCheck)
+        assertTrue("Un premove ilegal invalida la cola: $out", out is PremoveExecutor.Outcome.Invalid)
         // La posición no cambia (no se aplicó ninguna jugada).
         assertEquals(Color.BLACK, e.sideToMove())
+    }
+
+    @Test
+    fun `premove que captura al atacante se ejecuta aun estando en jaque`() {
+        val e = engineInCheck()
+        // El negro está en jaque por el alfil de f7: capturarlo con el rey es legal.
+        val queue = listOf(sq("e8") to sq("f7"))
+        val out = PremoveExecutor.execute(e, queue, Color.BLACK)
+        assertTrue("Capturar al atacante es una respuesta legal al jaque: $out", out is PremoveExecutor.Outcome.Executed)
+        // El alfil ha sido capturado: ahora es turno del blanco.
+        assertEquals(Color.WHITE, e.sideToMove())
+        assertEquals(Color.BLACK, e.pieceAt(sq("f7"))?.color)
     }
 
     @Test

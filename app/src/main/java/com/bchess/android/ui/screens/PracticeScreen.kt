@@ -514,15 +514,12 @@ fun PracticeScreen(
             val currentColor = playerColor
             if (currentColor != null && engine.sideToMove() == currentColor) {
                 // La política de la cola vive en PremoveExecutor (con tests):
-                // en jaque, premove imposible o pieza que ya no está -> se
-                // descarta la cola ENTERA (no solo el primer movimiento).
+                // premove imposible, pieza que ya no está o jugada que no
+                // resuelve un jaque -> se descarta la cola ENTERA (no solo el
+                // primer movimiento). Un premove que sí resuelve el jaque SE
+                // EJECUTA.
                 when (val out = PremoveExecutor.execute(engine, premoves, currentColor)) {
                     is PremoveExecutor.Outcome.Noop -> Unit
-                    is PremoveExecutor.Outcome.InCheck -> {
-                        // Nos han dejado en jaque: los premoves encolados son
-                        // inválidos y se cancelan.
-                        premoves = emptyList()
-                    }
                     is PremoveExecutor.Outcome.Invalid -> {
                         premoves = emptyList()
                     }
@@ -627,81 +624,91 @@ fun PracticeScreen(
         // Solo bloqueamos si la partida no ha empezado, está en pausa o terminó.
         if (!gameStarted || paused || gameEnd != null) return
         val myTurn = gameStarted && engine.sideToMove() == currentColor
-        val premoveModeActive = premoveMode || !myTurn
+        val selected = selection
 
-        if (premoveModeActive) {
-            if (!engineManager.isInstalled()) return
-            val piece = engine.pieceAt(square)
-            val selected = selection
-            if (piece?.color == currentColor) {
-                // legalMovesFor (no legalMovesFrom): fuera de nuestro turno el motor
-                // solo genera jugadas del bando en turno y la lista vendría vacía,
-                // haciendo imposible encolar premoves.
-                selection = BoardSelection(
-                    from = square,
-                    legalTargets = engine.legalMovesFor(currentColor, square).map { it.to }.distinct(),
-                    lastMove = lastMove
-                )
+        // EN TU TURNO siempre se juega directo: nada de pasar por la cola de
+        // premove. Antes, con el modo premove activado, un toque tuyo se
+        // encolaba y se ejecutaba vía PremoveExecutor; si la jugada resolvía
+        // un jaque, la cola la descartaba en silencio y la pieza "no se podía
+        // mover" (parecía bloqueada). Ahora tu turno es jugada normal.
+        if (myTurn) {
+            if (!engineManager.isInstalled()) {
+                error = (installState as? EngineInstallState.Error)?.message ?: "Stockfish no está disponible"
                 return
             }
+            val piece = engine.pieceAt(square)
+            if (piece?.color == currentColor) {
+                selection = BoardSelection(
+                    from = square,
+                    legalTargets = engine.legalMovesFrom(square).map { it.to }.distinct(),
+                    lastMove = lastMove
+                )
+                error = null
+                return
+            }
+            val from = selected.from
+            if (from != null && square in selected.legalTargets) {
+                val move = engine.legalMoves().firstOrNull {
+                    it.from == from && it.to == square && (it.promotion == null || it.promotion == PieceType.QUEEN)
+                } ?: engine.legalMoves().firstOrNull { it.from == from && it.to == square } ?: run {
+                    selection = BoardSelection(null, lastMove = lastMove)
+                    return
+                }
+                val captured = engine.pieceAt(move.to) != null
+                val san = try { engine.toSAN(move) } catch (_: Exception) { move.uci() }
+                if (!engine.doMove(move)) {
+                    error = "No se pudo aplicar el movimiento"
+                    return
+                }
+                uciHistory.add(move.uci())
+                sanHistory.add(if (san.isBlank()) move.uci() else san)
+                clockManager.onMovePlayed(currentColor)
+                // Una jugada real invalida cualquier premove encolado (la posición
+                // ya no es la que se planeó): se descarta la cola entera.
+                premoves = emptyList()
+                refreshAfterMove(move)
+                playMoveSound(captured, gameEnd)
+                if (gameEnd == null && !paused) requestEngineMoveRef?.invoke()
+                if (gameEnd == null && !paused) executePremoveIfAnyRef?.invoke()
+            } else {
+                if (selected.from != null) sound?.play(SoundType.ILLEGAL)
+                selection = BoardSelection(null, lastMove = lastMove)
+            }
+            return
+        }
+
+        // NO es tu turno: solo selección/encolado de premove (lo único para lo
+        // que sirve el modo premove). Si el modo premove está desactivado, la
+        // selección se permite (para ver destinos legales) pero no se encola.
+        if (engine.pieceAt(square)?.color == currentColor) {
+            // legalMovesFor (no legalMovesFrom): fuera de nuestro turno el motor
+            // solo genera jugadas del bando en turno y la lista vendría vacía,
+            // haciendo imposible encolar premoves.
+            selection = BoardSelection(
+                from = square,
+                legalTargets = engine.legalMovesFor(currentColor, square).map { it.to }.distinct(),
+                lastMove = lastMove
+            )
+            return
+        }
+        if (premoveMode) {
             val from = selected.from
             if (from != null && square in selected.legalTargets) {
                 premoves = premoves + (from to square)
                 selection = BoardSelection(null, lastMove = lastMove)
                 sound?.play(SoundType.CLICK)
-                // Si ya es nuestro turno, el premove se ejecuta al instante;
-                // si no, queda en cola hasta que vuelva a tocarnos.
-                // La cola admite varios movimientos: se van ejecutando de uno
-                // en uno tras cada respuesta del rival.
+                // Queda en cola hasta que vuelva a tocarnos; se ejecuta entonces
+                // (y se valida en ese momento, no ahora).
                 executePremoveIfAnyRef?.invoke()
             }
             return
         }
-
-        if (!engineManager.isInstalled()) {
-            error = (installState as? EngineInstallState.Error)?.message ?: "Stockfish no está disponible"
-            return
-        }
-        val piece = engine.pieceAt(square)
-        val selected = selection
-        if (piece?.color == currentColor) {
-            selection = BoardSelection(
-                from = square,
-                legalTargets = engine.legalMovesFrom(square).map { it.to }.distinct(),
-                lastMove = lastMove
-            )
-            error = null
-            return
-        }
-        val from = selected.from
-        if (from != null && square in selected.legalTargets) {
-            val move = engine.legalMoves().firstOrNull {
-                it.from == from && it.to == square && (it.promotion == null || it.promotion == PieceType.QUEEN)
-            } ?: engine.legalMoves().firstOrNull { it.from == from && it.to == square } ?: run {
-                selection = BoardSelection(null, lastMove = lastMove)
-                return
-            }
-            val captured = engine.pieceAt(move.to) != null
-            val san = try { engine.toSAN(move) } catch (_: Exception) { move.uci() }
-            if (!engine.doMove(move)) {
-                error = "No se pudo aplicar el movimiento"
-                return
-            }
-            uciHistory.add(move.uci())
-            sanHistory.add(if (san.isBlank()) move.uci() else san)
-            clockManager.onMovePlayed(currentColor)
-            // Una jugada real invalida cualquier premove encolado (la posición
-            // ya no es la que se planeó): se descarta la cola entera.
-            premoves = emptyList()
-            refreshAfterMove(move)
-            playMoveSound(captured, gameEnd)
-            if (gameEnd == null && !paused) requestEngineMoveRef?.invoke()
-            if (gameEnd == null && !paused) executePremoveIfAnyRef?.invoke()
-        } else {
-            if (selected.from != null) sound?.play(SoundType.ILLEGAL)
+        if (selected.from != null) {
+            sound?.play(SoundType.ILLEGAL)
             selection = BoardSelection(null, lastMove = lastMove)
         }
     }
+
 
     if (!gameStarted || forceSetup) {
         PracticeSetup(

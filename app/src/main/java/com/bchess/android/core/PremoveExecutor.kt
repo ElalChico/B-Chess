@@ -6,12 +6,13 @@ package com.bchess.android.core
  * Un premove es una jugada que se encola mientras el rival piensa (o en modo
  * premove) y se ejecuta en cuanto vuelve a tocarnos. La cola se descarta
  * entera cuando deja de ser válida:
- *  - si nos dejan en jaque (ningún premove encolado es legal),
  *  - si la pieza ya no está en su casilla,
- *  - si el primer movimiento ya no es legal (la posición cambió).
+ *  - si el primer movimiento ya no es legal (la posición cambió, p. ej.
+ *    no resuelve un jaque).
  *
- * Antes solo se quitaba el primer movimiento de la cola y el resto quedaba
- * colgado sin poder ejecutarse nunca.
+ * NOTA: estar en jaque NO cancela la cola por sí solo. Un premove que captura
+ * al atacante o bloquea el jaque ES legal y debe ejecutarse; solo el que no
+ * resuelve el jaque resulta ilegal y se descarta (Invalid).
  */
 object PremoveExecutor {
 
@@ -19,9 +20,6 @@ object PremoveExecutor {
     sealed class Outcome {
         /** No había nada que ejecutar (cola vacía o no es nuestro turno). */
         object Noop : Outcome()
-
-        /** Estábamos en jaque: la cola entera se descarta. */
-        object InCheck : Outcome()
 
         /** El primer premove ya no es válido: la cola entera se descarta. */
         object Invalid : Outcome()
@@ -52,10 +50,11 @@ object PremoveExecutor {
         if (queue.isEmpty()) return Outcome.Noop
         if (engine.sideToMove() != playerColor) return Outcome.Noop
 
-        // En jaque solo son legales las jugadas que resuelven el jaque, así que
-        // los premoves encolados son inválidos: se descartan todos.
-        if (engine.isInCheck(playerColor)) return Outcome.InCheck
-
+        // Sin caso especial para "estar en jaque": la legalidad la decide
+        // legalMovesFor (exige que el rey propio no quede en jaque tras la
+        // jugada). Un premove que captura al atacante o bloquea el jaque
+        // ES legal y se ejecuta; el que no resuelve el jaque resulta
+        // inválido (Outcome.Invalid) y se descarta.
         val (from, to) = queue.first()
         val piece = engine.pieceAt(from) ?: return Outcome.Invalid
         if (piece.color != playerColor) return Outcome.Invalid
