@@ -1,10 +1,10 @@
 {
   "format": 1,
-  "version": "1.0.113",
-  "apkUrl": "https://github.com/ElalChico/B-Chess/releases/download/v1.0.113/B-Chess-1.0.113.apk",
-  "size": 61381038,
-  "sha256": "d6544d6eaa139f58ccd58804e172d2d6faec01319121686e289faf60c13399d1",
-  "notes": "B-Chess 1.0.113: actualizacion publicada automaticamente.",
+  "version": "1.0.114",
+  "apkUrl": "https://github.com/ElalChico/B-Chess/releases/download/v1.0.114/B-Chess-1.0.114.apk",
+  "size": 61381034,
+  "sha256": "50a9e26af225b487e39a05d4416926e7ffaf49b8ed6a83411fb17754c5f942d2",
+  "notes": "B-Chess 1.0.114: actualizacion publicada automaticamente.",
   "prerelease": false,
-  "publishedAt": "2026-12-08T03:23:15Z"
+  "publishedAt": "2026-12-08T05:47:06Z"
 }
