@@ -1,4 +1,48 @@
-# B-Chess 1.0.111 - Release Notes
+# B-Chess 1.0.112 - Release Notes
+
+## Mejoras
+
+**⬇️ Botones de descarga en la app**
+
+- La tarjeta del desarrollador (Inicio ▸ tarjeta "Creado por S4moth") tiene ahora
+  un botón **"Descargas ↗"** que abre la última release, donde están el APK y
+  los demás archivos.
+- El diálogo **"Acerca de este desarrollador"** incluye un botón ancho
+  **"⬇ Descargar la última versión"**.
+- La app incluye además el enlace directo al APK (`B-Chess-latest.apk`), que
+  apunta siempre a la versión más reciente sin depender del navegador.
+
+**🔗 Alias estable de descarga (`B-Chess-latest.apk`)**
+
+- El CI publica, además del APK con versión, un **alias sin versión**
+  (`B-Chess-latest.apk`). El botón de descarga del README y de la app apuntan a
+  ese alias, así que **no hay que actualizar ningún enlace al publicar una
+  versión nueva**: no se pueden romper.
+- Cada release conserva además su enlace con versión exacta
+  (`B-Chess-1.0.112.apk`) y el enlace a la página de la release.
+
+## Correcciones
+
+- **Badge del README arreglado**: apuntaba a `img.shields.io/.../S4moth/B-Chess`
+  (un usuario de GitHub que no existe → "repo not found"). Ahora apunta al
+  owner real `ElalChico/B-Chess`.
+- README: tabla **"Descarga directa"** con los botones reales (APK directo,
+  APK con versión, página de releases, instalador de Desktop).
+- Enlaces de perfil/avatar del resumen PDF (`generar_resumen_pdf.py`):
+  `github.com/S4moth` → `github.com/ElalChico`.
+- `IMPLEMENTACION_ELO.md`: enlace de la release v1.0.96 corregido (era 404).
+
+## Documentación
+
+- `AGENTS.md`: nueva sección con los **botones de descarga obligatorios** y sus
+  enlaces canónicos (alias estable, con versión, página de release), para que
+  toda release futura sea instalable desde la app y desde el README.
+- Regla global de OpenCode ampliada: toda app que distribuya un APK/EXE debe
+  tener botones de descarga visibles y verificados en cada release.
+
+---
+
+### Historial anterior (1.0.111)
 
 ## Correcciones
 
@@ -135,10 +179,14 @@
 
 ## Instalación
 
-Descargar `B-Chess-1.0.111.apk` desde
-[Releases](https://github.com/ElalChico/B-Chess/releases/latest) e instalar.
+- **Descarga directa (última versión, siempre actualizada):**
+  [`B-Chess-latest.apk`](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
+- **Descarga de esta versión exacta:**
+  [`B-Chess-1.0.112.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.112/B-Chess-1.0.112.apk)
+- **Página de la release (todos los archivos):**
+  [releases/latest](https://github.com/ElalChico/B-Chess/releases/latest)
 
-Actualización desde 1.0.110: `adb install -r B-Chess-1.0.111.apk`
+Actualización desde 1.0.111: `adb install -r B-Chess-1.0.112.apk`
 (conserva los datos por la misma firma).
 
 Requisitos: Android 8.0 (API 26) o superior.

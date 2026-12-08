@@ -80,10 +80,10 @@ pdf.chapter_body(
 pdf.chapter_title("6. Perfil del desarrollador en Home")
 pdf.chapter_body(
     "Tarjeta 'Creado por S4møth' con avatar sincronizado desde GitHub (se mantiene siempre).\n"
-    "Boton 'Mi perfil de GitHub' -> https://github.com/S4moth\n"
+    "Boton 'Mi perfil de GitHub' -> https://github.com/ElalChico\n"
     "Boton 'Acerca de este desarrollador' con dialogo que muestra:\n"
     "  'Desarrollador autodidacta | Hacking ético & software libre | Comprometido con la justicia, el antiespecismo y la tecnología al servicio de la crítica social.'\n"
-    "Boton 'Más detalles en GitHub' -> https://github.com/S4moth.\n"
+    "Boton 'Más detalles en GitHub' -> https://github.com/ElalChico.\n"
     "La foto de perfil que configure el usuario tiene prioridad sobre el avatar de GitHub."
 )
 

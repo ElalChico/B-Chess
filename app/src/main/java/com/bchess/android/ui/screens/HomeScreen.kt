@@ -279,7 +279,8 @@ fun HomeScreen(
                 githubAvatar = githubAvatar.value?.asImageBitmap(),
                 onAbout = { showAboutDeveloper = true },
                 onProfile = { openUrl(GitHubProfile.PROFILE_URL) },
-                onRepo = { openUrl(GitHubProfile.REPO_URL) }
+                onRepo = { openUrl(GitHubProfile.REPO_URL) },
+                onDownloads = { openUrl(GitHubProfile.RELEASES_URL) }
             )
 
             // ================= SALIR =================
@@ -303,6 +304,7 @@ fun HomeScreen(
             githubAvatar = githubAvatar.value?.asImageBitmap(),
             onProfile = { openUrl(GitHubProfile.PROFILE_URL) },
             onRepo = { openUrl(GitHubProfile.REPO_URL) },
+            onDownloads = { openUrl(GitHubProfile.RELEASES_URL) },
             onDismiss = { showAboutDeveloper = false }
         )
     }
@@ -528,7 +530,8 @@ private fun DeveloperCard(
     githubAvatar: ImageBitmap?,
     onAbout: () -> Unit,
     onProfile: () -> Unit,
-    onRepo: () -> Unit
+    onRepo: () -> Unit,
+    onDownloads: () -> Unit
 ) {
     Surface(
         shape = ShapeCard,
@@ -587,6 +590,18 @@ private fun DeveloperCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onRepo)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+                // Boton de descargas: lleva a la ultima release, donde estan
+                // los botones de descarga del APK (y el de GitHub).
+                Text(
+                    "Descargas ↗",
+                    color = Accent,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onDownloads)
                         .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
@@ -649,6 +664,7 @@ private fun AboutDeveloperDialog(
     githubAvatar: ImageBitmap?,
     onProfile: () -> Unit,
     onRepo: () -> Unit,
+    onDownloads: () -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -719,6 +735,19 @@ private fun AboutDeveloperDialog(
                     contentPadding = PaddingValues(vertical = 13.dp)
                 ) {
                     Text("Repositorio oficial", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+
+                // Boton de descargas: abre la ultima release, donde estan los
+                // botones de descarga del APK (y el de GitHub).
+                OutlinedButton(
+                    onClick = onDownloads,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Accent.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    Text("⬇ Descargar la última versión", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick = onProfile,

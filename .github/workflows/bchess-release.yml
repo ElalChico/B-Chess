@@ -124,6 +124,12 @@ jobs:
             exit 1
           fi
           cp "$src" "release-assets/B-Chess-${version}${suffix}.apk"
+          # Alias estable SIN version: permite un boton de descarga que siempre
+          # apunta al APK mas reciente sin tener que tocar el README (ni los
+          # botones de la app) en cada release nueva.
+          if [ "$suffix" = "" ]; then
+            cp "$src" "release-assets/B-Chess-latest.apk"
+          fi
           ls -la release-assets
 
       - name: Include Stockfish corresponding source

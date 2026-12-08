@@ -3,7 +3,7 @@
 **Juega al ajedrez entre dos móviles sin servidores, sin cuentas, sin registro.**
 Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distancia · Stockfish local
 
-[![Descargar B-Chess APK](https://img.shields.io/github/v/release/S4moth/B-Chess?label=Descargar%20APK&color=0078D4&logo=github&style=for-the-badge)](https://github.com/ElalChico/B-Chess/releases/latest)
+[![Descargar B-Chess APK](https://img.shields.io/github/v/release/ElalChico/B-Chess?label=Descargar%20APK&color=0078D4&logo=github&style=for-the-badge)](https://github.com/ElalChico/B-Chess/releases/latest)
 [![B-Chess Desktop](https://img.shields.io/badge/Desktop-Windows-2ea043?style=for-the-badge&logo=github)](https://github.com/ElalChico/B-Chess-Desktop)
 [![B-Chess Web](https://img.shields.io/badge/Web-Navegador-blue?style=for-the-badge&logo=google-chrome)](https://elalchico.github.io/B-Chess-Desktop/)
 
@@ -13,11 +13,16 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 ## 📦 Descarga directa
 
-| Plataforma | Enlace |
-|------------|--------|
-| **Android (APK universal 4 ABIs)** | [⬇️ Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Página de releases](https://github.com/ElalChico/B-Chess/releases) |
-| **Windows (Desktop nativo + PWA)** | [B-Chess Desktop](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
-| **Web (PWA en navegador)** | [B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) |
+Botones de descarga de los archivos subidos a cada release. El enlace **directo**
+apunta siempre al binario de la última versión (no hay que cambiarlo al publicar
+una nueva); el enlace **release** abre la página de la release con todos los
+archivos.
+
+| Plataforma | Descarga directa (archivo) | Release (página) |
+|------------|----------------------------|------------------|
+| **Android (APK universal 4 ABIs)** | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) · [v1.0.112](https://github.com/ElalChico/B-Chess/releases/download/v1.0.112/B-Chess-1.0.112.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Todas](https://github.com/ElalChico/B-Chess/releases) |
+| **Windows (Desktop nativo + PWA)** | [⬇️ B-Chess-Desktop-Setup.exe](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) | [Última release](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
+| **Web (PWA en navegador)** | [Abrir B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) | — |
 
 > 💡 **Compatibilidad multiplataforma:** Android, Desktop y Web usan el mismo protocolo P2P y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
 

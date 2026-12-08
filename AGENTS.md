@@ -65,6 +65,17 @@ que salga con 0.
 - `update.json` lo escribe el CI en `main`: **no editarlo a mano**.
 - Los enlaces de descarga del README son parte del producto: deben apuntar a
   `ElalChico/B-Chess` y devolver 200.
+- **Botones de descarga obligatorios**: cada release debe poder instalarse desde
+  la propia app y desde el README. Enlaces canónicos:
+  - directo estable (no se toca nunca):
+    `https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk`
+    (el CI sube ese alias sin versión en cada release).
+  - directo con versión (se actualiza en cada release):
+    `.../releases/download/v<VERSION>/B-Chess-<VERSION>.apk`
+  - página de la release (estable): `.../releases/latest`
+  - release concreta: `.../releases/tag/v<VERSION>`
+  Comprobar con `curl -L -r 0-255 -o NUL -w "%{http_code} %{content_type}"` que
+  devuelven 200/206 y `application/vnd.android.package-archive`.
 - `IMPLEMENTACION_ELO.md` y `README-FUSION.md` son documentos de trabajo: **no
   incluirlos en commits** salvo indicación expresa.
 - La firma de release es la misma en todas las versiones
