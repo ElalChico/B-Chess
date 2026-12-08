@@ -20,7 +20,7 @@ archivos.
 
 | Plataforma | Descarga directa (archivo) | Release (página) |
 |------------|----------------------------|------------------|
-| **Android (APK universal 4 ABIs)** | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) · [v1.0.114](https://github.com/ElalChico/B-Chess/releases/download/v1.0.114/B-Chess-1.0.114.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Todas](https://github.com/ElalChico/B-Chess/releases) |
+| **Android (APK universal 4 ABIs)** | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) · [v1.0.115](https://github.com/ElalChico/B-Chess/releases/download/v1.0.115/B-Chess-1.0.115.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Todas](https://github.com/ElalChico/B-Chess/releases) |
 | **Windows (Desktop nativo + PWA)** | [⬇️ B-Chess-Desktop-Setup.exe](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) | [Última release](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
 | **Web (PWA en navegador)** | [Abrir B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) | — |
 

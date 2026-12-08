@@ -1,4 +1,25 @@
-# B-Chess 1.0.114 - Release Notes
+# B-Chess 1.0.115 - Release Notes
+
+## Mejoras
+
+**🎨 Conexiones: el diseño correcto, el actual del Desktop**
+
+- Rediseño de la pantalla de **Conexiones** alineado con la versión **actual**
+  del B-Chess Desktop (antes se basó en una versión anterior del tema).
+- **Selector de modo de transporte** (Bluetooth / P2P / Red local) con tiles
+  que se encienden en verde cuando están activos, igual que el selector
+  P2P/LAN del escritorio.
+- Las acciones ahora son **baldosas cuadradas** con icono verde, al estilo de
+  las tarjetas "Crear sala / Unirme" del Desktop (2 columnas).
+- Estado de la conexión con **píldoras con punto brillante** (red en vivo,
+  anfitrión/invitado, partida en curso / en sala).
+- El dorado `#CFA64F` queda reservado para el CTA principal; el verde
+  `#2FD36F`/`#6FAE8F` marca todo lo relacionado con la conectividad.
+- Al conectar, las acciones del modo elegido cambian al instante.
+
+---
+
+### Historial anterior (1.0.114)
 
 ## Mejoras
 
@@ -247,11 +268,11 @@
 - **Descarga directa (última versión, siempre actualizada):**
   [`B-Chess-latest.apk`](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
 - **Descarga de esta versión exacta:**
-  [`B-Chess-1.0.114.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.114/B-Chess-1.0.114.apk)
+  [`B-Chess-1.0.115.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.115/B-Chess-1.0.115.apk)
 - **Página de la release (todos los archivos):**
   [releases/latest](https://github.com/ElalChico/B-Chess/releases/latest)
 
-Actualización desde 1.0.111 o 1.0.112: `adb install -r B-Chess-1.0.114.apk`
+Actualización desde 1.0.111 o superior: `adb install -r B-Chess-1.0.115.apk`
 (conserva los datos por la misma firma).
 
 Requisitos: Android 8.0 (API 26) o superior.
