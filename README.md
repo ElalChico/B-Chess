@@ -24,6 +24,11 @@ archivos.
 | **Windows (Desktop nativo + PWA)** | [⬇️ B-Chess-Desktop-Setup.exe](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) | [Última release](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
 | **Web (PWA en navegador)** | [Abrir B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) | — |
 
+> 🔗 **`B-Chess-latest.apk` es un alias estable:** el CI lo publica en cada
+> release junto al APK con versión. Por eso ese enlace **no se rompe nunca**,
+> aunque se publiquen mil versiones más. El enlace con versión exacta se
+> actualiza en cada release.
+
 > 💡 **Compatibilidad multiplataforma:** Android, Desktop y Web usan el mismo protocolo P2P y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
 
 ---
