@@ -462,8 +462,11 @@ class MainActivity : ComponentActivity() {
         var dismissedUpdateCode by remember { mutableStateOf<Long?>(null) }
         // Chequeo de actualización y avatar del desarrollador: SOLO al abrir la app.
         // Ambos usan caché local y no hacen peticiones en background con la app cerrada.
+        // forceRefresh: al abrir la app se revalida el manifiesto contra la red
+        // (gracias al ETag, un 304 no descarga nada), para que una versión recién
+        // publicada se detecte INMEDIATAMENTE sin esperar a que caduque la caché.
         LaunchedEffect(true) {
-            updateScope.launch { updateManager.checkForUpdate() }
+            updateScope.launch { updateManager.checkForUpdate(forceRefresh = true) }
             updateScope.launch { DeveloperAvatarCache.getOrRefresh(activity) }
         }
 

@@ -152,8 +152,16 @@ class UpdateManager private constructor(context: Context) {
      *    Con ETag, las respuestas 304 tampoco consumen cuota.
      * 4. Ante 403/429 o fallo de red se usa la última copia conocida en
      *    silencio, sin molestar al usuario.
+     *
+     * @param forceRefresh si es true, no se usa la caché local de 15 min: se
+     *   revalida contra la red (gracias al ETag, un 304 no descarga nada).
+     *   Se usa al abrir la app, para que una versión recién publicada se
+     *   detecte INMEDIATAMENTE y no espere a que caduque la caché.
      */
-    suspend fun checkForUpdate(quiet: Boolean = false): Result<UpdateCheckResult> {
+    suspend fun checkForUpdate(
+        quiet: Boolean = false,
+        forceRefresh: Boolean = false
+    ): Result<UpdateCheckResult> {
         // Auto-sanación: si no hay transferencia real, libera candado
         val st = _updateState.value
         if (st !is UpdateState.Downloading && st !is UpdateState.Downloaded && st !is UpdateState.Installing) {
@@ -170,7 +178,10 @@ class UpdateManager private constructor(context: Context) {
         val manifestCheckedMs = prefs.getLong("manifest_checked_ms", 0L)
 
         // ---------- 1) Caché del manifiesto (15 min): sin red ----------
-        if (UpdatePolicy.useCachedManifest(now, manifestCheckedMs, manifestJson)) {
+        // Con forceRefresh se salta la caché: se revalida en red (el ETag
+        // hace que un 304 no descarge nada) para detectar al instante una
+        // versión recién publicada.
+        if (!forceRefresh && UpdatePolicy.useCachedManifest(now, manifestCheckedMs, manifestJson)) {
             Log.d("UpdateManager", "Usando caché del manifiesto (<15 min), sin petición")
             val cached = parseManifestJson(manifestJson, quiet)
             if (cached != null) {
@@ -319,6 +330,13 @@ class UpdateManager private constructor(context: Context) {
         withContext(Dispatchers.IO) {
             val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
             val errors = mutableListOf<String>()
+            // Se consultan TODOS los origenes y se gana el que anuncie la
+            // version mas alta. Asi da igual el orden: si GitHub Pages va
+            // atrasado (su CDN cachea unos minutos) pero raw.githubusercontent
+            // ya tiene la version nueva, la app la ve igualmente.
+            var best: Result<UpdateCheckResult>? = null
+            var bestCode = -1L
+            var bestUrl = ""
             for ((index, url) in manifestUrls.withIndex()) {
                 var outcome: Result<UpdateCheckResult>? = null
                 try {
@@ -336,7 +354,9 @@ class UpdateManager private constructor(context: Context) {
                             // 304: el manifiesto no ha cambiado -> se usa la copia local.
                             response.code == 304 -> {
                                 Log.d("UpdateManager", "Manifiesto 304 Not Modified ($url)")
-                                val cached = prefs.getString("manifest_json", "") ?: ""
+                                // Copia de este origen; si no hay, la global.
+                                val cached = prefs.getString("manifest_json_$index", null)
+                                    ?: (prefs.getString("manifest_json", "") ?: "")
                                 prefs.edit().putLong("manifest_checked_ms", now).apply()
                                 if (cached.isNotBlank()) outcome = parseManifestJson(cached, quiet)
                             }
@@ -345,6 +365,7 @@ class UpdateManager private constructor(context: Context) {
                                 if (body.isNotBlank()) {
                                     prefs.edit()
                                         .putString("manifest_etag_$index", response.header("ETag") ?: "")
+                                        .putString("manifest_json_$index", body)
                                         .putString("manifest_json", body)
                                         .putLong("manifest_checked_ms", now)
                                         .apply()
@@ -363,16 +384,19 @@ class UpdateManager private constructor(context: Context) {
                     Log.w("UpdateManager", "Manifiesto estático no disponible ($url)", e)
                     errors += "${hostOf(url)}: ${e.javaClass.simpleName}"
                 }
-                if (outcome != null) {
-                    _manifestDiagnostics.value = ManifestDiagnostics(
-                        source = url,
-                        errors = errors.toList()
-                    )
-                    return@withContext outcome
+                // Gana el origen que anuncie la version mas alta.
+                val code = outcome?.getOrNull()?.remoteVersion?.versionCode ?: -1L
+                if (outcome != null && code > bestCode) {
+                    best = outcome
+                    bestCode = code
+                    bestUrl = url
                 }
             }
-            _manifestDiagnostics.value = ManifestDiagnostics(source = "", errors = errors.toList())
-            null
+            _manifestDiagnostics.value = ManifestDiagnostics(
+                source = bestUrl,
+                errors = errors.toList()
+            )
+            best
         }
 
     /** Host de una URL, para los mensajes de diagnóstico (sin ruido). */

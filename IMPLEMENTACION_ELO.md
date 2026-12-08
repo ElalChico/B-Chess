@@ -142,3 +142,18 @@
 - ✅ AndroidManifest.xml: permiso CAMERA + uses-feature camera.any
 - ⚠️ Release (:app:assembleRelease) **BLOQUEADO**: falta keystore.properties (solo existe .example)
 - ⚠️ No hay credenciales de firma disponibles; se requiere el keystore real (keystore/bchess-release.jks)
+
+## 7. Release v1.0.96 (2026-12-04)
+
+- Commit: 5953ec6 (43 archivos, ~2700 inserciones)
+- Tag v1.0.96 creado y subido a origin
+- Release publicada: https://github.com/ElalChico/B-Chess/releases/tag/v1.0.96
+- Workflow `B-Chess Android release` corriendo (firma APK con secretos del repo)
+- Desktop 2.2.81 compilado localmente: INSTALADOR/B-Chess-Desktop-2.2.81-Setup.exe
+
+## 8. Release publicada (2026-12-04)
+
+- Workflow `B-Chess Android release` completado en verde (5m 00s)
+- APK firmado subido a la release v1.0.96: B-Chess-1.0.96.apk (60.9 MB)
+- Stockfish source incluido en la release
+- `update.json` actualizado automaticamente en GitHub Pages -> las apps existentes recibiran el aviso de actualizacion

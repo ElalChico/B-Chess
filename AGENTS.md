@@ -62,6 +62,12 @@ que salga con 0.
 - El canal de actualización tiene **dos orígenes** (`UpdateManager.manifestUrls`):
   GitHub Pages y `raw.githubusercontent.com/.../main/update.json`. Si se cambia uno,
   hay que cambiar los dos y volver a validar.
+  - Se consultan **los dos** y gana el que anuncie la **versión más alta**: si
+    Pages va atrasado (su CDN cachea unos minutos) y `raw` ya tiene la nueva,
+    la app la ve igualmente. No basta con quedarse con el primero que responde.
+  - Al abrir la app se **revalida** (el ETag hace que un 304 no descargue
+    nada), para que una versión recién publicada se detecte en el primer
+    arranque. La caché de 15 min solo se usa para comprobaciones en segundo plano.
 - `update.json` lo escribe el CI en `main`: **no editarlo a mano**.
 - Los enlaces de descarga del README son parte del producto: deben apuntar a
   `ElalChico/B-Chess` y devolver 200.

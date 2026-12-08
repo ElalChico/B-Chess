@@ -1,4 +1,41 @@
-# B-Chess 1.0.112 - Release Notes
+# B-Chess 1.0.113 - Release Notes
+
+## Mejoras
+
+**⚡ La actualización se detecta AL INSTANTE al abrir la app**
+
+- Al abrir la app, el manifiesto se **revalida contra la red** en lugar de
+  usar la copia local en caché. Con el `ETag` de por medio, un "no ha
+  cambiado" responde `304` sin descargar nada: es una petición mínima, pero
+  una versión recién publicada se ve **en el primer arranque**, sin esperar a
+  que caduque la caché de 15 minutos.
+- Los **dos orígenes** del manifiesto se consultan **los dos** y gana el que
+  anuncie la **versión más alta**. Antes se ganaba el primero que respondiera:
+  si GitHub Pages iba atrasado (su CDN cachea unos minutos) y
+  `raw.githubusercontent.com` ya tenía la versión nueva, la app se quedaba con
+  la vieja. Ahora da igual el orden: siempre se ve la más reciente.
+- Cada origen guarda además su propia copia del manifiesto, para que un `304`
+  de un origen no dependa del estado del otro.
+
+## Correcciones
+
+- `IMPLEMENTACION_ELO.md`: enlace de la release v1.0.96 corregido (era 404).
+- Las notas de las releases antiguas ya no incluyen URLs del owner
+  inexistente: se describen como menciones de texto, no como enlaces que
+  parezcan pulsables.
+
+## Documentación
+
+- `AGENTS.md`: sección con los **botones de descarga obligatorios** y sus
+  enlaces canónicos (alias estable, con versión, página de release).
+- Regla global de OpenCode ampliada: toda app que distribuya un APK/EXE debe
+  tener botones de descarga visibles y verificados en cada release, un alias
+  estable que no se rompa, y el **binario real** detrás del enlace (comprobando
+  la cabecera `MZ`/`PK`, no solo el HTTP 200).
+
+---
+
+### Historial anterior (1.0.112)
 
 ## Mejoras
 
@@ -30,15 +67,6 @@
   APK con versión, página de releases, instalador de Desktop).
 - Enlaces de perfil/avatar del resumen PDF (`generar_resumen_pdf.py`):
   `github.com/S4moth` → `github.com/ElalChico`.
-- `IMPLEMENTACION_ELO.md`: enlace de la release v1.0.96 corregido (era 404).
-
-## Documentación
-
-- `AGENTS.md`: nueva sección con los **botones de descarga obligatorios** y sus
-  enlaces canónicos (alias estable, con versión, página de release), para que
-  toda release futura sea instalable desde la app y desde el README.
-- Regla global de OpenCode ampliada: toda app que distribuya un APK/EXE debe
-  tener botones de descarga visibles y verificados en cada release.
 
 ---
 
@@ -81,9 +109,9 @@
 
 **🐛 El auto-actualizador estaba apuntando a un repositorio inexistente**
 
-- `UpdateManager` consultaba el manifiesto en `https://s4moth.github.io/B-Chess/update.json`
-  y la API de releases en `https://api.github.com/repos/S4moth/B-Chess/...`.
-  Ese usuario de GitHub **no existe**: ambas URLs devolvían **404**, así que la app
+- `UpdateManager` consultaba el manifiesto en el host `s4moth.github.io`
+  (un usuario de GitHub que no existe) y la API de releases del owner
+  `S4moth` (también inexistente). Ambas URLs devolvían **404**, así que la app
   **nunca detectaba ni proponía ninguna actualización** (era el motivo por el que un
   móvil con la v1.0.109 no recibía avisos, aunque la v1.0.110 ya estuviera publicada).
 - Ahora apunta al repositorio real: manifiesto en
@@ -182,11 +210,11 @@
 - **Descarga directa (última versión, siempre actualizada):**
   [`B-Chess-latest.apk`](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
 - **Descarga de esta versión exacta:**
-  [`B-Chess-1.0.112.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.112/B-Chess-1.0.112.apk)
+  [`B-Chess-1.0.113.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.113/B-Chess-1.0.113.apk)
 - **Página de la release (todos los archivos):**
   [releases/latest](https://github.com/ElalChico/B-Chess/releases/latest)
 
-Actualización desde 1.0.111: `adb install -r B-Chess-1.0.112.apk`
+Actualización desde 1.0.111 o 1.0.112: `adb install -r B-Chess-1.0.113.apk`
 (conserva los datos por la misma firma).
 
 Requisitos: Android 8.0 (API 26) o superior.

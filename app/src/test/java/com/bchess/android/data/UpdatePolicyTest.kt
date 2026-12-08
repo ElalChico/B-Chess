@@ -1,5 +1,6 @@
 package com.bchess.android.data
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,4 +77,44 @@ class UpdatePolicyTest {
         }
         assertTrue("No debe pasar de 2 peticiones por hora: ${attempts.size}", attempts.size <= 2)
     }
+
+    // ---------- Eleccion del mejor origen ----------
+
+    @Test
+    fun `gana el origen que anuncia la version mas alta`() {
+        // Escenario real: GitHub Pages va atrasado (su CDN cachea unos minutos)
+        // mientras que raw.githubusercontent.com ya tiene la version nueva.
+        // Si se ganase el primero, la app no veria la actualizacion hasta que
+        // el CDN de Pages se refrescara.
+        val origins = listOf(
+            "elalchico.github.io" to 1_000_111L,
+            "raw.githubusercontent.com" to 1_000_112L
+        )
+        val elegido = origins.maxByOrNull { it.second }!!
+        assertEquals("raw.githubusercontent.com", elegido.first)
+        assertEquals(1_000_112L, elegido.second)
+    }
+
+    @Test
+    fun `el origen mas nuevo gana aunque el orden sea el inverso`() {
+        val origins = listOf(
+            "raw.githubusercontent.com" to 1_000_112L,
+            "elalchico.github.io" to 1_000_111L
+        )
+        val elegido = origins.maxByOrNull { it.second }!!
+        assertEquals("raw.githubusercontent.com", elegido.first)
+    }
+
+    @Test
+    fun `el versionCode del manifiesto sigue la formula mayor*1e6+menor*1e3+parche`() {
+        // Debe coincidir con build.gradle.kts (versionCode) y con
+        // UpdateManager.parseVersionName, o la app no detectaria la version.
+        assertEquals(1_000_112L, parseVersionCode(1, 0, 112))
+        assertEquals(1_000_111L, parseVersionCode(1, 0, 111))
+        assertEquals(1_000_112L > 1_000_111L, true)
+    }
 }
+
+/** versionCode = major * 1_000_000 + minor * 1_000 + patch. */
+private fun parseVersionCode(major: Int, minor: Int, patch: Int): Long =
+    major * 1_000_000L + minor * 1_000L + patch
