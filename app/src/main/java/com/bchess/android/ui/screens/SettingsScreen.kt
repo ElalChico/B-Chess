@@ -684,6 +684,9 @@ private fun UpdateSection(
     onResetFlags: () -> Unit
 ) {
     val currentVersion = updateManager.getCurrentVersion()
+    // Diagnostico del canal de actualizacion: que origen respondio y que
+    // fallo en el resto. Si el canal esta roto, se ve aqui al instante.
+    val manifestDiagnostics by updateManager.manifestDiagnostics.collectAsStateWithLifecycle()
     val latestVersion = when (updateState) {
         is UpdateState.UpdateAvailable -> updateState.result.remoteVersion.versionName
         UpdateState.UpToDate -> currentVersion.versionName
@@ -704,7 +707,49 @@ private fun UpdateSection(
             Text(translate("Última versión", "Latest version"), color = Muted, fontSize = 12.sp)
             Text(latestVersion, color = UpdateAccentLight, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
         }
-        
+
+        // Estado del canal de actualizacion (diagnostico). Si el manifiesto no
+        // responde, se ve aqui que host falla: no hace falta mirar los logs.
+        val diagHost = manifestDiagnostics.sourceHost
+        val diagErrors = manifestDiagnostics.errors
+        if (diagHost.isNotBlank() || diagErrors.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Text(
+                    translate("Canal de actualización", "Update channel"),
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    if (diagHost.isNotBlank()) {
+                        Text(
+                            "$diagHost ✓",
+                            color = Green,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Text(
+                            translate("sin respuesta", "no response"),
+                            color = Color(0xFFE57373),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (diagErrors.isNotEmpty()) {
+                        Text(
+                            diagErrors.joinToString(" · "),
+                            color = Muted,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+            }
+        }
+
         Divider(color = Line, thickness = 1.dp)
         
         when (updateState) {

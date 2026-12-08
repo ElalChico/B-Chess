@@ -137,12 +137,19 @@ A partir de ahí, en B-Chess se entra como espectador con ese mismo **código**.
 
 ## 🔄 Actualizaciones in-app
 
-Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`https://elalchico.github.io/B-Chess/update.json`, ~375 bytes) y, si no responde, recurre a la API de Releases de GitHub. Si hay versión nueva:
+Al iniciar, la app consulta un **manifiesto estático** y, si no responde, recurre a la API de Releases de GitHub. Si hay versión nueva:
 
 - Aviso en **Inicio** y en **Ajustes ▸ Actualización**
 - Botón **Descargar e instalar** (ancho completo)
 - Botones secundarios: *Ver en GitHub* · *Ver repositorio*
 - Android instala sobre la versión actual sin desinstalar → **partidas, perfil y ajustes se conservan**
+
+El manifiesto se lee de **dos orígenes independientes**, por orden, para que la caída de uno no deje la app sin actualizaciones:
+
+1. `https://elalchico.github.io/B-Chess/update.json` (GitHub Pages, CDN)
+2. `https://raw.githubusercontent.com/ElalChico/B-Chess/main/update.json` (el mismo fichero en `main`)
+
+Además, **Ajustes ▸ Actualización** muestra la fila **"Canal de actualización"**: el host que respondió (`✓`) o, si ninguno lo hizo, el motivo del fallo en cada uno. Si el canal vuelve a romperse, se ve al instante.
 
 > ⚠️ **Desde la v1.0.110** el manifiesto y la API apuntan al repositorio real
 > (`ElalChico/B-Chess`). Las versiones anteriores buscaban el manifiesto en

@@ -70,7 +70,16 @@ class UpdateManager private constructor(context: Context) {
     private val repoName = "B-Chess"
     private val apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases?per_page=20"
     // Manifiesto estático en GitHub Pages: sin cuota de API (60/h por IP) y servido por CDN.
-    private val manifestUrl = "https://elalchico.github.io/B-Chess/update.json"
+    //
+    // Se prueban VARIAS URLs por orden, para que la caída (o el cambio) de un
+    // host no deje a la app sin actualizaciones:
+    //   1) GitHub Pages (CDN de GitHub).
+    //   2) raw.githubusercontent.com del mismo `main`: el CI de release escribe
+    //      `update.json` en `main`, asi que es un segundo origen independiente.
+    private val manifestUrls = listOf(
+        "https://elalchico.github.io/B-Chess/update.json",
+        "https://raw.githubusercontent.com/ElalChico/B-Chess/main/update.json"
+    )
     private val apkPrefixes = listOf("B-Chess-", "Chess-X-")
     // URL oficial de la API para descargar assets (evita el 302 a URLs firmadas del browser_download_url)
     private fun apiAssetUrl(id: Long) =
@@ -80,6 +89,14 @@ class UpdateManager private constructor(context: Context) {
     // Estados
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState
+
+    /**
+     * Diagnostico del canal de actualizacion: que origen respondio y que
+     * fallo en cada uno. Se muestra en Ajustes ▸ Actualizacion para poder
+     * saber de un vistazo si el canal esta roto (y por que).
+     */
+    private val _manifestDiagnostics = MutableStateFlow(ManifestDiagnostics())
+    val manifestDiagnostics: StateFlow<ManifestDiagnostics> = _manifestDiagnostics
 
     /**
      * true mientras hay una descarga/instalación en curso.
@@ -182,7 +199,7 @@ class UpdateManager private constructor(context: Context) {
             if (cachedResultJson.isNotBlank()) {
                 return parseReleaseJson(cachedResultJson, quiet)
             }
-            if (!quiet) _updateState.value = UpdateState.Error("Sin conexión para comprobar actualizaciones")
+            if (!quiet) _updateState.value = UpdateState.Error(errorWithManifest("Sin conexión para comprobar actualizaciones"))
             return Result.failure(Exception("Comprobación pospuesta"))
         }
         prefs.edit().putLong("api_attempt_ms", now).apply()
@@ -271,7 +288,7 @@ class UpdateManager private constructor(context: Context) {
                                 if (cachedResultJson.isNotBlank()) {
                                     cont.resume(parseReleaseJson(cachedResultJson, quiet))
                                 } else {
-                                    if (!quiet) _updateState.value = UpdateState.Error("HTTP ${response.code}")
+                                    if (!quiet) _updateState.value = UpdateState.Error(errorWithManifest("GitHub HTTP ${response.code}"))
                                     cont.resume(Result.failure(Exception("HTTP ${response.code}")))
                                 }
                             }
@@ -293,50 +310,88 @@ class UpdateManager private constructor(context: Context) {
      * - Envía If-None-Match con el ETag cacheado: si no cambió, GitHub Pages
      *   responde 304 y no se descarga ni un byte de contenido.
      * - Guarda el ETag, el JSON y la marca de tiempo para la caché local.
-     * - Devuelve null si el manifiesto no está disponible o no es válido, para
+     * - Prueba varios orígenes por orden (Pages -> raw.githubusercontent.com):
+     *   si el primero no responde, usa el siguiente.
+     * - Devuelve null si ningún manifiesto está disponible o no es válido, para
      *   que el llamador use la API de GitHub como respaldo.
      */
     private suspend fun tryFetchManifest(quiet: Boolean): Result<UpdateCheckResult>? =
         withContext(Dispatchers.IO) {
-            try {
-                val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
-                val etag = prefs.getString("manifest_etag", "") ?: ""
-                val builder = Request.Builder()
-                    .url(manifestUrl)
-                    .header("User-Agent", githubUserAgent)
-                    .header("Cache-Control", "no-cache")
-                if (etag.isNotBlank()) builder.header("If-None-Match", etag)
-                client.newCall(builder.build()).execute().use { response ->
-                    val now = System.currentTimeMillis()
-                    when {
-                        // 304: el manifiesto no ha cambiado -> se usa la copia local.
-                        response.code == 304 -> {
-                            Log.d("UpdateManager", "Manifiesto 304 Not Modified")
-                            val cached = prefs.getString("manifest_json", "") ?: ""
-                            prefs.edit().putLong("manifest_checked_ms", now).apply()
-                            if (cached.isNotBlank()) parseManifestJson(cached, quiet) else null
-                        }
-                        response.isSuccessful -> {
-                            val body = response.body?.string() ?: return@withContext null
-                            val newEtag = response.header("ETag") ?: ""
-                            prefs.edit()
-                                .putString("manifest_etag", newEtag)
-                                .putString("manifest_json", body)
-                                .putLong("manifest_checked_ms", now)
-                                .apply()
-                            parseManifestJson(body, quiet)
-                        }
-                        else -> {
-                            Log.w("UpdateManager", "Manifiesto estático HTTP ${response.code}")
-                            null
+            val prefs = ctx.getSharedPreferences("bchess_update_prefs", Context.MODE_PRIVATE)
+            val errors = mutableListOf<String>()
+            for ((index, url) in manifestUrls.withIndex()) {
+                var outcome: Result<UpdateCheckResult>? = null
+                try {
+                    // El ETag se guarda por origen: cada URL tiene su propia cache.
+                    val etag = prefs.getString("manifest_etag_$index", null)
+                        ?: if (index == 0) (prefs.getString("manifest_etag", "") ?: "") else ""
+                    val builder = Request.Builder()
+                        .url(url)
+                        .header("User-Agent", githubUserAgent)
+                        .header("Cache-Control", "no-cache")
+                    if (etag.isNotBlank()) builder.header("If-None-Match", etag)
+                    client.newCall(builder.build()).execute().use { response ->
+                        val now = System.currentTimeMillis()
+                        when {
+                            // 304: el manifiesto no ha cambiado -> se usa la copia local.
+                            response.code == 304 -> {
+                                Log.d("UpdateManager", "Manifiesto 304 Not Modified ($url)")
+                                val cached = prefs.getString("manifest_json", "") ?: ""
+                                prefs.edit().putLong("manifest_checked_ms", now).apply()
+                                if (cached.isNotBlank()) outcome = parseManifestJson(cached, quiet)
+                            }
+                            response.isSuccessful -> {
+                                val body = response.body?.string() ?: ""
+                                if (body.isNotBlank()) {
+                                    prefs.edit()
+                                        .putString("manifest_etag_$index", response.header("ETag") ?: "")
+                                        .putString("manifest_json", body)
+                                        .putLong("manifest_checked_ms", now)
+                                        .apply()
+                                    outcome = parseManifestJson(body, quiet)
+                                } else {
+                                    errors += "${hostOf(url)}: respuesta vacia"
+                                }
+                            }
+                            else -> {
+                                Log.w("UpdateManager", "Manifiesto estático HTTP ${response.code} ($url)")
+                                errors += "${hostOf(url)}: HTTP ${response.code}"
+                            }
                         }
                     }
+                } catch (e: Exception) {
+                    Log.w("UpdateManager", "Manifiesto estático no disponible ($url)", e)
+                    errors += "${hostOf(url)}: ${e.javaClass.simpleName}"
                 }
-            } catch (e: Exception) {
-                Log.w("UpdateManager", "Manifiesto estático no disponible", e)
-                null
+                if (outcome != null) {
+                    _manifestDiagnostics.value = ManifestDiagnostics(
+                        source = url,
+                        errors = errors.toList()
+                    )
+                    return@withContext outcome
+                }
             }
+            _manifestDiagnostics.value = ManifestDiagnostics(source = "", errors = errors.toList())
+            null
         }
+
+    /** Host de una URL, para los mensajes de diagnóstico (sin ruido). */
+    private fun hostOf(url: String): String = try {
+        java.net.URI(url).host ?: url
+    } catch (_: Exception) {
+        url
+    }
+
+    /**
+     * Compone un mensaje de error incluyendo el detalle del manifiesto.
+     * Asi el usuario (o quien diagnostique) ve de un vistazo si el canal de
+     * actualizacion esta roto y en que host.
+     */
+    private fun errorWithManifest(base: String): String {
+        val d = _manifestDiagnostics.value
+        val extra = if (d.errors.isEmpty()) "" else " · manifiesto: ${d.errors.joinToString(", ")}"
+        return base + extra
+    }
 
     /** Convierte el JSON del manifiesto estático en un resultado de actualización. */
     private fun parseManifestJson(json: String, quiet: Boolean): Result<UpdateCheckResult>? {
@@ -908,6 +963,25 @@ data class VersionInfo(
     val versionCode: Long,
     val versionName: String
 )
+
+/**
+ * Diagnostico del canal de actualizacion.
+ *
+ * @param source URL del manifiesto que respondio correctamente (vacio si ninguno).
+ * @param errors lista "host: motivo" de los origenes que fallaron.
+ */
+data class ManifestDiagnostics(
+    val source: String = "",
+    val errors: List<String> = emptyList()
+) {
+    /** Host del origen que respondio, o texto vacio. */
+    val sourceHost: String
+        get() = try {
+            if (source.isBlank()) "" else (java.net.URI(source).host ?: source)
+        } catch (_: Exception) {
+            source
+        }
+}
 
 sealed interface UpdateState {
     object Idle : UpdateState

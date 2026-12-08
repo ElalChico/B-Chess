@@ -1,4 +1,37 @@
-# B-Chess 1.0.110 - Release Notes
+# B-Chess 1.0.111 - Release Notes
+
+## Correcciones
+
+**🛡️ Canal de actualización con doble origen y diagnóstico visible**
+
+- El manifiesto de actualización se consulta ahora en **dos orígenes
+  independientes**, por orden:
+  1. `https://elalchico.github.io/B-Chess/update.json` (GitHub Pages, CDN)
+  2. `https://raw.githubusercontent.com/ElalChico/B-Chess/main/update.json`
+     (el CI escribe ese mismo fichero en `main`)
+- Si el primero no responde (404, caída del host, cambio de owner), la app usa
+  el segundo. Antes dependía de **un único host**: si ese host devolvía 404, la
+  app se quedaba **sin actualizaciones** sin avisar.
+- El ETag se cachea **por origen**, así que cada URL mantiene su propia caché.
+- **Diagnóstico en Ajustes ▸ Actualización**: nueva fila **"Canal de
+  actualización"** que muestra el host que respondió (`✓`) o, si ninguno lo
+  hizo, el motivo de cada fallo (`HTTP 404`, etc.). Si el canal vuelve a
+  romperse, se ve al instante sin necesidad de logs ni de debugger.
+- Los mensajes de error ahora indican también el origen que falló.
+
+## Documentación
+
+- `AGENTS.md` nuevo en el repositorio: reglas permanentes de encoding y de
+  publicación de releases (crear la release, esperar al CI y validar con el
+  script de verificación) para que el problema no se repita.
+- README: enlaces de descarga corregidos al repositorio real, botón global
+  documentado y aviso sobre el fix del auto-actualizador.
+- Nota: la v1.0.110 sigue siendo válida; esta v1.0.111 añade el doble origen
+  del manifiesto y el diagnóstico del canal.
+
+---
+
+### Historial anterior (1.0.110)
 
 ## Correcciones
 
@@ -102,10 +135,10 @@
 
 ## Instalación
 
-Descargar `B-Chess-1.0.110.apk` desde
+Descargar `B-Chess-1.0.111.apk` desde
 [Releases](https://github.com/ElalChico/B-Chess/releases/latest) e instalar.
 
-Actualización desde 1.0.109: `adb install -r B-Chess-1.0.110.apk`
+Actualización desde 1.0.110: `adb install -r B-Chess-1.0.111.apk`
 (conserva los datos por la misma firma).
 
 Requisitos: Android 8.0 (API 26) o superior.
