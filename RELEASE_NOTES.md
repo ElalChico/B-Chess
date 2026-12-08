@@ -1,4 +1,25 @@
-# B-Chess 1.0.115 - Release Notes
+# B-Chess 1.0.116 - Release Notes
+
+## Correcciones
+
+**🐛 En jaque no te dejaba capturar a la pieza que da jaque (con premove activado)**
+
+- Con el modo **premove** activado, todos los toques —incluso en tu turno—
+  pasaban por la cola de premove. Estando en jaque, el ejecutor descartaba la
+  jugada **sin comprobar si resolvía el jaque**: la pieza "no se dejaba mover"
+  y no había ningún aviso.
+- Ahora, **en tu turno los toques siempre son jugada normal**; la cola de
+  premove solo actúa fuera de tu turno.
+- Además, un premove que **captura al atacante o bloquea el jaque se ejecuta**;
+  solo se descarta el que de verdad es ilegal.
+- La copia del ejecutor de `compose-web` recibe el mismo arreglo.
+- Tests nuevos: regresión de la posición exacta reportada (caballo en c2,
+  jaque, Qxc2 legal y ejecutable), 3 tests nuevos y actualización de la suite
+  de premoves.
+
+---
+
+### Historial anterior (1.0.115)
 
 ## Mejoras
 
@@ -268,11 +289,11 @@
 - **Descarga directa (última versión, siempre actualizada):**
   [`B-Chess-latest.apk`](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
 - **Descarga de esta versión exacta:**
-  [`B-Chess-1.0.115.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.115/B-Chess-1.0.115.apk)
+  [`B-Chess-1.0.116.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.116/B-Chess-1.0.116.apk)
 - **Página de la release (todos los archivos):**
   [releases/latest](https://github.com/ElalChico/B-Chess/releases/latest)
 
-Actualización desde 1.0.111 o superior: `adb install -r B-Chess-1.0.115.apk`
+Actualización desde 1.0.111 o superior: `adb install -r B-Chess-1.0.116.apk`
 (conserva los datos por la misma firma).
 
 Requisitos: Android 8.0 (API 26) o superior.
