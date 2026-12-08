@@ -2,14 +2,20 @@
  * B-Chess · © S4moth
  * Conexiones: centro de la sesión activa (BT / P2P / IP).
  *
- * Estilo inspirado en B-Chess Desktop: fondo negro puro, paneles casi negros,
- * bordes finos #1D1E21, acento dorado #CFA64F, tipografía Inter-like y
- * botones con esquinas cerradas (10 dp).
+ * Estilo alineado con el B-Chess Desktop ACTUAL (css/app.css @ db79e7a):
+ *  - Selector de transporte: tiles ".conn-mode" (icono + nombre + estado),
+ *    el activo se resalta en verde #2FD36F / texto #9FE0BA.
+ *  - Acciones: grid 2 columnas de tiles ".online-tile" (icono verde
+ *    #6FAE8F, título en negrita, subtítulo atenuado, hover/press con borde
+ *    verde), no botones dorados.
+ *  - Barra de estado ".conn-status-bar" / píldoras ".conn-focus" con punto
+ *    verde brillante cuando hay algo conectado.
+ *  - El dorado #CFA64F se reserva para el CTA principal (".btn-primary").
  *
  * - Con conexión: ver el perfil del rival, seguir configurando la partida
  *   (Sala) o volver a ella si está en curso. Cerrar esta pantalla NO cierra
  *   la conexión.
- * - Sin conexión: botones grandes con iconos, secciones claras y torneos.
+ * - Sin conexión: selector de transporte + acciones contextuales + torneos.
  */
 
 package com.bchess.android.ui.screens
@@ -63,25 +69,41 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ChevronRight
 
-// ===== Paleta B-Chess Desktop (css/app.css :root) =====
+/** Transporte seleccionado en el selector de modos (como las pestañas del Desktop). */
+private enum class TransportMode { BLUETOOTH, P2P, LAN }
+
+/** Dato de una baldosa de acción (patrón .online-tile del Desktop). */
+private data class ActionTileData(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val subtitle: String,
+    val onClick: () -> Unit
+)
+
+// ===== Paleta B-Chess Desktop actual (css/app.css :root @ db79e7a) =====
 private val Bg = Color(0xFF000000)          // fondo de la app
-private val Panel = Color(0xFF101012)       // paneles / tarjetas
-private val PanelDeep = Color(0xFF0A0A0B)   // paneles hundidos / secundarios
-private val Line = Color(0xFF1D1E21)        // borde fino
-private val LineSoft = Color(0xFF16171A)    // separador interno
-private val Line2 = Color(0xFF2B2C31)       // borde algo más visible
-private val TextMain = Color(0xFFE6E6E6)
-private val TextMuted = Color(0xFF9AA0AB)
+private val Panel = Color(0xFF101012)       // paneles / tiles (--panel-2)
+private val PanelDeep = Color(0xFF0A0A0B)   // paneles hundidos (--panel)
+private val Line = Color(0xFF1D1E21)        // borde fino (--line)
+private val Line2 = Color(0xFF2B2C31)       // borde algo más visible (--line-2)
+private val TextMain = Color(0xFFE6E6E6)    // --text
+private val TextMuted = Color(0xFF9AA0AB)   // --muted
 private val TextDim = Color(0xFF6B7280)
-private val Gold = Color(0xFFCFA64F)
+private val Gold = Color(0xFFCFA64F)        // --accent (CTA principal)
 private val GoldDim = Color(0x24CFA64F)     // rgba(207,166,79,0.14)
 private val GoldBorder = Color(0x80CFA64F)  // 50% alpha
-private val OkGreen = Color(0xFF6FAE8F)
+// Verde de conexión (el acento del Desktop actual para todo lo que es "conectividad")
+private val OkGreen = Color(0xFF6FAE8F)     // --ok
+private val LiveGreen = Color(0xFF2FD36F)   // verde "en vivo" (antenas / focus pills)
+private val LiveGreenSoft = Color(0xFF9FE0BA)
+private val LiveGreenDim = Color(0x142FD36F)   // rgba(47,211,111,0.08)
+private val LiveGreenBorder = Color(0x802FD36F) // rgba(47,211,111,0.5)
 private val Danger = Color(0xFFD08D82)
 
 private val CardShape = RoundedCornerShape(12.dp)
 private val ButtonShape = RoundedCornerShape(8.dp)
-private val TileShape = RoundedCornerShape(10.dp)
+private val TileShape = RoundedCornerShape(12.dp)
+private val ModeShape = RoundedCornerShape(14.dp)
 
 @Composable
 fun ConnectionsHubScreen(
@@ -106,6 +128,7 @@ fun ConnectionsHubScreen(
     onBack: () -> Unit
 ) {
     var showTournamentDialog by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(TransportMode.BLUETOOTH) }
 
     Column(
         modifier = Modifier
@@ -157,63 +180,43 @@ fun ConnectionsHubScreen(
                 onFinishConnection = onFinishConnection
             )
         } else {
-            // ===== Bluetooth (prioridad alta) =====
-            SectionLabel("POR BLUETOOTH")
-            BigAction(
-                icon = Icons.Outlined.Bluetooth,
-                title = "Crear partida Bluetooth",
-                subtitle = "Sé anfitrión: muestra tu QR o espera al invitado",
-                primary = true,
-                onClick = onCreateMatch
-            )
-            RowActionCard(
-                rows = listOf(
-                    IconRowSpec(
-                        icon = Icons.Outlined.Search,
-                        title = "Unirse a un móvil",
-                        subtitle = "Busca anfitriones cercanos o escanea su QR",
-                        onClick = onSearchMatch
-                    )
-                )
-            )
+            // ===== Selector de transporte (como .conn-mode del Desktop) =====
+            SectionLabel("MODO DE CONEXIÓN")
+            ModeSelector(selected = mode, onSelect = { mode = it })
 
-            // ===== En línea / red local =====
-            SectionLabel("EN LÍNEA Y RED LOCAL")
-            RowActionCard(
-                rows = listOf(
-                    IconRowSpec(
-                        icon = Icons.Outlined.Public,
-                        title = "Peer-to-Peer",
-                        subtitle = "Juega en línea con un código de sala",
-                        onClick = onPlayOnline
-                    ),
-                    IconRowSpec(
-                        icon = Icons.Outlined.Lan,
-                        title = "Red local",
-                        subtitle = "Cross-play con B-Chess Desktop (IP:puerto)",
-                        onClick = onPlayLan
+            // ===== Acciones del modo elegido (como .online-tile) =====
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val actions = when (mode) {
+                    TransportMode.BLUETOOTH -> listOf(
+                        ActionTileData(Icons.Outlined.AddCircle, "Crear partida", "Sé anfitrión: muestra tu QR", onCreateMatch),
+                        ActionTileData(Icons.Outlined.Search, "Unirme", "Busca anfitriones o escanea su QR", onSearchMatch)
                     )
-                )
-            )
+                    TransportMode.P2P -> listOf(
+                        ActionTileData(Icons.Outlined.AddCircle, "Crear sala", "Código para tu rival", onPlayOnline),
+                        ActionTileData(Icons.Outlined.Search, "Unirme con código", "El anfitrión te comparte el código", onPlayOnline)
+                    )
+                    TransportMode.LAN -> listOf(
+                        ActionTileData(Icons.Outlined.Lan, "Crear sala LAN", "En tu red local (IP:puerto)", onPlayLan),
+                        ActionTileData(Icons.Outlined.Search, "Unirme (LAN)", "IP:puerto del anfitrión", onPlayLan)
+                    )
+                }
+                actions.forEach { spec -> ActionTile(spec, Modifier.weight(1f)) }
+            }
 
             // ===== Torneos =====
             SectionLabel("TORNEOS")
-            RowActionCard(
-                rows = listOf(
-                    IconRowSpec(
-                        icon = Icons.Outlined.EmojiEvents,
-                        title = "Crear torneo",
-                        subtitle = "Elige Bluetooth, P2P o red local",
-                        onClick = { showTournamentDialog = true }
-                    ),
-                    IconRowSpec(
-                        icon = Icons.Outlined.History,
-                        title = "Torneos guardados",
-                        subtitle = "Historial y resultados de tus series",
-                        onClick = onTournamentHistory
-                    )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionTile(
+                    ActionTileData(Icons.Outlined.EmojiEvents, "Crear torneo", "Bluetooth, P2P o LAN", { showTournamentDialog = true }),
+                    Modifier.weight(1f),
+                    tint = Gold
                 )
-            )
+                ActionTile(
+                    ActionTileData(Icons.Outlined.History, "Guardados", "Historial y resultados", onTournamentHistory),
+                    Modifier.weight(1f),
+                    tint = Gold
+                )
+            }
             Spacer(Modifier.height(4.dp))
         }
     }
@@ -243,6 +246,13 @@ private fun ConnectedContent(
     onFinishConnection: () -> Unit
 ) {
     val rivalName = remoteName.ifBlank { "Rival" }
+
+    // Barra de estado ".conn-focus": qué está en vivo ahora mismo
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FocusPill(text = networkModeName, on = true)
+        FocusPill(text = if (isHost) "Anfitrión" else "Invitado", on = true)
+        FocusPill(text = if (gameInProgress) "Partida en curso" else "En sala", on = gameInProgress)
+    }
 
     // Perfil del rival
     Surface(
@@ -300,58 +310,86 @@ private fun ConnectedContent(
 }
 
 // =====================================================================
-// Piezas de estilo (tema B-Chess Desktop)
+// Piezas de estilo (tema B-Chess Desktop actual)
 // =====================================================================
 
-/** Fila de datos para una card de acciones: icono en baldosa, textos y chevron. */
-private data class IconRowSpec(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val title: String,
-    val subtitle: String,
-    val onClick: () -> Unit
-)
-
+/** Selector de transporte: tiles ".conn-mode". El activo se resalta en verde. */
 @Composable
-private fun RowActionCard(rows: List<IconRowSpec>) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = CardShape,
-        color = Panel,
-        border = BorderStroke(1.dp, Line)
-    ) {
-        Column {
-            rows.forEachIndexed { index, row ->
-                if (index > 0) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(LineSoft))
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = row.onClick)
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    IconTile(icon = row.icon, tint = Gold, background = GoldDim)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(row.title, color = TextMain, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            row.subtitle,
-                            color = TextMuted,
-                            fontSize = 11.5.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Icon(
-                        Icons.Outlined.ChevronRight,
-                        contentDescription = null,
-                        tint = TextDim,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+private fun ModeSelector(selected: TransportMode, onSelect: (TransportMode) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        val items = listOf(
+            TransportMode.BLUETOOTH to Triple(Icons.Outlined.Bluetooth, "Bluetooth", "Cercanos"),
+            TransportMode.P2P to Triple(Icons.Outlined.Public, "P2P", "Internet"),
+            TransportMode.LAN to Triple(Icons.Outlined.Lan, "Red local", "IP:puerto")
+        )
+        items.forEach { (id, spec) ->
+            val active = id == selected
+            val (icon, name, sub) = spec
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(ModeShape)
+                    .background(if (active) LiveGreenDim else Panel)
+                    .border(1.dp, if (active) LiveGreenBorder else Line, ModeShape)
+                    .clickable { onSelect(id) }
+                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = name,
+                    tint = if (active) LiveGreen else TextMuted,
+                    modifier = Modifier.size(20.dp)
+                )
+                Text(
+                    name.uppercase(),
+                    color = if (active) LiveGreenSoft else TextMain,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    maxLines = 1
+                )
+                Text(sub, color = TextMuted, fontSize = 9.sp, maxLines = 1)
             }
         }
+    }
+}
+
+/** Baldosa de acción ".online-tile": icono grande, título y descripción. */
+@Composable
+private fun ActionTile(spec: ActionTileData, modifier: Modifier = Modifier, tint: Color = OkGreen) {
+    Column(
+        modifier = modifier
+            .clip(TileShape)
+            .background(Panel)
+            .border(1.dp, Line, TileShape)
+            .clickable(onClick = spec.onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .heightIn(min = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(
+            spec.icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(28.dp)
+        )
+        Text(
+            spec.title,
+            color = TextMain,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.3.sp,
+            maxLines = 2
+        )
+        Text(
+            spec.subtitle,
+            color = TextMuted,
+            fontSize = 10.5.sp,
+            lineHeight = 14.sp,
+            maxLines = 2
+        )
     }
 }
 
@@ -446,29 +484,33 @@ private fun SectionLabel(text: String) {
     )
 }
 
-/** Píldora de estado de conexión. */
+/** Píldora de estado estilo ".conn-focus" del Desktop (punto verde brillante si hay conexión). */
 @Composable
 private fun StatusPill(connected: Boolean) {
-    val dot = if (connected) OkGreen else TextDim
-    val text = if (connected) "Conectado" else "Sin conexión"
-    val bg = if (connected) Color(0x1F6FAE8F) else Panel
-    val border = if (connected) OkGreen.copy(alpha = 0.45f) else Line2
+    FocusPill(
+        text = if (connected) "Conectado" else "Sin conexión",
+        on = connected
+    )
+}
+
+/** Píldora ".conn-focus": apagada = gris, encendida = verde con glow. */
+@Composable
+private fun FocusPill(text: String, on: Boolean) {
+    val border = if (on) LiveGreenBorder else Color(0x29FFFFFF)
+    val bg = if (on) LiveGreenDim else Color(0x0DFFFFFF)
+    val dot = if (on) LiveGreen else Color(0xFF5A5A5A)
+    val content = if (on) LiveGreenSoft else TextMuted
     Row(
         modifier = Modifier
             .clip(CircleShape)
             .background(bg)
             .border(1.dp, border, CircleShape)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-        Text(
-            text,
-            color = if (connected) OkGreen else TextMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+        Text(text, color = content, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
