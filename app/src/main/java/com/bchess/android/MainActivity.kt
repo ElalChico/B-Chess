@@ -26,6 +26,15 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -99,6 +108,86 @@ private val NavGold = Color(0xFFC9B15A)
 private val NavMuted = Color(0xFF8B96A5)
 private val NavBg = Color(0xFF10141A)
 private val NavLine = Color(0xFF252E39)
+
+/**
+ * Boton flotante "Volver a la partida".
+ *
+ * Es un overlay global: vive en el Box raiz de MainActivity, de modo que
+ * aparece sobre cualquier pantalla (Inicio, Ajustes, Perfil, Conexiones...)
+ * mientras hay una partida en curso y devuelve al usuario a ella con un toque.
+ *
+ * - No se muestra cuando ya estamos en la pantalla de la partida.
+ * - Solo ocupa su propia superficie: los toques que caen fuera del boton
+ *   siguen llegando a la pantalla de debajo, porque no intercepta eventos.
+ */
+@Composable
+private fun BackToGameButton(
+    visible: Boolean,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(animationSpec = tween(durationMillis = 220)) +
+            slideInVertically(animationSpec = tween(durationMillis = 220)) { fullHeight ->
+                -fullHeight / 3
+            },
+        exit = fadeOut(animationSpec = tween(durationMillis = 160)) +
+            slideOutVertically(animationSpec = tween(durationMillis = 160)) { fullHeight ->
+                -fullHeight / 3
+            }
+    ) {
+        Card(
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .shadow(elevation = 10.dp, shape = RoundedCornerShape(14.dp))
+                .clickable(onClick = onClick),
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFF151A1F),
+                contentColor = Color.White
+            ),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.5.dp, accent)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column {
+                    Text(
+                        text = "Volver a la partida",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accent
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = "Volver a la partida",
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -378,11 +467,31 @@ class MainActivity : ComponentActivity() {
             updateScope.launch { DeveloperAvatarCache.getOrRefresh(activity) }
         }
 
+        // Partida en curso contra otro dispositivo (Bluetooth, P2P o red local).
+        val onlineGameActive = ui.lobby.gameStarted && ui.gameEnd == null
+        // La partida contra Stockfish sobrevive al paseo por Ajustes: se mantiene
+        // montada debajo (oculta) y se desmonta al salir de Ajustes/Práctica.
+        val keepPractice = screen == Screen.PRACTICE || screen == Screen.SETTINGS
+        // El boton global solo aparece si hay partida y no estamos ya en su
+        // pantalla (en GAME o en PRACTICE no aporta nada). Para la practica
+        // además hace falta que siga montada: si se ha cerrado, ya no hay
+        // partida a la que volver.
+        val showBackToGame =
+            (onlineGameActive && screen != Screen.GAME) ||
+                (practiceInProgress && keepPractice && screen != Screen.PRACTICE)
+        val backToGameSubtitle = when {
+            onlineGameActive -> "Partida en curso"
+            practiceInProgress -> "vs Stockfish"
+            else -> ""
+        }
+        val backToGameIcon =
+            if (onlineGameActive) Icons.Filled.Link else Icons.Filled.SportsEsports
+        val backToGameAccent = if (onlineGameActive) Color(0xFF3DDC97) else Color(0xFF7FA795)
+
         Column(Modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
             // La partida contra Stockfish sobrevive al paseo por Ajustes:
             // se mantiene montada debajo (oculta) y se desmonta al salir de Ajustes/Práctica.
-            val keepPractice = screen == Screen.PRACTICE || screen == Screen.SETTINGS
             if (keepPractice) {
                 PracticeScreen(
                     engineManager = engineManager,
@@ -797,6 +906,27 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             }
+
+            // Boton global "Volver a la partida": overlay flotante sobre
+            // cualquier pantalla mientras haya una partida en curso.
+            BackToGameButton(
+                visible = showBackToGame,
+                subtitle = backToGameSubtitle,
+                icon = backToGameIcon,
+                accent = backToGameAccent,
+                onClick = {
+                    if (onlineGameActive) {
+                        fullscreen = true
+                        screen = Screen.GAME
+                    } else if (practiceInProgress) {
+                        returnToPracticeFromSettings = false
+                        screen = Screen.PRACTICE
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 88.dp)
+            )
 
             }
 

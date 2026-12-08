@@ -34,7 +34,7 @@ object DeveloperAvatarCache {
     private const val KEY_VERSION_CODE = "fetched_version_code"
     private const val KEY_FILE_EXISTS = "file_exists"
     private const val REFRESH_DAYS = 7L
-    private const val AVATAR_URL = "https://github.com/S4moth.png?size=460"
+    private const val AVATAR_URL = "https://github.com/ElalChico.png?size=460"
     private const val MAX_DIMENSION = 256
 
     private val client = OkHttpClient.Builder()

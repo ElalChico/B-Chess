@@ -2,16 +2,51 @@
 
 ## Correcciones
 
+**🐛 El auto-actualizador estaba apuntando a un repositorio inexistente**
+
+- `UpdateManager` consultaba el manifiesto en `https://s4moth.github.io/B-Chess/update.json`
+  y la API de releases en `https://api.github.com/repos/S4moth/B-Chess/...`.
+  Ese usuario de GitHub **no existe**: ambas URLs devolvían **404**, así que la app
+  **nunca detectaba ni proponía ninguna actualización** (era el motivo por el que un
+  móvil con la v1.0.109 no recibía avisos, aunque la v1.0.110 ya estuviera publicada).
+- Ahora apunta al repositorio real: manifiesto en
+  `https://elalchico.github.io/B-Chess/update.json` y API en
+  `https://api.github.com/repos/ElalChico/B-Chess/releases`.
+- También se corrigen los enlaces de perfil/avatar/proyecto hermano
+  (`GitHubProfile`, `DeveloperAvatarCache`) y los enlaces de descarga del README,
+  que apuntaban al mismo usuario inexistente (avatar roto y descargas a 404).
+- **Nota:** las versiones anteriores a la 1.0.110 siguen con la URL rota en su
+  código, por lo que **esta versión hay que instalarla a mano una vez**
+  (descargar el APK de la release). A partir de aquí el auto-actualizador
+  funciona con normalidad.
+
 **🔧 Motor de ajedrez: fuerza real en nivel máximo**
 
 - **Android (minimax Kotlin)**: `depthFor(100%)` sube de 6 → **8**; presupuesto de tiempo en 100%: 4.5s → **10s**. La curva de profundidad ahora es 1/2/3/4/5/6/7/8 por tramos 0-15/27/40/55/70/85/95/100. Test actualizado (`LocalChessEngineStrengthTest`).
 - **Desktop (Stockfish WASM)**: dificultades 8-10 usan **solo `movetime`** (sin límite de depth). Tiempos reales: diff 8 = 4.6s, diff 9 = 11.1s, diff 10 = **26.6s**. `UCI_LimitStrength + UCI_Elo + Skill Level` ya limitan la fuerza internamente; Stockfish usa todo el tiempo para buscar lo más profundo posible.
+
+## Nuevas características
+
+**🎯 Botón global "Volver a la partida"**
+
+- Overlay flotante **global** en `MainActivity`: aparece sobre cualquier pantalla
+  (Inicio, Ajustes, Perfil, Conexiones…) mientras hay una partida en curso y
+  devuelve al usuario a ella con un toque.
+- Detecta los dos casos: partida contra **Stockfish** (vuelve a Práctica) y partida
+  contra **otro dispositivo** por Bluetooth/P2P/LAN (vuelve al tablero en grande).
+- No se muestra cuando ya estás en la pantalla de la partida, y solo ocupa su
+  propia superficie: no bloquea los toques del resto de la interfaz.
+- La partida contra Stockfish solo se ofrece mientras su pantalla sigue montada
+  (Práctica o Ajustes), porque al cerrarla ya no hay partida a la que volver.
 
 ## Cambios internos
 
 - `gradle.properties`: `bchessVersion=1.0.110`
 - `LocalChessEngine.kt`: profundidad y presupuesto de tiempo escalados para minimax puro
 - `engine.js` (Desktop): `thinkTimeMs` exponencial en 8-10 + `go movetime` sin límite depth
+- `UpdateManager.kt`, `GitHubProfile.kt`, `DeveloperAvatarCache.kt`: URLs del repositorio real
+- `MainActivity.kt`: overlay global "Volver a la partida" (`BackToGameButton`)
+- `README.md`: enlaces de descarga corregidos, botón global documentado y aviso sobre el fix del auto-actualizador
 
 ---
 
@@ -68,7 +103,7 @@
 ## Instalación
 
 Descargar `B-Chess-1.0.110.apk` desde
-[Releases](https://github.com/S4moth/B-Chess/releases/latest) e instalar.
+[Releases](https://github.com/ElalChico/B-Chess/releases/latest) e instalar.
 
 Actualización desde 1.0.109: `adb install -r B-Chess-1.0.110.apk`
 (conserva los datos por la misma firma).

@@ -3,9 +3,9 @@
 **Juega al ajedrez entre dos móviles sin servidores, sin cuentas, sin registro.**
 Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distancia · Stockfish local
 
-[![Descargar B-Chess APK](https://img.shields.io/github/v/release/S4moth/B-Chess?label=Descargar%20APK&color=0078D4&logo=github&style=for-the-badge)](https://github.com/S4moth/B-Chess/releases/latest)
-[![B-Chess Desktop](https://img.shields.io/badge/Desktop-Windows-2ea043?style=for-the-badge&logo=github)](https://github.com/S4moth/B-Chess-Desktop)
-[![B-Chess Web](https://img.shields.io/badge/Web-Navegador-blue?style=for-the-badge&logo=google-chrome)](https://s4moth.github.io/B-Chess-Desktop/)
+[![Descargar B-Chess APK](https://img.shields.io/github/v/release/S4moth/B-Chess?label=Descargar%20APK&color=0078D4&logo=github&style=for-the-badge)](https://github.com/ElalChico/B-Chess/releases/latest)
+[![B-Chess Desktop](https://img.shields.io/badge/Desktop-Windows-2ea043?style=for-the-badge&logo=github)](https://github.com/ElalChico/B-Chess-Desktop)
+[![B-Chess Web](https://img.shields.io/badge/Web-Navegador-blue?style=for-the-badge&logo=google-chrome)](https://elalchico.github.io/B-Chess-Desktop/)
 
 > **Instala el APK en Android 8 o superior.** La app se actualiza sola desde GitHub Releases: al iniciar consulta si hay versión nueva y muestra un botón para descargar e instalar, conservando tus partidas, perfil y ajustes (mismo paquete y misma firma de release).
 
@@ -15,9 +15,9 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 | Plataforma | Enlace |
 |------------|--------|
-| **Android (APK universal 4 ABIs)** | [⬇️ Última release](https://github.com/S4moth/B-Chess/releases/latest) · [Página de releases](https://github.com/S4moth/B-Chess/releases) |
-| **Windows (Desktop nativo + PWA)** | [B-Chess Desktop](https://github.com/S4moth/B-Chess-Desktop/releases/latest) |
-| **Web (PWA en navegador)** | [B-Chess Web](https://s4moth.github.io/B-Chess-Desktop/) |
+| **Android (APK universal 4 ABIs)** | [⬇️ Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Página de releases](https://github.com/ElalChico/B-Chess/releases) |
+| **Windows (Desktop nativo + PWA)** | [B-Chess Desktop](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
+| **Web (PWA en navegador)** | [B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) |
 
 > 💡 **Compatibilidad multiplataforma:** Android, Desktop y Web usan el mismo protocolo P2P y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
 
@@ -54,6 +54,7 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 | **Perfil rival** | Foto, estado de datos compartidos (foto/historial/PGN), revisiones a petición |
 | **Premove** | Por toque (pieza→casilla) y arrastre, cola ilimitada |
 | **Vibración** | Robusta para Motorola y otros (amplitud explícita) |
+| **Volver a la partida** | Botón flotante **global**: si hay una partida en curso (contra Stockfish o contra otro dispositivo), aparece sobre cualquier pantalla (Inicio, Ajustes, Perfil, Conexiones…) y devuelve al usuario a la partida con un toque |
 | **ELO v2.0** | Glicko-2 en Room · ELO oficial solo humanos · Bots calibran sin mover ELO · Recalibración ensemble 1/σ² · Estados: Sin calibrar → Provisional → Oficial → Estable → Elite · Techo dinámico |
 
 ---
@@ -136,12 +137,18 @@ A partir de ahí, en B-Chess se entra como espectador con ese mismo **código**.
 
 ## 🔄 Actualizaciones in-app
 
-Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`update.json`, ~375 bytes). Si hay versión nueva:
+Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`https://elalchico.github.io/B-Chess/update.json`, ~375 bytes) y, si no responde, recurre a la API de Releases de GitHub. Si hay versión nueva:
 
 - Aviso en **Inicio** y en **Ajustes ▸ Actualización**
 - Botón **Descargar e instalar** (ancho completo)
 - Botones secundarios: *Ver en GitHub* · *Ver repositorio*
 - Android instala sobre la versión actual sin desinstalar → **partidas, perfil y ajustes se conservan**
+
+> ⚠️ **Desde la v1.0.110** el manifiesto y la API apuntan al repositorio real
+> (`ElalChico/B-Chess`). Las versiones anteriores buscaban el manifiesto en
+> `s4moth.github.io` (un usuario de GitHub que no existe) y **nunca detectaban
+> actualizaciones**: si actualizas a mano a la v1.0.110 o posterior, el
+> auto-actualizador vuelve a funcionar desde ese momento.
 
 > 🔐 **Seguridad:** Mismo paquete (`com.bchess.android`) y **misma firma de release** (`SHA-256: 51942381…8439aee7`) en todas las versiones. El APK universal (~61 MB) incluye las 4 ABIs: `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
 
@@ -171,9 +178,9 @@ Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`update
 
 | Proyecto | Descripción |
 |----------|-------------|
-| **B-Chess Desktop** | Windows nativo + PWA. Mismo protocolo P2P y Stockfish. [GitHub](https://github.com/S4moth/B-Chess-Desktop) · [Releases](https://github.com/S4moth/B-Chess-Desktop/releases/latest) |
-| **B-Chess Web** | PWA del Desktop corriendo en navegador. [Abrir](https://s4moth.github.io/B-Chess-Desktop/) |
-| **Chess-X** | Proyecto hermano: mismo Bluetooth, sin Stockfish, más ligero. [GitHub](https://github.com/S4moth/chess-x) |
+| **B-Chess Desktop** | Windows nativo + PWA. Mismo protocolo P2P y Stockfish. [GitHub](https://github.com/ElalChico/B-Chess-Desktop) · [Releases](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
+| **B-Chess Web** | PWA del Desktop corriendo en navegador. [Abrir](https://elalchico.github.io/B-Chess-Desktop/) |
+| **Chess-X** | Proyecto hermano: mismo Bluetooth, sin Stockfish, más ligero. [GitHub](https://github.com/ElalChico/chess-x) |
 
 ---
 
@@ -203,11 +210,11 @@ Al iniciar, la app consulta un **manifiesto estático** en GitHub Pages (`update
 
 ## 👤 Autor
 
-Creado por **[S4moth](https://github.com/S4moth)**.
+Creado por **[S4moth](https://github.com/ElalChico)** ([@ElalChico](https://github.com/ElalChico)).
 
 > Hacking ético & OpenSource | Soberanía tecnológica al alcance de todos: herramientas propias, sin ataduras ni permisos ocultos | Comprometido con la justicia, el antiespecismo y el conocimiento al servicio de la crítica social.
 
-[![Perfil GitHub](https://img.shields.io/badge/GitHub-S4moth-181717?style=for-the-badge&logo=github)](https://github.com/S4moth)
+[![Perfil GitHub](https://img.shields.io/badge/GitHub-ElalChico-181717?style=for-the-badge&logo=github)](https://github.com/ElalChico)
 
 ---
 
@@ -217,4 +224,4 @@ Código bajo **MIT** (`LICENSE`): puedes modificarlo, contribuir y redistribuirl
 
 ---
 
-> **¿Problemas?** Abre un [Issue](https://github.com/S4moth/B-Chess/issues) en GitHub.
+> **¿Problemas?** Abre un [Issue](https://github.com/ElalChico/B-Chess/issues) en GitHub.

@@ -9,18 +9,18 @@ package com.bchess.android.data
 object GitHubProfile {
 
     /** Perfil de GitHub del desarrollador. */
-    const val PROFILE_URL = "https://github.com/S4moth"
+    const val PROFILE_URL = "https://github.com/ElalChico"
 
     /** Repositorio oficial del proyecto. */
-    const val REPO_URL = "https://github.com/S4moth/B-Chess"
+    const val REPO_URL = "https://github.com/ElalChico/B-Chess"
 
     /** Avatar publico de GitHub (se actualiza solo, sin cache en el repo). */
-    const val AVATAR_URL = "https://github.com/S4moth.png?size=460"
+    const val AVATAR_URL = "https://github.com/ElalChico.png?size=460"
 
     /** Proyecto hermano: mismo juego pero sin Stockfish. */
     const val RELATED_PROJECT_NAME = "Chess-X"
 
-    const val RELATED_PROJECT_URL = "https://github.com/S4moth/chess-x"
+    const val RELATED_PROJECT_URL = "https://github.com/ElalChico/chess-x"
 
     /** Descripcion corta del desarrollador. */
     const val BIO =
