@@ -149,7 +149,13 @@ fun GameScreen(
             modifier = boardModifier.clickable { if (!isSpectating) onClearSelection() },
             contentAlignment = Alignment.Center
         ) {
-            val boardSize = minOf(maxWidth, maxHeight)
+            // En modo tablet/horizontal: priorizar ancho, limitar por altura disponible
+            // En modo vertical: usar el espacio disponible sin forzar zoom
+            val boardSize = when {
+                tabletMode -> minOf(maxWidth, maxHeight * 0.95f) // Margen para relojes
+                maxWidth > maxHeight -> minOf(maxWidth, maxHeight) // Horizontal
+                else -> minOf(maxWidth, maxHeight) // Vertical
+            }
             ChessBoard(
                 snapshot = shownBoard,
                 perspective = if (isSpectating) ChessColor.WHITE else ui.localColor,
@@ -377,18 +383,29 @@ fun GameScreen(
         if (sideLayout) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Tablero a la izquierda: ocupa todo el alto disponible.
-                boardArea(Modifier.weight(0.62f).fillMaxHeight())
+                // Columna izquierda: estado y controles de la partida.
                 Column(
                     modifier = Modifier
-                        .weight(0.38f)
+                        .weight(0.27f)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     topStatus()
+                    infoControls()
+                }
+                // Tablero en el centro de la pantalla, a todo el alto disponible.
+                boardArea(Modifier.weight(0.46f).fillMaxHeight())
+                // Columna derecha: relojes de ambos jugadores e historial.
+                Column(
+                    modifier = Modifier
+                        .weight(0.27f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     // Relojes al costado (uno encima del otro), nunca arriba/abajo del tablero.
                     opponentBar()
                     localBar()
@@ -411,8 +428,8 @@ fun GameScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Card, RoundedCornerShape(10.dp))
-                                .border(1.dp, Line, RoundedCornerShape(10.dp))
+                                .background(Card, RoundedCornerShape(6.dp))
+                                .border(1.dp, Line, RoundedCornerShape(6.dp))
                                 .padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
@@ -425,7 +442,6 @@ fun GameScreen(
                             }
                         }
                     }
-                    infoControls()
                 }
             }
         } else {
@@ -433,13 +449,16 @@ fun GameScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     // Vertical: el tablero toca los bordes izquierdo y derecho.
-                    .padding(horizontal = 2.dp, vertical = 8.dp)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
             ) {
                 topStatus()
                 Spacer(Modifier.height(6.dp))
                 opponentBar()
                 Spacer(Modifier.height(4.dp))
+                // El tablero recibe el espacio restante (weight): en pantallas
+                // pequeñas se encoge en vez de desbordar y cortarse.
                 boardArea(Modifier.fillMaxWidth().weight(1f))
+                Spacer(Modifier.height(6.dp))
                 localBar()
                 infoControls()
             }
@@ -874,13 +893,16 @@ private fun HudClock(ms: Long, active: Boolean, visible: Boolean) {
 private fun ActionBtn(label: String, weak: Boolean, modifier: Modifier = Modifier, color: Color = if (weak) Text1 else Gold, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = modifier
-            .height(46.dp)
+            .height(44.dp)
             .background(
-                if (weak) Brush.linearGradient(listOf(Color(0xFF1A212B), Color(0xFF12171F)))
-                else Brush.linearGradient(listOf(Color(0xFF2A2412), Color(0xFF1D1A10))),
-                RoundedCornerShape(12.dp)
+                if (weak) Color(0xFF161C24) else Color(0xFF3A2F12),
+                RoundedCornerShape(6.dp)
             )
-            .border(1.dp, if (weak) Line2 else Color(0xFF3A3120), RoundedCornerShape(12.dp))
+            .border(
+                1.dp,
+                if (weak) Color(0xFF2A3440) else Color(0xFF5A4A1E),
+                RoundedCornerShape(6.dp)
+            )
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {

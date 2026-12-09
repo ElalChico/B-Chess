@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +89,8 @@ fun SaveGameDialog(
     }
     val opponent = record.opponent.ifBlank { "Rival" }
     val moves = record.movesSan.size
+    // En tablet el diálogo no debe ocupar todo el ancho; en móvil sí.
+    val isWide = LocalConfiguration.current.screenWidthDp >= 600
 
     Dialog(
         // Si se cierra con Atrás o tocando fuera, se guarda por defecto para no
@@ -96,19 +99,25 @@ fun SaveGameDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0F1219).copy(alpha = 0.97f), RoundedCornerShape(22.dp))
-                .border(2.dp, Color(0xFF1F2430), RoundedCornerShape(22.dp))
-                .padding(20.dp)
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
+            Box(
                 modifier = Modifier
+                    // En tablet se limita el ancho; en móvil ocupa todo.
+                    .then(if (isWide) Modifier.widthIn(max = 460.dp) else Modifier)
                     .fillMaxWidth()
-                    .heightIn(max = 560.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .background(Color(0xFF1C2433), RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0xFF3A4A5E), RoundedCornerShape(16.dp))
+                    .padding(18.dp)
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 560.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 Text(
                     "¿Guardar esta partida?",
                     fontSize = 20.sp,
@@ -166,6 +175,7 @@ fun SaveGameDialog(
                 ) {
                     Text("No guardar", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9B9B))
                 }
+                }
             }
         }
     }
@@ -222,78 +232,63 @@ fun GameEndDialog(
         else -> "Empate"
     })
 
-    val winnerPhoto = when (resultColorStr) {
-        "white" -> localPhotoBase64
-        "black" -> remotePhotoBase64
-        else -> null
-    }
-
-    val resultIcon = when (resultColorStr) {
-        "white" -> "🏆"
-        "black" -> "🏆"
-        else -> "🤝"
-    }
-
+    // En tablet el diálogo no debe ocupar todo el ancho; en móvil sí.
+    val isWideEnd = LocalConfiguration.current.screenWidthDp >= 600
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0F1219).copy(alpha = 0.93f), RoundedCornerShape(24.dp))
-                .border(2.dp, Color(0xFF1F2430), RoundedCornerShape(24.dp))
-                .shadow(4.dp, CircleShape)
-                .padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(12.dp),
             contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Box(
+                modifier = Modifier
+                    // En tablet se limita el ancho; en móvil ocupa todo.
+                    .then(if (isWideEnd) Modifier.widthIn(max = 460.dp) else Modifier)
+                    .fillMaxWidth()
+                    .background(Color(0xFF1C2433), RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0xFF3A4A5E), RoundedCornerShape(16.dp))
+                    .padding(18.dp),
+                contentAlignment = Alignment.Center
             ) {
-                // LOCAL RESULT - PRIORIDAD VISUAL (lo que ve el jugador)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 620.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                // RESULTADO LOCAL — cabecera tipográfica, sin círculo ni emoji
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(localResultBgColor, RoundedCornerShape(20.dp))
-                        .border(2.dp, localResultBorderColor, RoundedCornerShape(20.dp))
-                        .padding(20.dp),
+                        .background(localResultBgColor, RoundedCornerShape(16.dp))
+                        .border(1.dp, localResultBorderColor.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Result icon
-                        Box(
-                            modifier = Modifier
-                                .size(80.dp)
-                                .clip(CircleShape)
-                                .background(localResultBorderColor.copy(alpha = 0.15f), CircleShape)
-                                .border(2.dp, localResultBorderColor, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                when (localWon) {
-                                    true -> "🏆"
-                                    false -> "😔"
-                                    null -> "🤝"
-                                },
-                                fontSize = 36.sp
-                            )
-                        }
-                        
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "RESULTADO",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 3.sp,
+                            color = localResultColor.copy(alpha = 0.7f)
+                        )
                         Text(
                             text = localResultLabel,
-                            fontSize = 28.sp,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = localResultColor,
                             textAlign = TextAlign.Center
                         )
-                        
                         // Detalle del ganador (color + nombre)
                         if (resultColorStr != "draw") {
                             Text(
                                 text = "${if (resultColorStr == "white") "Blancas" else "Negras"} ganan: $winnerDisplayName",
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color(0xFFE8EAF0),
                                 textAlign = TextAlign.Center
@@ -301,7 +296,7 @@ fun GameEndDialog(
                         } else {
                             Text(
                                 text = "Ambos jugadores empataron",
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color(0xFF8B96A5),
                                 textAlign = TextAlign.Center
@@ -409,6 +404,7 @@ fun GameEndDialog(
                         Spacer(Modifier.width(4.dp))
                         Text("→", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3DDC97))
                     }
+                }
                 }
             }
         }

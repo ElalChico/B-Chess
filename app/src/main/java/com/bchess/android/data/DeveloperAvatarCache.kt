@@ -41,13 +41,14 @@ object DeveloperAvatarCache {
         .callTimeout(10, TimeUnit.SECONDS)
         .build()
 
-    /** Estado observable para Compose (se inicializa con lo que haya en disco). */
+    /** Estado observable para Compose. Carga en IO para no bloquear el primer frame. */
     @Composable
     fun rememberAvatar(context: Context): androidx.compose.runtime.State<Bitmap?> {
         val bitmap = remember { mutableStateOf<Bitmap?>(null) }
-        // Carga síncrona inicial desde disco (rápida)
-        if (bitmap.value == null) {
-            bitmap.value = loadFromDisk(context)
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            if (bitmap.value == null) {
+                bitmap.value = withContext(Dispatchers.IO) { loadFromDisk(context) }
+            }
         }
         return bitmap
     }

@@ -1337,7 +1337,13 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
 
     /** Cancela los premueves encolados (p. ej., al quedar en jaque). */
     fun cancelPremovesOnCheck() {
-        if (_ui.value.premoves.isNotEmpty()) {
+        // No borrar en ciego: un premove puede resolver el jaque.
+        // Solo se descarta si el primero ya no tiene sentido.
+        val list = _ui.value.premoves
+        if (list.isEmpty()) return
+        val from = list.first().first
+        val piece = engine.pieceAt(from)
+        if (piece == null || piece.color != _ui.value.localColor || engine.legalMovesFor(_ui.value.localColor, from).isEmpty()) {
             _ui.value = _ui.value.copy(premoves = emptyList())
         }
     }
@@ -1406,12 +1412,17 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         // Bucle (no recursión) para soportar muchos premoves encolados sin agotar la pila.
         while (_ui.value.premoves.isNotEmpty() && isMyTurn() && _ui.value.gameEnd == null && _ui.value.promotionPending == null) {
             val (from, to) = _ui.value.premoves.first()
-            _ui.value = _ui.value.copy(premoves = _ui.value.premoves.drop(1))
             val piece = engine.pieceAt(from)
-            if (piece == null || piece.color != _ui.value.localColor) break
-            val legal = engine.legalMovesFor(_ui.value.localColor, from)
-            val move = legal.firstOrNull { it.to == to } ?: break
-            // Premove de promoción: por defecto dama para no quedarse atascado en el diálogo
+            val legal = if (piece != null && piece.color == _ui.value.localColor) {
+                engine.legalMovesFor(_ui.value.localColor, from)
+            } else emptyList()
+            val move = legal.firstOrNull { it.to == to }
+            if (move == null) {
+                // Primer premove ilegal en la posición actual: descartar toda la cola.
+                _ui.value = _ui.value.copy(premoves = emptyList())
+                return
+            }
+            _ui.value = _ui.value.copy(premoves = _ui.value.premoves.drop(1))
             val promo = if (move.promotion != null) PieceType.QUEEN else null
             attemptMove(from, to, promo)
         }

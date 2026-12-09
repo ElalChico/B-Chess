@@ -157,7 +157,8 @@ fun PracticeScreen(
     var progressiveEnabled by remember { mutableStateOf(prefs.progressiveLevel) }
     var progressiveWins by remember { mutableStateOf(prefs.progressiveWins) }
     var gameEndCount by remember { mutableStateOf(0) }
-    var playerColor by remember { mutableStateOf<ChessColor?>(ChessColor.WHITE) }
+    // Por defecto se muestra "Aleatorio" (null): el color se resuelve al empezar.
+    var playerColor by remember { mutableStateOf<ChessColor?>(null) }
     var gameStarted by remember { mutableStateOf(false) }
     var forceSetup by remember { mutableStateOf(false) }
     var premoves by remember { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
@@ -772,9 +773,13 @@ fun PracticeScreen(
             val sideToMove = engine.sideToMove()
 
             if (landscape) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Columna izquierda: cabecera, controles y estado.
                     Column(
-                        Modifier.weight(0.42f).fillMaxHeight(),
+                        Modifier.weight(0.27f).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         PracticeHeader(
@@ -813,8 +818,10 @@ fun PracticeScreen(
                             paused = paused
                         )
                     }
+                    // Columna central: el tablero SIEMPRE centrado en la pantalla,
+                    // con los relojes justo encima y debajo.
                     Column(
-                        Modifier.weight(0.58f).fillMaxHeight(),
+                        Modifier.weight(0.46f).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         PracticeClockCard(
@@ -849,6 +856,16 @@ fun PracticeScreen(
                             isLowTime = myIsLowTime,
                             isStockfish = false,
                             photoBase64 = prefs.profilePhotoBase64
+                        )
+                    }
+                    // Columna derecha: historial de jugadas de la partida.
+                    Column(
+                        Modifier.weight(0.27f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PracticeMoveList(
+                            moves = sanHistory,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -1696,6 +1713,60 @@ private fun PracticeBoard(
             showCoordinates = showCoordinates,
             premoves = premoves
         )
+    }
+}
+
+/** Historial de jugadas de la partida (SAN) en filas numeradas. */
+@Composable
+private fun PracticeMoveList(moves: List<String>, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(PracticeCard, RoundedCornerShape(6.dp))
+            .border(1.dp, PracticeLine, RoundedCornerShape(6.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Text(
+            "JUGADAS",
+            color = PracticeMuted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+        Spacer(Modifier.height(6.dp))
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            if (moves.isEmpty()) {
+                Text("Sin jugadas todavía", color = PracticeMuted, fontSize = 11.sp)
+            } else {
+                moves.chunked(2).forEachIndexed { index, pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "${index + 1}.",
+                            color = PracticeMuted,
+                            fontSize = 11.sp,
+                            modifier = Modifier.width(26.dp)
+                        )
+                        Text(
+                            pair[0],
+                            color = PracticeText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            pair.getOrElse(1) { "" },
+                            color = PracticeText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

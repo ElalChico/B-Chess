@@ -54,6 +54,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.EmojiEvents
@@ -151,41 +152,416 @@ private fun encodeProfilePhoto(cropped: Bitmap): String {
     return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
 }
 
-/** Avatares propios incluidos en la app (galería interna, sin internet). */
+/** Avatares propios incluidos en la app (dibujo vectorial, sin emojis, sin internet). */
 private val BUILT_IN_AVATARS = listOf(
-    "🐱", "🐶", "🦊", "🐼", "🦁", "🐸", "🐙", "🦄",
-    "🐯", "🐨", "🐷", "🐵", "🐺", "🐻", "🦉", "🐢"
+    AvatarDesign.KING, AvatarDesign.KNIGHT, AvatarDesign.ROOK, AvatarDesign.BISHOP,
+    AvatarDesign.PAWN, AvatarDesign.QUEEN, AvatarDesign.SHIELD, AvatarDesign.CROWN,
+    AvatarDesign.TOWER, AvatarDesign.STAR, AvatarDesign.DIAMOND, AvatarDesign.BOLT,
+    AvatarDesign.FLAME, AvatarDesign.WAVE, AvatarDesign.MOUNTAIN, AvatarDesign.FALCON
 )
 
-/**
- * Dibuja un avatar de animal sobre un fondo oscuro circular y lo devuelve
- * como Bitmap. Se usa el mismo pipeline de foto (base64) que la cámara o la
- * galería, así el rival lo ve igual sin cambiar el protocolo.
- */
-private fun emojiAvatarBitmap(emoji: String): Bitmap {
-    val size = 384
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bmp)
-    val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF101012.toInt()
-    }
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f, bg)
-    val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF2B2C31.toInt()
-        style = android.graphics.Paint.Style.STROKE
-        strokeWidth = 10f
-    }
-    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 5f, ring)
-    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 250f
-        textAlign = android.graphics.Paint.Align.CENTER
-    }
-    val metrics = text.fontMetrics
-    val y = size / 2f - (metrics.ascent + metrics.descent) / 2f
-    canvas.drawText(emoji, size / 2f, y, text)
-    return bmp
+private enum class AvatarDesign { KING, KNIGHT, ROOK, BISHOP, PAWN, QUEEN, SHIELD, CROWN, TOWER, STAR, DIAMOND, BOLT, FLAME, WAVE, MOUNTAIN, FALCON }
+
+private fun avatarPalette(design: AvatarDesign): Pair<Int, Int> = when (design) {
+    AvatarDesign.KING -> 0xFF1E3A2F.toInt() to 0xFFE2C36A.toInt()
+    AvatarDesign.KNIGHT -> 0xFF1A2E3D.toInt() to 0xFF8FC7E8.toInt()
+    AvatarDesign.ROOK -> 0xFF2A2238.toInt() to 0xFFC9A7F0.toInt()
+    AvatarDesign.BISHOP -> 0xFF1F2E24.toInt() to 0xFF9AD1A3.toInt()
+    AvatarDesign.PAWN -> 0xFF2D2A1E.toInt() to 0xFFE6C98A.toInt()
+    AvatarDesign.QUEEN -> 0xFF351F2A.toInt() to 0xFFF0A8C0.toInt()
+    AvatarDesign.SHIELD -> 0xFF1C2C36.toInt() to 0xFF8FD3C8.toInt()
+    AvatarDesign.CROWN -> 0xFF332912.toInt() to 0xFFF2D06B.toInt()
+    AvatarDesign.TOWER -> 0xFF202833.toInt() to 0xFFB8C7D9.toInt()
+    AvatarDesign.STAR -> 0xFF1E2740.toInt() to 0xFFF3D27A.toInt()
+    AvatarDesign.DIAMOND -> 0xFF182C35.toInt() to 0xFF7FD7E6.toInt()
+    AvatarDesign.BOLT -> 0xFF2E2418.toInt() to 0xFFFFC86A.toInt()
+    AvatarDesign.FLAME -> 0xFF331E18.toInt() to 0xFFFF9A6A.toInt()
+    AvatarDesign.WAVE -> 0xFF152A36.toInt() to 0xFF7FCBFF.toInt()
+    AvatarDesign.MOUNTAIN -> 0xFF1E2B22.toInt() to 0xFFB7D7A8.toInt()
+    AvatarDesign.FALCON -> 0xFF2A1F2F.toInt() to 0xFFD3B0F2.toInt()
 }
 
+/**
+ * Dibuja un avatar vectorial propio sobre fondo circular. Sin emojis.
+ * El resultado pasa por el mismo pipeline base64 que la foto/cámara.
+ */
+
+/** Mini icono vectorial para la lista de avatares (Compose Canvas). */
+@Composable
+private fun AvatarMiniIcon(design: AvatarDesign, sizeDp: Int = 28) {
+    val (_, fg) = avatarPalette(design)
+    val color = Color(fg)
+    androidx.compose.foundation.Canvas(modifier = Modifier.size(sizeDp.dp)) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val r = minOf(w, h) * 0.32f
+        val sw = minOf(w, h) * 0.07f
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = sw,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round
+        )
+        fun ln(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(color, androidx.compose.ui.geometry.Offset(x1, y1), androidx.compose.ui.geometry.Offset(x2, y2), strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        when (design) {
+            AvatarDesign.KING -> {
+                ln(cx, cy - r - r * 0.3f, cx, cy - r + r * 0.2f)
+                ln(cx - r * 0.2f, cy - r - r * 0.05f, cx + r * 0.2f, cy - r - r * 0.05f)
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - r * 0.7f, cy + r); lineTo(cx - r, cy - r * 0.1f)
+                    lineTo(cx - r * 0.35f, cy + r * 0.1f); lineTo(cx, cy - r * 0.6f)
+                    lineTo(cx + r * 0.35f, cy + r * 0.1f); lineTo(cx + r, cy - r * 0.1f)
+                    lineTo(cx + r * 0.7f, cy + r); close()
+                }
+                drawPath(path, color, style = stroke)
+                ln(cx - r * 0.7f, cy + r + r * 0.18f, cx + r * 0.7f, cy + r + r * 0.18f)
+            }
+            AvatarDesign.QUEEN -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - r * 0.75f, cy + r); lineTo(cx - r, cy - r * 0.1f)
+                    lineTo(cx - r * 0.4f, cy + r * 0.2f); lineTo(cx, cy - r * 0.7f)
+                    lineTo(cx + r * 0.4f, cy + r * 0.2f); lineTo(cx + r, cy - r * 0.1f)
+                    lineTo(cx + r * 0.75f, cy + r); close()
+                }
+                drawPath(path, color, style = stroke)
+                drawCircle(color, r * 0.08f, androidx.compose.ui.geometry.Offset(cx, cy - r * 0.82f))
+                drawCircle(color, r * 0.07f, androidx.compose.ui.geometry.Offset(cx - r, cy - r * 0.22f))
+                drawCircle(color, r * 0.07f, androidx.compose.ui.geometry.Offset(cx + r, cy - r * 0.22f))
+            }
+            AvatarDesign.ROOK -> {
+                drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(cx - r * 0.7f, cy - r * 0.5f), size = androidx.compose.ui.geometry.Size(r * 1.4f, r * 1.3f), style = stroke)
+                ln(cx - r * 0.7f, cy - r * 0.5f, cx - r * 0.7f, cy - r)
+                ln(cx - r * 0.2f, cy - r * 0.5f, cx - r * 0.2f, cy - r * 0.85f)
+                ln(cx + r * 0.2f, cy - r * 0.5f, cx + r * 0.2f, cy - r * 0.85f)
+                ln(cx + r * 0.7f, cy - r * 0.5f, cx + r * 0.7f, cy - r)
+                ln(cx - r * 0.7f, cy - r, cx - r * 0.2f, cy - r)
+                ln(cx - r * 0.2f, cy - r * 0.85f, cx + r * 0.2f, cy - r * 0.85f)
+                ln(cx + r * 0.2f, cy - r, cx + r * 0.7f, cy - r)
+            }
+            AvatarDesign.BISHOP -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx, cy - r)
+                    quadraticBezierTo(cx + r * 0.8f, cy - r * 0.2f, cx + r * 0.55f, cy + r * 0.6f)
+                    lineTo(cx - r * 0.55f, cy + r * 0.6f)
+                    quadraticBezierTo(cx - r * 0.8f, cy - r * 0.2f, cx, cy - r)
+                    close()
+                }
+                drawPath(path, color, style = stroke)
+                ln(cx - r * 0.2f, cy - r * 0.15f, cx + r * 0.2f, cy - r * 0.15f)
+                drawCircle(color, r * 0.08f, androidx.compose.ui.geometry.Offset(cx, cy - r - r * 0.18f))
+            }
+            AvatarDesign.KNIGHT -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - r * 0.6f, cy + r); lineTo(cx - r * 0.6f, cy + r * 0.1f)
+                    lineTo(cx - r * 0.2f, cy - r * 0.2f); lineTo(cx - r * 0.5f, cy - r * 0.6f)
+                    lineTo(cx - r * 0.1f, cy - r); lineTo(cx + r * 0.7f, cy - r * 0.4f)
+                    lineTo(cx + r * 0.6f, cy + r * 0.1f); lineTo(cx + r * 0.5f, cy + r); close()
+                }
+                drawPath(path, color, style = stroke)
+                drawCircle(color, r * 0.08f, androidx.compose.ui.geometry.Offset(cx + r * 0.15f, cy - r * 0.45f))
+            }
+            AvatarDesign.PAWN -> {
+                drawCircle(color, r * 0.38f, androidx.compose.ui.geometry.Offset(cx, cy - r * 0.45f), style = stroke)
+                ln(cx - r * 0.55f, cy + r * 0.05f, cx + r * 0.55f, cy + r * 0.05f)
+                val base = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - r * 0.35f, cy + r * 0.05f); lineTo(cx - r * 0.7f, cy + r)
+                    lineTo(cx + r * 0.7f, cy + r); lineTo(cx + r * 0.35f, cy + r * 0.05f); close()
+                }
+                drawPath(base, color, style = stroke)
+            }
+            AvatarDesign.SHIELD -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx, cy - r); lineTo(cx + r * 0.85f, cy - r * 0.55f)
+                    lineTo(cx + r * 0.85f, cy + r * 0.1f)
+                    quadraticBezierTo(cx + r * 0.6f, cy + r * 0.75f, cx, cy + r + r * 0.1f)
+                    quadraticBezierTo(cx - r * 0.6f, cy + r * 0.75f, cx - r * 0.85f, cy + r * 0.1f)
+                    lineTo(cx - r * 0.85f, cy - r * 0.55f); close()
+                }
+                drawPath(path, color, style = stroke)
+                ln(cx, cy - r * 0.35f, cx, cy + r * 0.35f)
+                ln(cx - r * 0.35f, cy, cx + r * 0.35f, cy)
+            }
+            AvatarDesign.CROWN -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - r, cy + r * 0.6f); lineTo(cx - r, cy - r * 0.2f)
+                    lineTo(cx - r * 0.45f, cy + r * 0.2f); lineTo(cx, cy - r * 0.8f)
+                    lineTo(cx + r * 0.45f, cy + r * 0.2f); lineTo(cx + r, cy - r * 0.2f)
+                    lineTo(cx + r, cy + r * 0.6f); close()
+                }
+                drawPath(path, color, style = stroke)
+                ln(cx - r, cy + r * 0.85f, cx + r, cy + r * 0.85f)
+            }
+            AvatarDesign.TOWER -> {
+                drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(cx - r * 0.65f, cy - r * 0.2f), size = androidx.compose.ui.geometry.Size(r * 1.3f, r * 1.1f), style = stroke)
+                drawRect(color, topLeft = androidx.compose.ui.geometry.Offset(cx - r * 0.85f, cy - r * 0.85f), size = androidx.compose.ui.geometry.Size(r * 1.7f, r * 0.7f), style = stroke)
+                ln(cx - r * 0.45f, cy - r * 0.85f, cx - r * 0.45f, cy - r * 1.1f)
+                ln(cx, cy - r * 0.85f, cx, cy - r * 1.1f)
+                ln(cx + r * 0.45f, cy - r * 0.85f, cx + r * 0.45f, cy - r * 1.1f)
+            }
+            AvatarDesign.STAR -> {
+                val path = androidx.compose.ui.graphics.Path()
+                for (i in 0 until 10) {
+                    val angle = Math.toRadians((i * 36 - 90).toDouble())
+                    val rad = if (i % 2 == 0) r else r * 0.45
+                    val px = cx + (rad.toDouble() * Math.cos(angle)).toFloat()
+                    val py = cy + (rad.toDouble() * Math.sin(angle)).toFloat()
+                    if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                }
+                path.close()
+                drawPath(path, color, style = stroke)
+            }
+            AvatarDesign.DIAMOND -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx, cy - r); lineTo(cx + r * 0.75f, cy)
+                    lineTo(cx, cy + r); lineTo(cx - r * 0.75f, cy); close()
+                }
+                drawPath(path, color, style = stroke)
+                ln(cx - r * 0.75f, cy, cx + r * 0.75f, cy)
+            }
+            AvatarDesign.BOLT -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx + r * 0.2f, cy - r); lineTo(cx - r * 0.45f, cy + r * 0.05f)
+                    lineTo(cx + r * 0.05f, cy + r * 0.05f); lineTo(cx - r * 0.2f, cy + r)
+                    lineTo(cx + r * 0.45f, cy - r * 0.05f); lineTo(cx - r * 0.05f, cy - r * 0.05f); close()
+                }
+                drawPath(path, color, style = stroke)
+            }
+            AvatarDesign.FLAME -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx, cy - r)
+                    cubicTo(cx + r * 0.8f, cy - r * 0.2f, cx + r * 0.9f, cy + r * 0.4f, cx, cy + r)
+                    cubicTo(cx - r * 0.9f, cy + r * 0.4f, cx - r * 0.8f, cy - r * 0.2f, cx, cy - r)
+                    close()
+                }
+                drawPath(path, color, style = stroke)
+            }
+            AvatarDesign.WAVE -> {
+                for (i in -1..1) {
+                    val yy = cy + i * r * 0.45f
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(cx - r, yy)
+                        cubicTo(cx - r * 0.3f, yy - r * 0.35f, cx + r * 0.3f, yy + r * 0.35f, cx + r, yy)
+                    }
+                    drawPath(path, color, style = stroke)
+                }
+            }
+            AvatarDesign.MOUNTAIN -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - r, cy + r * 0.7f); lineTo(cx - r * 0.2f, cy - r * 0.7f)
+                    lineTo(cx + r * 0.2f, cy - r * 0.1f); lineTo(cx + r * 0.45f, cy - r * 0.45f)
+                    lineTo(cx + r, cy + r * 0.7f); close()
+                }
+                drawPath(path, color, style = stroke)
+                ln(cx - r * 1.1f, cy + r * 0.7f, cx + r * 1.1f, cy + r * 0.7f)
+            }
+            AvatarDesign.FALCON -> {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx - r, cy - r * 0.2f)
+                    quadraticBezierTo(cx - r * 0.2f, cy - r * 0.9f, cx + r, cy - r * 0.6f)
+                    lineTo(cx + r * 0.45f, cy - r * 0.25f)
+                    lineTo(cx + r * 0.8f, cy + r * 0.1f)
+                    lineTo(cx + r * 0.2f, cy + r * 0.1f)
+                    lineTo(cx - r * 0.1f, cy + r); lineTo(cx - r * 0.2f, cy + r * 0.2f); close()
+                }
+                drawPath(path, color, style = stroke)
+                drawCircle(color, r * 0.07f, androidx.compose.ui.geometry.Offset(cx + r * 0.45f, cy - r * 0.45f))
+            }
+        }
+    }
+}
+
+private fun avatarBitmap(design: AvatarDesign): Bitmap {
+    val size = 384
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(bmp)
+    val (bg, fg) = avatarPalette(design)
+    val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = bg }
+    c.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+    val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = fg; alpha = 70; style = android.graphics.Paint.Style.STROKE; strokeWidth = 10f
+    }
+    c.drawCircle(size / 2f, size / 2f, size / 2f - 8f, ring)
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = fg; style = android.graphics.Paint.Style.STROKE; strokeWidth = 14f
+        strokeCap = android.graphics.Paint.Cap.ROUND; strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    val pf = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fg; style = android.graphics.Paint.Style.FILL }
+    val cx = size / 2f; val cy = size / 2f; val r = size * 0.28f
+    fun rr(l: Float, t: Float, rw: Float, rh: Float, rad: Float) =
+        android.graphics.RectF(l, t, l + rw, t + rh)
+    when (design) {
+        AvatarDesign.KING -> {
+            c.drawLine(cx, cy - r - 30f, cx, cy - r + 10f, p)
+            c.drawLine(cx - 18f, cy - r - 10f, cx + 18f, cy - r - 10f, p)
+            val path = android.graphics.Path().apply {
+                moveTo(cx - r * 0.7f, cy + r); lineTo(cx - r, cy - r * 0.2f)
+                lineTo(cx - r * 0.35f, cy + r * 0.1f); lineTo(cx, cy - r * 0.6f)
+                lineTo(cx + r * 0.35f, cy + r * 0.1f); lineTo(cx + r, cy - r * 0.2f)
+                lineTo(cx + r * 0.7f, cy + r); close()
+            }
+            c.drawPath(path, p); c.drawLine(cx - r * 0.7f, cy + r + 18f, cx + r * 0.7f, cy + r + 18f, p)
+        }
+        AvatarDesign.QUEEN -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx - r * 0.75f, cy + r); lineTo(cx - r, cy - r * 0.1f)
+                lineTo(cx - r * 0.4f, cy + r * 0.2f); lineTo(cx, cy - r * 0.7f)
+                lineTo(cx + r * 0.4f, cy + r * 0.2f); lineTo(cx + r, cy - r * 0.1f)
+                lineTo(cx + r * 0.75f, cy + r); close()
+            }
+            c.drawPath(path, p); c.drawCircle(cx, cy - r * 0.82f, 8f, pf)
+            c.drawCircle(cx - r, cy - r * 0.22f, 7f, pf); c.drawCircle(cx + r, cy - r * 0.22f, 7f, pf)
+            c.drawLine(cx - r * 0.75f, cy + r + 18f, cx + r * 0.75f, cy + r + 18f, p)
+        }
+        AvatarDesign.ROOK -> {
+            c.drawRect(rr(cx - r * 0.7f, cy - r * 0.5f, r * 1.4f, r * 1.3f, 0f), p)
+            c.drawLine(cx - r * 0.7f, cy - r * 0.5f, cx - r * 0.7f, cy - r, p)
+            c.drawLine(cx - r * 0.2f, cy - r * 0.5f, cx - r * 0.2f, cy - r * 0.85f, p)
+            c.drawLine(cx + r * 0.2f, cy - r * 0.5f, cx + r * 0.2f, cy - r * 0.85f, p)
+            c.drawLine(cx + r * 0.7f, cy - r * 0.5f, cx + r * 0.7f, cy - r, p)
+            c.drawLine(cx - r * 0.7f, cy - r, cx - r * 0.2f, cy - r, p)
+            c.drawLine(cx - r * 0.2f, cy - r * 0.85f, cx + r * 0.2f, cy - r * 0.85f, p)
+            c.drawLine(cx + r * 0.2f, cy - r, cx + r * 0.7f, cy - r, p)
+            c.drawLine(cx - r * 0.9f, cy + r + 18f, cx + r * 0.9f, cy + r + 18f, p)
+        }
+        AvatarDesign.BISHOP -> {
+            val body = android.graphics.Path().apply {
+                moveTo(cx, cy - r); quadTo(cx + r * 0.8f, cy - r * 0.2f, cx + r * 0.55f, cy + r * 0.6f)
+                lineTo(cx - r * 0.55f, cy + r * 0.6f); quadTo(cx - r * 0.8f, cy - r * 0.2f, cx, cy - r); close()
+            }
+            c.drawPath(body, p); c.drawLine(cx - r * 0.2f, cy - r * 0.15f, cx + r * 0.2f, cy - r * 0.15f, p)
+            c.drawCircle(cx, cy - r - 16f, 8f, pf)
+            c.drawLine(cx - r * 0.75f, cy + r * 0.85f, cx + r * 0.75f, cy + r * 0.85f, p)
+        }
+        AvatarDesign.KNIGHT -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx - r * 0.6f, cy + r); lineTo(cx - r * 0.6f, cy + r * 0.1f)
+                lineTo(cx - r * 0.2f, cy - r * 0.2f); lineTo(cx - r * 0.5f, cy - r * 0.6f)
+                lineTo(cx - r * 0.1f, cy - r); lineTo(cx + r * 0.7f, cy - r * 0.4f)
+                lineTo(cx + r * 0.6f, cy + r * 0.1f); lineTo(cx + r * 0.5f, cy + r); close()
+            }
+            c.drawPath(path, p); c.drawCircle(cx + r * 0.15f, cy - r * 0.45f, 8f, pf)
+            c.drawLine(cx - r * 0.8f, cy + r + 18f, cx + r * 0.8f, cy + r + 18f, p)
+        }
+        AvatarDesign.PAWN -> {
+            c.drawCircle(cx, cy - r * 0.45f, r * 0.38f, p)
+            c.drawLine(cx - r * 0.55f, cy + r * 0.05f, cx + r * 0.55f, cy + r * 0.05f, p)
+            val base = android.graphics.Path().apply {
+                moveTo(cx - r * 0.35f, cy + r * 0.05f); lineTo(cx - r * 0.7f, cy + r)
+                lineTo(cx + r * 0.7f, cy + r); lineTo(cx + r * 0.35f, cy + r * 0.05f); close()
+            }
+            c.drawPath(base, p)
+        }
+        AvatarDesign.SHIELD -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx, cy - r); lineTo(cx + r * 0.85f, cy - r * 0.55f)
+                lineTo(cx + r * 0.85f, cy + r * 0.1f)
+                quadTo(cx + r * 0.6f, cy + r * 0.75f, cx, cy + r + 10f)
+                quadTo(cx - r * 0.6f, cy + r * 0.75f, cx - r * 0.85f, cy + r * 0.1f)
+                lineTo(cx - r * 0.85f, cy - r * 0.55f); close()
+            }
+            c.drawPath(path, p); c.drawLine(cx, cy - r * 0.35f, cx, cy + r * 0.35f, p)
+            c.drawLine(cx - r * 0.35f, cy, cx + r * 0.35f, cy, p)
+        }
+        AvatarDesign.CROWN -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx - r, cy + r * 0.6f); lineTo(cx - r, cy - r * 0.2f)
+                lineTo(cx - r * 0.45f, cy + r * 0.2f); lineTo(cx, cy - r * 0.8f)
+                lineTo(cx + r * 0.45f, cy + r * 0.2f); lineTo(cx + r, cy - r * 0.2f)
+                lineTo(cx + r, cy + r * 0.6f); close()
+            }
+            c.drawPath(path, p); c.drawLine(cx - r, cy + r * 0.85f, cx + r, cy + r * 0.85f, p)
+        }
+        AvatarDesign.TOWER -> {
+            c.drawRect(rr(cx - r * 0.65f, cy - r * 0.2f, r * 1.3f, r * 1.1f, 0f), p)
+            c.drawRect(rr(cx - r * 0.85f, cy - r * 0.85f, r * 1.7f, r * 0.7f, 0f), p)
+            c.drawLine(cx - r * 0.45f, cy - r * 0.85f, cx - r * 0.45f, cy - r * 1.1f, p)
+            c.drawLine(cx, cy - r * 0.85f, cx, cy - r * 1.1f, p)
+            c.drawLine(cx + r * 0.45f, cy - r * 0.85f, cx + r * 0.45f, cy - r * 1.1f, p)
+            c.drawRect(rr(cx - r * 0.18f, cy + r * 0.25f, r * 0.36f, r * 0.65f, 6f), p)
+        }
+        AvatarDesign.STAR -> {
+            val path = android.graphics.Path()
+            for (i in 0 until 10) {
+                val angle = Math.toRadians((i * 36 - 90).toDouble())
+                val rad = if (i % 2 == 0) r else r * 0.45
+                val x = cx + (rad.toDouble() * Math.cos(angle)).toFloat()
+                val y = cy + (rad.toDouble() * Math.sin(angle)).toFloat()
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            path.close(); c.drawPath(path, p)
+        }
+        AvatarDesign.DIAMOND -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx, cy - r); lineTo(cx + r * 0.75f, cy); lineTo(cx, cy + r)
+                lineTo(cx - r * 0.75f, cy); close()
+            }
+            c.drawPath(path, p)
+            c.drawLine(cx - r * 0.75f, cy, cx + r * 0.75f, cy, p)
+            c.drawLine(cx, cy - r, cx - r * 0.2f, cy, p)
+            c.drawLine(cx - r * 0.2f, cy, cx, cy + r, p)
+        }
+        AvatarDesign.BOLT -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx + r * 0.2f, cy - r); lineTo(cx - r * 0.45f, cy + r * 0.05f)
+                lineTo(cx + r * 0.05f, cy + r * 0.05f); lineTo(cx - r * 0.2f, cy + r)
+                lineTo(cx + r * 0.45f, cy - r * 0.05f); lineTo(cx - r * 0.05f, cy - r * 0.05f); close()
+            }
+            c.drawPath(path, p)
+        }
+        AvatarDesign.FLAME -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx, cy - r)
+                cubicTo(cx + r * 0.8f, cy - r * 0.2f, cx + r * 0.9f, cy + r * 0.4f, cx, cy + r)
+                cubicTo(cx - r * 0.9f, cy + r * 0.4f, cx - r * 0.8f, cy - r * 0.2f, cx, cy - r)
+                close()
+            }
+            c.drawPath(path, p)
+            val inner = android.graphics.Path().apply {
+                moveTo(cx, cy - r * 0.1f)
+                cubicTo(cx + r * 0.35f, cy + r * 0.2f, cx + r * 0.3f, cy + r * 0.6f, cx, cy + r * 0.75f)
+                cubicTo(cx - r * 0.3f, cy + r * 0.6f, cx - r * 0.35f, cy + r * 0.2f, cx, cy - r * 0.1f)
+                close()
+            }
+            c.drawPath(inner, p)
+        }
+        AvatarDesign.WAVE -> {
+            for (i in -1..1) {
+                val yy = cy + i * r * 0.45f
+                val path = android.graphics.Path().apply {
+                    moveTo(cx - r, yy)
+                    cubicTo(cx - r * 0.3f, yy - r * 0.35f, cx + r * 0.3f, yy + r * 0.35f, cx + r, yy)
+                }
+                c.drawPath(path, p)
+            }
+        }
+        AvatarDesign.MOUNTAIN -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx - r, cy + r * 0.7f); lineTo(cx - r * 0.2f, cy - r * 0.7f)
+                lineTo(cx + r * 0.2f, cy - r * 0.1f); lineTo(cx + r * 0.45f, cy - r * 0.45f)
+                lineTo(cx + r, cy + r * 0.7f); close()
+            }
+            c.drawPath(path, p)
+            c.drawLine(cx - r * 1.1f, cy + r * 0.7f, cx + r * 1.1f, cy + r * 0.7f, p)
+        }
+        AvatarDesign.FALCON -> {
+            val path = android.graphics.Path().apply {
+                moveTo(cx - r, cy - r * 0.2f)
+                quadTo(cx - r * 0.2f, cy - r * 0.9f, cx + r, cy - r * 0.6f)
+                lineTo(cx + r * 0.45f, cy - r * 0.25f)
+                lineTo(cx + r * 0.8f, cy + r * 0.1f)
+                lineTo(cx + r * 0.2f, cy + r * 0.1f)
+                lineTo(cx - r * 0.1f, cy + r)
+                lineTo(cx - r * 0.2f, cy + r * 0.2f); close()
+            }
+            c.drawPath(path, p)
+            c.drawCircle(cx + r * 0.45f, cy - r * 0.45f, 6f, pf)
+        }
+    }
+    return bmp
+}
 // Enum para las pestañas del perfil (fuera del @Composable)
 enum class ProfileTab { HISTORY, TOURNAMENTS, ANALYSIS }
 
@@ -483,53 +859,76 @@ fun LobbyScreen(
         }
 
         if (!editMode) {
-            // Vista de solo lectura del perfil: la edición se abre desde el engranaje
-            SectionLabel("TU PERFIL")
-            Row(
+            // Vista de perfil estilo red social
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF141A22), RoundedCornerShape(14.dp))
-                    .border(1.dp, Line, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .background(Color(0xFF141A22), RoundedCornerShape(16.dp))
+                    .border(1.dp, Line, RoundedCornerShape(16.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProfileAvatar(photoBase64, localName.ifBlank { "T" })
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
+                // Avatar grande estilo red social
+                val bmp = remember(photoBase64) { decodePhoto(photoBase64) }
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF15251D))
+                        .border(2.dp, Green.copy(alpha = 0.75f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "Foto de perfil",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Avatar",
+                            tint = Green.copy(alpha = 0.75f),
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
+                }
+                
+                // Nombre y bio estilo red social
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
                         localName.ifBlank { "Jugador" },
                         color = Text1,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 17.sp,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        fontSize = 20.sp,
+                        maxLines = 1
                     )
                     if (profileBio.isNotBlank()) {
                         Text(
                             profileBio,
                             color = Color(0xFFB9C4D1),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                            maxLines = 3,
+                            maxLines = 2,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp)
+                            textAlign = TextAlign.Center
                         )
                     } else {
                         Text(
-                            "Toca el engranaje para editar tu foto, nombre y descripción",
+                            "Toque el engranaje para editar tu perfil",
                             color = Muted,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 2.dp)
+                            fontSize = 12.sp
                         )
                     }
                 }
             }
-
-            // ==== RATING (panel completo desde Room, como B-Chess Desktop) ====
-            Spacer(Modifier.height(10.dp))
-            androidx.compose.material3.HorizontalDivider(color = Line)
-            Spacer(Modifier.height(9.dp))
+            
+            // Rating ELO debajo del perfil
+            Spacer(Modifier.height(8.dp))
             RatingFromProfile(
                 profile = eloProfile,
                 showSlider = true
@@ -543,47 +942,17 @@ fun LobbyScreen(
             Column {
                 // Tres formas de elegir foto: galería, archivos o cámara.
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(
-                        onClick = { picker.launch("image/*") },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27342F), contentColor = Color(0xFFB8D0C2)),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-                    ) {
-                        Text(
-                            when {
-                                profileSetupRequired && photoBase64.isBlank() -> "Agregar foto"
-                                else -> "Galería"
-                            },
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp
-                        )
-                    }
-                    Button(
-                        onClick = { filePicker.launch(arrayOf("image/*")) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27342F), contentColor = Color(0xFFB8D0C2)),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-                    ) {
-                        Text("Archivos", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    }
-                    Button(
-                        onClick = {
-                            val uri = newCameraUri()
-                            if (uri != null) {
-                                cameraUri = uri
-                                takePhoto.launch(uri)
-                            } else {
-                                photoError = "No se pudo abrir la cámara"
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27342F), contentColor = Color(0xFFB8D0C2)),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-                    ) {
-                        Text("Cámara", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    ConsoleButton(
+                        label = if (profileSetupRequired && photoBase64.isBlank()) "Agregar foto" else "Galería"
+                    ) { picker.launch("image/*") }
+                    ConsoleButton(label = "Cámara") {
+                        val uri = newCameraUri()
+                        if (uri != null) {
+                            cameraUri = uri
+                            takePhoto.launch(uri)
+                        } else {
+                            photoError = "No se pudo abrir la cámara"
+                        }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -596,14 +965,14 @@ fun LobbyScreen(
                 photoError?.let { Text(it, color = Color(0xFFFF9B9B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
-        // Galería interna de avatares (animales), sin internet.
+        // Galería interna de avatares (siluetas profesionales), sin internet.
         Spacer(Modifier.height(6.dp))
         Text("AVATARES", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            BUILT_IN_AVATARS.forEach { emoji ->
+            BUILT_IN_AVATARS.forEach { avatarId ->
                 Box(
                     modifier = Modifier
                         .size(44.dp)
@@ -611,7 +980,7 @@ fun LobbyScreen(
                         .background(Color(0xFF101012))
                         .border(1.dp, Line2, CircleShape)
                         .clickable {
-                            val b64 = encodeProfilePhoto(emojiAvatarBitmap(emoji))
+                            val b64 = encodeProfilePhoto(avatarBitmap(avatarId))
                             if (b64.isBlank()) {
                                 photoError = "No se pudo crear el avatar"
                             } else {
@@ -621,7 +990,7 @@ fun LobbyScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(emoji, fontSize = 22.sp)
+                    AvatarMiniIcon(avatarId, sizeDp = 28)
                 }
             }
         }
@@ -704,11 +1073,11 @@ fun LobbyScreen(
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             enabled = canContinue,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF789889),
-                contentColor = Color.White,
-                disabledContainerColor = Color(0xFF29312E),
+                containerColor = Color(0xFF2E4A3E),
+                contentColor = Color(0xFFCFEBDD),
+                disabledContainerColor = Color(0xFF1A211E),
                 disabledContentColor = Muted
             ),
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
@@ -778,50 +1147,17 @@ fun LobbyScreen(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { importPgn.launch(arrayOf("application/x-chess-pgn", "text/plain", "application/octet-stream")) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Text1),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Text("Cargar PGN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                ConsoleOutlineButton("Cargar PGN", Modifier.weight(1f)) {
+                    importPgn.launch(arrayOf("application/x-chess-pgn", "text/plain", "application/octet-stream"))
                 }
-                OutlinedButton(
-                    onClick = {
-                        pendingExportGames = visibleHistory
-                        exportPgn.launch(if (isTournamentTab) "b-chess-torneos.pgn" else "chess-x-partidas.pgn")
-                    },
-                    modifier = Modifier.weight(1f),
-                    enabled = visibleHistory.isNotEmpty(),
-                    shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Text1),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Text("Guardar PGN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                ConsoleOutlineButton("Guardar PGN", Modifier.weight(1f), enabled = visibleHistory.isNotEmpty()) {
+                    pendingExportGames = visibleHistory
+                    exportPgn.launch(if (isTournamentTab) "b-chess-torneos.pgn" else "chess-x-partidas.pgn")
                 }
-                OutlinedButton(
-                    onClick = {
-                        val pgn = GameHistoryStore.exportPgn(visibleHistory)
-                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(pgn))
-                        pgnMessage = "PGN copiado al portapapeles (${visibleHistory.size} partidas)"
-                    },
-                    modifier = Modifier.weight(1f),
-                    enabled = visibleHistory.isNotEmpty(),
-                    shape = RoundedCornerShape(10.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Text1),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Copiar", tint = Text1, modifier = Modifier.size(16.dp))
-                        Text("Copiar PGN", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                ConsoleOutlineButton("Copiar PGN", Modifier.weight(1f), enabled = visibleHistory.isNotEmpty()) {
+                    val pgn = GameHistoryStore.exportPgn(visibleHistory)
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(pgn))
+                    pgnMessage = "PGN copiado al portapapeles (${visibleHistory.size} partidas)"
                 }
             }
             Text("${visibleHistory.size}/${GameHistoryStore.MAX_RECORDS} partidas mostradas. Se reemplazan automáticamente las más antiguas.", color = Muted, fontSize = 11.sp)
@@ -902,17 +1238,105 @@ fun LobbyScreen(
     }
 }
 
+/** Botón principal estilo consola retro (sin neones ni brillos) */
+@Composable
+private fun ConsoleButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (enabled) Color(0xFF2A342F) else Color(0xFF252E39),
+            contentColor = if (enabled) Color(0xFFB8D0C2) else Muted
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+    ) {
+        Text(
+            label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+/** Botón secundario estilo consola retro */
+@Composable
+private fun ConsoleTextButton(
+    label: String,
+    color: Color = Gold,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = if (enabled) color else Muted
+        ),
+        modifier = Modifier
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+/** Botón tipo consola con borde: rectangular, sólido, sin brillos. */
+@Composable
+private fun ConsoleOutlineButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accent: Color = Text1,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(40.dp)
+            .background(Color(0xFF10151B), RoundedCornerShape(6.dp))
+            .border(
+                1.dp,
+                if (enabled) Color(0xFF2F3947) else Color(0xFF232B35),
+                RoundedCornerShape(6.dp)
+            )
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (enabled) accent else Muted,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
 @Composable
 private fun HistoryTab(label: String, selected: Boolean, modifier: Modifier = Modifier, accent: Boolean = false, onClick: () -> Unit) {
     Box(
         modifier = modifier
             .background(
-                if (selected) (if (accent) Color(0x26E2B94E) else Color(0xFF1F2820)) else Card2,
-                RoundedCornerShape(12.dp)
+                if (selected) (if (accent) Color(0xFF3A2F12) else Color(0xFF1E2A36)) else Color(0xFF10151B),
+                RoundedCornerShape(6.dp)
             )
-            .border(1.dp, if (selected) (if (accent) Gold else Line2) else Line2, RoundedCornerShape(12.dp))
+            .border(
+                1.dp,
+                if (selected) (if (accent) Gold else Color(0xFF3A4A5E)) else Color(0xFF232B35),
+                RoundedCornerShape(6.dp)
+            )
             .clickable { onClick() }
-            .padding(vertical = 11.dp, horizontal = 10.dp),
+            .padding(vertical = 10.dp, horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -929,8 +1353,8 @@ private fun HistoryTab(label: String, selected: Boolean, modifier: Modifier = Mo
 internal fun StatPill(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(Card, RoundedCornerShape(10.dp))
-            .border(1.dp, Line, RoundedCornerShape(10.dp))
+            .background(Color(0xFF10151B), RoundedCornerShape(6.dp))
+            .border(1.dp, Color(0xFF28313D), RoundedCornerShape(6.dp))
             .padding(vertical = 9.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -947,8 +1371,8 @@ internal fun StatPill(label: String, value: String, valueColor: Color, modifier:
 internal fun SummaryChip(label: String, value: Int, color: Color, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(color.copy(alpha = 0.10f), RoundedCornerShape(9.dp))
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+            .background(Color(0xFF10151B), RoundedCornerShape(5.dp))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(5.dp))
             .padding(horizontal = 6.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1513,8 +1937,8 @@ private fun HistoryItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Card, RoundedCornerShape(10.dp))
-            .border(1.dp, Line, RoundedCornerShape(10.dp))
+            .background(Color(0xFF12171E), RoundedCornerShape(6.dp))
+            .border(1.dp, Color(0xFF28313D), RoundedCornerShape(6.dp))
             .clickable { onReplay() }
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1547,11 +1971,16 @@ private fun HistoryItem(
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        " $scoreText ",
-                        fontSize = 10.5.sp,
+                        scoreText,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Text1,
-                        textAlign = TextAlign.Center
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .background(Color(0xFF0B0F14), RoundedCornerShape(4.dp))
+                            .border(1.dp, Color(0xFF2A3440), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                     Text(
                         blackName,
@@ -1701,9 +2130,9 @@ private fun HistoryChip(text: String, color: Color) {
         color = color,
         maxLines = 1,
         modifier = Modifier
-            .background(color.copy(alpha = 0.14f), RoundedCornerShape(5.dp))
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(5.dp))
-            .padding(horizontal = 5.dp, vertical = 2.dp)
+            .background(Color(0xFF0B0F14), RoundedCornerShape(3.dp))
+            .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(3.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
 
@@ -1744,10 +2173,21 @@ fun ProfileAvatar(photoBase64: String, name: String) {
                 modifier = Modifier.fillMaxSize().clip(CircleShape)
             )
         } else {
-            Text(
-                (name.firstOrNull() ?: 'T').uppercaseChar().toString(),
-                fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = Green
-            )
+            // Silueta profesional de persona (sin letra)
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF2A3A2A)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = "Avatar por defecto",
+                    tint = Green.copy(alpha = 0.75f),
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
     }
 }

@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -503,8 +504,11 @@ class MainActivity : ComponentActivity() {
                     showCoordinates = prefs.showCoordinates,
                     moveIndicators = prefs.moveIndicators,
                     checkSignal = prefs.checkSignal,
-                    initialTimeMs = prefs.defaultTimeMs,
-                    initialIncrementMs = prefs.defaultIncrementMs,
+                    // Práctica: por defecto 10 minutos sin incremento (el reloj
+                    // por defecto de Ajustes se sigue usando en los otros modos).
+                    // Se puede cambiar dentro de la configuración de la práctica.
+                    initialTimeMs = 600_000L,
+                    initialIncrementMs = 0L,
                     onBack = {
                         returnToPracticeFromSettings = false
                         screen = Screen.HOME
@@ -960,7 +964,11 @@ class MainActivity : ComponentActivity() {
             )
             }
 
-            if (!(screen == Screen.GAME && fullscreen) && screen != Screen.CONNECT && screen != Screen.ROOM) {
+            // Durante partida/práctica se oculta la barra inferior para dar
+            // espacio completo al tablero (los controles están en la pantalla).
+            val isLandscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+            val isGameScreen = screen == Screen.GAME || screen == Screen.PRACTICE
+            if (!isGameScreen && screen != Screen.CONNECT && screen != Screen.ROOM) {
                 BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -168,9 +170,12 @@ fun ChessBoard(
     // valor, con lo que la casilla de origen dejaba de dibujarse (pieza
     // "desaparecida" cuando tocaba mover a Stockfish).
     var dragSquare by remember { mutableStateOf<Int?>(null) }
-    var dragPosition by remember { mutableStateOf<Offset?>(null) }
+    // Posición del fantasma y casilla destino como State sin `by`: se leen en
+    // las fases de layout y dibujo, así mover el dedo NO recompone los 64
+    // cuadros (arrastre fluido incluso en tablets antiguas).
+    val dragPosition = remember { mutableStateOf<Offset?>(null) }
     // Casilla bajo el fantasma: es la que se resalta y la que recibe la jugada.
-    var dragTargetSquare by remember { mutableStateOf<Int?>(null) }
+    val dragTargetSquare = remember { mutableStateOf<Int?>(null) }
 
     // Valores actualizados: se leen dentro de los callbacks sin depender de las
     // claves del pointerInput (evita closures viejos y gestos cancelados).
@@ -179,8 +184,8 @@ fun ChessBoard(
 
     fun clearDrag() {
         dragSquare = null
-        dragPosition = null
-        dragTargetSquare = null
+        dragPosition.value = null
+        dragTargetSquare.value = null
     }
 
     // El detector se reinicia si cambia `perspective` o `interactionEnabled`
@@ -235,8 +240,8 @@ fun ChessBoard(
                             val start = slop.position
 
                             dragSquare = from
-                            dragPosition = Offset(start.x, start.y - lift)
-                            dragTargetSquare = from
+                            dragPosition.value = Offset(start.x, start.y - lift)
+                            dragTargetSquare.value = from
                             // Selecciona la pieza origen (feedback visual + prepara la jugada)
                             currentOnSquareTap(from)
 
@@ -251,8 +256,8 @@ fun ChessBoard(
                                 missed = 0
                                 val point = change.position
                                 val ghostCenter = Offset(point.x, point.y - lift)
-                                dragPosition = ghostCenter
-                                dragTargetSquare = displayToSquare(
+                                dragPosition.value = ghostCenter
+                                dragTargetSquare.value = displayToSquare(
                                     (ghostCenter.y / cell).toInt().coerceIn(0, 7),
                                     (ghostCenter.x / cell).toInt().coerceIn(0, 7),
                                     perspective
@@ -261,7 +266,7 @@ fun ChessBoard(
                                 // de Compose: se comprueba con pressed/previousPressed
                                 // (y ANTES de consumir, por si otra casilla ya lo hizo).
                                 if (!change.pressed && change.previousPressed) {
-                                    finishSquare = dragTargetSquare
+                                    finishSquare = dragTargetSquare.value
                                     change.consume()
                                     break
                                 }
@@ -321,7 +326,7 @@ fun ChessBoard(
                         displayCol = col,
                         selected = selection.from == sq,
                         legalTarget = showMoveIndicators && selection.legalTargets.contains(sq),
-                        dragTarget = dragTargetSquare == sq,
+                        dragTargetSquare = dragTargetSquare,
                         premoveHighlight = sq in premoveSquares,
                         lastMoveSq = selection.lastMove?.let { it.first == sq || it.second == sq } == true,
                         checkKing = selection.checkKingSquare == sq,
@@ -379,7 +384,7 @@ fun ChessBoard(
                 if (index < 64) {
                     cell.place(coordinates[index % 8], coordinates[index / 8])
                 } else {
-                    val dp = dragPosition
+                    val dp = dragPosition.value
                     if (dragSquare != null && dp != null) {
                         cell.place(
                             (dp.x - cellSize / 2f).toInt(),
@@ -404,7 +409,7 @@ private fun BoardSquare(
     displayCol: Int,
     selected: Boolean,
     legalTarget: Boolean,
-    dragTarget: Boolean,
+    dragTargetSquare: State<Int?>,
     premoveHighlight: Boolean,
     lastMoveSq: Boolean,
     checkKing: Boolean,
@@ -420,7 +425,13 @@ private fun BoardSquare(
             // Toque simple: tocar pieza -> tocar casilla.
             // El arrastre lo gestiona el pointerInput del Layout padre.
             // En tableros de vista previa se desactiva para no capturar gestos.
-            .clickable(enabled = interactionEnabled) { onSquareTap(index) },
+            // Sin ripple (indication = null): la respuesta es inmediata y el
+            // tablero no se repinta con la onda en tablets lentas.
+            .clickable(
+                enabled = interactionEnabled,
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) { onSquareTap(index) },
         contentAlignment = Alignment.Center
     ) {
         val ctx = LocalContext.current
@@ -430,7 +441,7 @@ private fun BoardSquare(
             if (selected) drawRect(color = GoldHl.copy(alpha = 0.45f), size = size)
             if (checkKing) drawCircle(color = RedKing.copy(alpha = 0.55f), radius = size.minDimension / 2.4f, center = Offset(size.width / 2f, size.height / 2f))
             if (errorSq) drawRect(color = RedKing.copy(alpha = 0.55f), size = size)
-            if (dragTarget) {
+            if (dragTargetSquare.value == index) {
                 // Casilla bajo el fantasma: es EXACTAMENTE la que recibirá la jugada.
                 drawRect(color = GoldHl.copy(alpha = 0.28f), size = size)
                 drawRect(color = GoldHl.copy(alpha = 0.95f), size = size, style = Stroke(width = 2.dp.toPx()))

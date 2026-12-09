@@ -381,8 +381,8 @@ class AppPreferences(context: Context) {
 
     /** Comprueba que el base64 sea una imagen completa y decodificable. */
     private fun isDecodablePhoto(value: String): Boolean {
-        val raw = value.substringAfter("base64,", value)
-        if (raw.isBlank() || raw.length % 4 != 0) return false
+        val raw = value.substringAfter("base64,", value).trim()
+        if (raw.isBlank()) return false
         return try {
             val bytes = android.util.Base64.decode(raw, android.util.Base64.DEFAULT)
             bytes.isNotEmpty() &&
