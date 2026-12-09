@@ -128,7 +128,7 @@ fun ConnectionsHubScreen(
     onBack: () -> Unit
 ) {
     var showTournamentDialog by remember { mutableStateOf(false) }
-    var mode by remember { mutableStateOf(TransportMode.BLUETOOTH) }
+    var mode by remember { mutableStateOf<TransportMode?>(null) }
 
     Column(
         modifier = Modifier
@@ -182,25 +182,29 @@ fun ConnectionsHubScreen(
         } else {
             // ===== Selector de transporte (como .conn-mode del Desktop) =====
             SectionLabel("MODO DE CONEXIÓN")
-            ModeSelector(selected = mode, onSelect = { mode = it })
+            ModeSelector(selected = mode, onSelect = { selected -> mode = if (mode == selected) null else selected })
 
-            // ===== Acciones del modo elegido (como .online-tile) =====
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val actions = when (mode) {
-                    TransportMode.BLUETOOTH -> listOf(
-                        ActionTileData(Icons.Outlined.AddCircle, "Crear partida", "Sé anfitrión: muestra tu QR", onCreateMatch),
-                        ActionTileData(Icons.Outlined.Search, "Unirme", "Busca anfitriones o escanea su QR", onSearchMatch)
-                    )
-                    TransportMode.P2P -> listOf(
-                        ActionTileData(Icons.Outlined.AddCircle, "Crear sala", "Código para tu rival", onPlayOnline),
-                        ActionTileData(Icons.Outlined.Search, "Unirme con código", "El anfitrión te comparte el código", onPlayOnline)
-                    )
-                    TransportMode.LAN -> listOf(
-                        ActionTileData(Icons.Outlined.Lan, "Crear sala LAN", "En tu red local (IP:puerto)", onPlayLan),
-                        ActionTileData(Icons.Outlined.Search, "Unirme (LAN)", "IP:puerto del anfitrión", onPlayLan)
-                    )
+            // ===== Acciones del modo elegido (solo al entrar al botón) =====
+            if (mode != null) {
+                SectionLabel("ACCIÓN")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val actions = when (mode) {
+                        TransportMode.BLUETOOTH -> listOf(
+                            ActionTileData(Icons.Outlined.AddCircle, "Crear partida", "Sé anfitrión: muestra tu QR", onCreateMatch),
+                            ActionTileData(Icons.Outlined.Search, "Unirme", "Busca anfitriones o escanea su QR", onSearchMatch)
+                        )
+                        TransportMode.P2P -> listOf(
+                            ActionTileData(Icons.Outlined.AddCircle, "Crear sala", "Código para tu rival", onPlayOnline),
+                            ActionTileData(Icons.Outlined.Search, "Unirme con código", "El anfitrión te comparte el código", onPlayOnline)
+                        )
+                        TransportMode.LAN -> listOf(
+                            ActionTileData(Icons.Outlined.Lan, "Crear sala LAN", "En tu red local (IP:puerto)", onPlayLan),
+                            ActionTileData(Icons.Outlined.Search, "Unirme (LAN)", "IP:puerto del anfitrión", onPlayLan)
+                        )
+                        null -> emptyList()
+                    }
+                    actions.forEach { spec -> ActionTile(spec, Modifier.weight(1f)) }
                 }
-                actions.forEach { spec -> ActionTile(spec, Modifier.weight(1f)) }
             }
 
             // ===== Torneos =====
@@ -315,7 +319,7 @@ private fun ConnectedContent(
 
 /** Selector de transporte: tiles ".conn-mode". El activo se resalta en verde. */
 @Composable
-private fun ModeSelector(selected: TransportMode, onSelect: (TransportMode) -> Unit) {
+private fun ModeSelector(selected: TransportMode?, onSelect: (TransportMode) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         val items = listOf(
             TransportMode.BLUETOOTH to Triple(Icons.Outlined.Bluetooth, "Bluetooth", "Cercanos"),

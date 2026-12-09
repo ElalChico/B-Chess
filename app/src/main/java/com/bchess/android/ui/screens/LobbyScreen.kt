@@ -859,23 +859,23 @@ fun LobbyScreen(
         }
 
         if (!editMode) {
-            // Vista de perfil estilo red social
-            Column(
+            // Vista de perfil: foto izquierda (grande), nombre + bio a la derecha. Estilo simple/ligero.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF141A22), RoundedCornerShape(16.dp))
-                    .border(1.dp, Line, RoundedCornerShape(16.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .background(Card2, RoundedCornerShape(10.dp))
+                    .border(1.dp, Line, RoundedCornerShape(10.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Avatar grande estilo red social
+                // Avatar grande (marco redondo, sin cambios)
                 val bmp = remember(photoBase64) { decodePhoto(photoBase64) }
                 Box(
                     modifier = Modifier
                         .size(96.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF15251D))
+                        .background(Color(0xFF10161D))
                         .border(2.dp, Green.copy(alpha = 0.75f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
@@ -894,36 +894,28 @@ fun LobbyScreen(
                         )
                     }
                 }
-                
-                // Nombre y bio estilo red social
+
+                // Nombre y bio
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        localName.ifBlank { "Jugador" },
+                        text = localName.ifBlank { "Jugador" },
                         color = Text1,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
-                    if (profileBio.isNotBlank()) {
-                        Text(
-                            profileBio,
-                            color = Color(0xFFB9C4D1),
-                            fontSize = 14.sp,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                            maxLines = 2,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center
-                        )
-                    } else {
-                        Text(
-                            "Toque el engranaje para editar tu perfil",
-                            color = Muted,
-                            fontSize = 12.sp
-                        )
-                    }
+                    Text(
+                        text = if (profileBio.isNotBlank()) profileBio else "Sin biografia",
+                        color = if (profileBio.isNotBlank()) Color(0xFFB9C4D1) else Muted,
+                        fontSize = 13.sp,
+                        maxLines = 3,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        lineHeight = 17.sp
+                    )
                 }
             }
             

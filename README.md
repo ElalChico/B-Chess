@@ -17,13 +17,13 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 | Tipo | QR | Enlace directo | Release page |
 |------|-----|----------------|--------------|
-| **📱 Estable (probada)** | v1.0.118 | [⬇️ B-Chess-v1.0.118.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.118/B-Chess-1.0.118.apk) | [v1.0.118](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.118) |
-| **🆕 Nueva (actual)** | v1.0.119 | [⬇️ B-Chess-v1.0.119.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.119/B-Chess-1.0.119.apk) | [v1.0.119](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.119) |
-| **🔗 Última (alias)** | — | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) |
+| **?? Estable (probada)** | v1.0.119 | [?? B-Chess-v1.0.119.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.119/B-Chess-1.0.119.apk) | [v1.0.119](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.119) |
+| **?? Nueva (actual)** | v1.0.120 | [?? B-Chess-v1.0.120.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.120/B-Chess-1.0.120.apk) | [v1.0.120](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.120) |
+| **?? ?ltima (alias)** | ? | [?? B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) | [?ltima release](https://github.com/ElalChico/B-Chess/releases/latest) |
 
-**📋 Leyenda:**
-- 🟩 **Estabilidad:** v1.0.118 es la versión estable (probada). v1.0.119 es la nueva publicada.
-- **Alias estable:** `B-Chess-latest.apk` nunca cambia: en cada release se actualiza automáticamente.
+**?? Leyenda:**
+- ?? **Estabilidad:** v1.0.119 es la versi?n estable (probada). v1.0.120 es la nueva publicada.
+- **Alias estable:** `B-Chess-latest.apk` nunca cambia: en cada release se actualiza autom?ticamente.
 
 ### Windows (Desktop)
 

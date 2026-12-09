@@ -248,16 +248,8 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF0A0D12),
-                                Color(0xFF111821),
-                                Color(0xFF0B0D10)
-                            )
-                        )
-                    ),
-                    color = Color.Transparent
+                    modifier = Modifier.fillMaxSize().background(Color(0xFF0B0D10)),
+                    color = Color(0xFF0B0D10)
                 ) {
                     ChessApp(vm, prefs, this@MainActivity, permissionLauncher, discoverableLauncher)
                 }
