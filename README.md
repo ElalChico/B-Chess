@@ -11,31 +11,82 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 ---
 
-## 📦 Descarga directa
+## 📦 Descargas
 
-Botones de descarga de los archivos subidos a cada release. El enlace **directo**
-apunta siempre al binario de la última versión (no hay que cambiarlo al publicar
-una nueva); el enlace **release** abre la página de la release con todos los
-archivos.
+### Android
 
-| Canal | Descarga directa (archivo) | Release (página) |
-|-------|----------------------------|------------------|
-| **Android · versión estable** | [![ESTABLE](https://img.shields.io/badge/ESTABLE-v1.0.116-2ea043?style=flat-square&logo=github)](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.116) · [⬇️ APK v1.0.116](https://github.com/ElalChico/B-Chess/releases/download/v1.0.116/B-Chess-1.0.116.apk) | [Release estable](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.116) |
-| **Android · versión nueva** | [![NUEVA](https://img.shields.io/badge/NUEVA-v1.0.117-e53935?style=flat-square&logo=github)](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.117) · [⬇️ APK v1.0.117](https://github.com/ElalChico/B-Chess/releases/download/v1.0.117/B-Chess-1.0.117.apk) | [Release nueva](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.117) |
-| **Android · alias estable** | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Todas](https://github.com/ElalChico/B-Chess/releases) |
-| **Windows (Desktop nativo + PWA)** | [⬇️ B-Chess-Desktop-Setup.exe](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) | [Última release](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
-| **Web (PWA en navegador)** | [Abrir B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) | — |
+| Tipo | QR | Enlace directo | Release page |
+|------|-----|----------------|--------------|
+| **📱 Estable (probada)** | v1.0.116 | [⬇️ B-Chess-v1.0.116.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.116/B-Chess-1.0.116.apk) | [v1.0.116](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.116) |
+| **🆕 Nueva (actual)** | v1.0.117 | [⬇️ B-Chess-v1.0.117.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.117/B-Chess-1.0.117.apk) | [v1.0.117](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.117) |
+| **🔗 Última (alias)** | — | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) |
 
-> 🟩 **Cuadro verde = versión estable** (v1.0.116): la release ya probada, no se toca.
-> 🟥 **Cuadro rojo = versión nueva** (v1.0.117): la recién publicada. Ambas siguen disponibles para siempre.
+**📋 Leyenda:**
+- 🟩 **Estabilidad:** v1.0.116 es la versión estable (probada). v1.0.117 es la nueva publicada.
+- **Alias estable:** `B-Chess-latest.apk` nunca cambia: en cada release se actualiza automáticamente.
 
+### Windows (Desktop)
 
-> 🔗 **`B-Chess-latest.apk` es un alias estable:** el CI lo publica en cada
-> release junto al APK con versión. Por eso ese enlace **no se rompe nunca**,
-> aunque se publiquen mil versiones más. El enlace con versión exacta se
-> actualiza en cada release.
+| Tipo | QR | Enlace directo | Release page |
+|------|-----|----------------|--------------|
+| **🖥️ Instalador** | — | [⬇️ B-Chess-Desktop-Setup.exe](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) | [Última release](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
 
-> 💡 **Compatibilidad multiplataforma:** Android, Desktop y Web usan el mismo protocolo P2P y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
+### Web (PWA)
+
+| Tipo | QR | Enlace |
+|------|-----|--------|
+| **🌐 Navegador** | — | [Abrir B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) |
+| **📲 Tablet (demo de escritorio)** | — | [Abrir en tablet e instalar](https://elalchico.github.io/B-Chess-Desktop/) · Repo: [B-Chess-Desktop](https://github.com/ElalChico/B-Chess-Desktop) |
+
+**💡 Compatibilidad:** Android, Desktop y Web usan el **mismo protocolo P2P** y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
+
+---
+
+## 🗂️ Formatos: cuál es cuál
+
+Hay **cuatro formatos** y no son lo mismo. La **web y la web para tablet son demos** (no tienen todo lo del `.EXE` completo):
+
+|  | **APK real (este repo)** | **.EXE completo (Desktop)** | **Web (demo)** | **Web tablet (demo)** |
+|---|---|---|---|---|
+| Plataforma | Android | Windows | Navegador | Tablet Android |
+| Bluetooth presencial | ✅ | — | — | — |
+| P2P en línea | ✅ | ✅ | ✅ | ✅ |
+| LAN entre PCs | — | ✅ | — | — |
+| IA Stockfish | ✅ | ✅ | ✅ | ✅ |
+| Torneos | ✅ | ✅ | ✅ | ✅ |
+| Tienda / skins | — | ✅ | ✅ | ✅ |
+| Relay de transmisión local | — | ✅ | — | — |
+| Se instala como app | ✅ APK nativa | ✅ programa | Solo pestaña | ✅ PWA / APK demo |
+| Actualización | Automática | Automática | Al abrir la página | Al abrir la app |
+
+- **APK real** ← la de este repo, hecha para móvil: Bluetooth sin internet, P2P y Stockfish.
+- **.EXE completo** ← la de PC (repo [B-Chess-Desktop](https://github.com/ElalChico/B-Chess-Desktop)): todo, con LAN, relay local y Tienda.
+- **Web** ← la demo en el navegador: juegas igual, sin instalar; tus datos quedan en el navegador.
+- **Web para tablet** ← la demo de escritorio adaptada a tablet: pantalla completa sin barra del navegador, tablero horizontal centrado y táctil. **No es la APK real** (sin Bluetooth nativo): es la web empaquetada para probar en tablet. Su icono y nombre instalados son **“B-Chess Tablet”** para no confundirla con la APK real.
+
+> **En una frase:** en Android de verdad → **APK real** · en PC → **`.EXE` completo** · probar sin instalar → **web / web-tablet (demo)**. Todos comparten protocolo P2P, PGN, historial y ELO.
+
+---
+
+## 📱 Modo Tablet
+
+B-Chess se adapta automáticamente al tamaño de pantalla:
+
+| Orientación | Disposición |
+|-------------|-------------|
+| **Vertical** | Tablero ocupa el ancho, relojes arriba/abajo |
+| **Horizontal** | Tablero a la izquierda, relojes y historial a la derecha (como Desktop/Chess.com) |
+| **Modo tablet** | En **Ajustes → Modos de vista → Modo tablet**: fuerza layout horizontal incluso en móviles grandes |
+
+Los relojes se disponen **al costado del tablero** (uno encima del otro) en modo horizontal, evitando que se corten en dispositivos ancho.
+
+---
+
+## 📱 Avatar de perfil
+
+- **Galería o Cámara:** Elige foto desde la galería o toma una foto con la cámara (frontal o trasera).
+- **Silueta profesional:** Si no tienes foto, el avatar muestra un icono de persona (❝ persona ❞) en lugar de una letra.
+- **Avatares incluidos:** 16 avatares de siluetas profesionales minimalistas (piezas de ajedrez) para elegir sin necesidad de internet.
 
 ---
 
