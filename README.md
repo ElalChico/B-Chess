@@ -3,7 +3,7 @@
 **Juega al ajedrez entre dos móviles sin servidores, sin cuentas, sin registro.**
 Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distancia · Stockfish local
 
-[![Descargar B-Chess APK](https://img.shields.io/github/v/release/ElalChico/B-Chess?label=Descargar%20APK&color=0078D4&logo=github&style=for-the-badge)](https://github.com/ElalChico/B-Chess/releases/latest)
+[![Descargar B-Chess (ESTABLE)](https://img.shields.io/badge/Descargar-ESTABLE_%28recomendada%29-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.119/B-Chess-1.0.119.apk)
 [![B-Chess Desktop](https://img.shields.io/badge/Desktop-Windows-2ea043?style=for-the-badge&logo=github)](https://github.com/ElalChico/B-Chess-Desktop)
 [![B-Chess Web](https://img.shields.io/badge/Web-Navegador-blue?style=for-the-badge&logo=google-chrome)](https://elalchico.github.io/B-Chess-Desktop/)
 
@@ -11,34 +11,54 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 ---
 
-## 📦 Descargas
+## Descargas
 
-### Android
+> **?No sabes cu?l elegir? Descarga la versi?n ESTABLE (recomendada).** Es la opci?n m?s segura para la mayor?a.
 
-| Tipo | QR | Enlace directo | Release page |
-|------|-----|----------------|--------------|
-| **?? Estable (probada)** | v1.0.119 | [?? B-Chess-v1.0.119.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.119/B-Chess-1.0.119.apk) | [v1.0.119](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.119) |
-| **?? Nueva (actual)** | v1.0.120 | [?? B-Chess-v1.0.120.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.120/B-Chess-1.0.120.apk) | [v1.0.120](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.120) |
-| **?? ?ltima (alias)** | ? | [?? B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) | [?ltima release](https://github.com/ElalChico/B-Chess/releases/latest) |
+### Android (APK)
 
-**?? Leyenda:**
-- ?? **Estabilidad:** v1.0.119 es la versi?n estable (probada). v1.0.120 es la nueva publicada.
-- **Alias estable:** `B-Chess-latest.apk` nunca cambia: en cada release se actualiza autom?ticamente.
+| Opci?n | ?Cu?l elegir? | Descargar |
+|---|---|---|
+| **? ESTABLE (recomendada) ? v1.0.119** | **Para casi todo el mundo.** Ya fue probada y tiene menor riesgo de fallos. Si dudas, elige esta. | [![Descargar estable v1.0.119](https://img.shields.io/badge/Descargar-ESTABLE_v1.0.119-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.119/B-Chess-1.0.119.apk) |
+| **?? NUEVA ? v1.0.120** | Solo si quieres **lo ?ltimo** (Home nuevo, perfil/conexiones actualizados). Puede traer alg?n fallo nuevo. | [![Descargar nueva v1.0.120](https://img.shields.io/badge/Descargar-NUEVA_v1.0.120-f39c12?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.120/B-Chess-1.0.120.apk) |
+
+**Gu?a r?pida**
+- **Quiero instalar y que funcione bien** ? **ESTABLE v1.0.119** (recomendada).
+- **Quiero probar lo m?s nuevo** ? **NUEVA v1.0.120**.
+- **Ya tengo B-Chess instalada** ? la app te avisar? sola cuando haya actualizaci?n. Tambi?n puedes instalar la nueva encima (no pierdes partidas/perfil/ajustes).
+
+<details>
+<summary>M?s opciones (avanzado)</summary>
+
+- [?? ?ltima publicada (alias fijo: B-Chess-latest.apk)](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) ? nombre fijo; suele ser la m?s reciente, **no siempre la m?s probada**.
+- [P?gina release estable v1.0.119](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.119)
+- [P?gina release nueva v1.0.120](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.120)
+- [Todas las releases](https://github.com/ElalChico/B-Chess/releases)
+
+</details>
 
 ### Windows (Desktop)
 
-| Tipo | QR | Enlace directo | Release page |
-|------|-----|----------------|--------------|
-| **🖥️ Instalador** | — | [⬇️ B-Chess-Desktop-Setup.exe](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) | [Última release](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
+| Opci?n | ?Cu?l elegir? | Descargar |
+|---|---|---|
+| **🖥️ Windows (instalador EXE)** | Para PC con Windows. Versi?n completa de escritorio. | [![Descargar Windows](https://img.shields.io/badge/Descargar-Windows_.EXE-2ea043?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) |
 
-### Web (PWA)
+<details>
+<summary>M?s opciones (Desktop)</summary>
 
-| Tipo | QR | Enlace |
-|------|-----|--------|
-| **🌐 Navegador** | — | [Abrir B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) |
-| **📲 Tablet (demo de escritorio)** | — | [Abrir en tablet e instalar](https://elalchico.github.io/B-Chess-Desktop/) · Repo: [B-Chess-Desktop](https://github.com/ElalChico/B-Chess-Desktop) |
+- [?ltima release de Desktop](https://github.com/ElalChico/B-Chess-Desktop/releases/latest)
+- [Repositorio B-Chess-Desktop](https://github.com/ElalChico/B-Chess-Desktop)
 
-**💡 Compatibilidad:** Android, Desktop y Web usan el **mismo protocolo P2P** y motor Stockfish. Puedes jugar entre cualquier combinación: Android ↔ PC, Android ↔ Web, PC ↔ Web.
+</details>
+
+### Web (PWA / demo, sin instalar)
+
+| Opci?n | ?Cu?l elegir? | Abrir |
+|---|---|---|
+| **?? Web (navegador)** | Para probar sin instalar en PC o m?vil. | [![Abrir Web](https://img.shields.io/badge/Abrir-Web-1f6feb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://elalchico.github.io/B-Chess-Desktop/) |
+| **?? Web para tablet (demo)** | Tablet, pantalla completa. **No es la APK real** (sin Bluetooth nativo). | [![Abrir demo Tablet](https://img.shields.io/badge/Abrir-Demo_Tablet-6f42c1?style=for-the-badge&logo=android&logoColor=white)](https://elalchico.github.io/B-Chess-Desktop/) |
+
+**Compatibilidad:** Android, Desktop y Web usan el **mismo protocolo P2P** y motor Stockfish. Puedes jugar entre cualquier combinaci?n: Android ? PC, Android ? Web, PC ? Web.
 
 ---
 
