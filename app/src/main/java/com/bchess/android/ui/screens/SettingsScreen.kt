@@ -178,7 +178,7 @@ fun SettingsScreen(
         // ============ TABLERO ============
         Section(t("TABLERO", "BOARD"))
         SectionBody {
-            // Vista previa en vivo, a todo el ancho
+            // Vista previa en vivo: limitada para no ocupar toda la pantalla en tablet
             val previewSnapshot = remember { ChessEngine().startingPosition() }
             Column(
                 Modifier.fillMaxWidth().padding(top = 2.dp),
@@ -190,7 +190,10 @@ fun SettingsScreen(
                     perspective = ChessColor.WHITE,
                     selection = BoardSelection(null),
                     onSquareTap = { },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    modifier = Modifier
+                        .widthIn(max = 340.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(1f),
                     theme = prefs.boardTheme,
                     pieceSet = prefs.pieceSet,
                     showMoveIndicators = false,

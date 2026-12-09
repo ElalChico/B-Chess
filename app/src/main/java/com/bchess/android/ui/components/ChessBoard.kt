@@ -424,14 +424,16 @@ private fun BoardSquare(
             .background(base)
             // Toque simple: tocar pieza -> tocar casilla.
             // El arrastre lo gestiona el pointerInput del Layout padre.
-            // En tableros de vista previa se desactiva para no capturar gestos.
-            // Sin ripple (indication = null): la respuesta es inmediata y el
-            // tablero no se repinta con la onda en tablets lentas.
-            .clickable(
-                enabled = interactionEnabled,
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() }
-            ) { onSquareTap(index) },
+            // En tableros de vista previa se desactiva para no capturar gestos
+            // ni bloquear el scroll de la pantalla.
+            .then(
+                if (interactionEnabled) {
+                    Modifier.clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) { onSquareTap(index) }
+                } else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
         val ctx = LocalContext.current
