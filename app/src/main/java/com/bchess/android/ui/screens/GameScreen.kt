@@ -59,6 +59,7 @@ private val Red = Color(0xFFFF6B6B)
 fun GameScreen(
     ui: UiGameState,
     isFullscreen: Boolean,
+    tabletMode: Boolean = false,
     boardTheme: com.bchess.android.data.BoardTheme = com.bchess.android.data.BoardTheme.LICHESS,
     pieceSet: com.bchess.android.data.PieceSet = com.bchess.android.data.PieceSet.DEFAULT,
     moveIndicators: Boolean = true,
@@ -370,11 +371,15 @@ fun GameScreen(
         modifier = Modifier.fillMaxSize().background(Bg)
     ) {
         val landscape = maxWidth > maxHeight
-        if (landscape) {
+        // Modo lateral (desktop-style): horizontal siempre, o tablet forzada.
+        val sideLayout = landscape || tabletMode
+        var showHistoryPanel by remember { mutableStateOf(true) }
+        if (sideLayout) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 8.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Tablero a la izquierda: ocupa todo el alto disponible.
                 boardArea(Modifier.weight(0.62f).fillMaxHeight())
                 Column(
                     modifier = Modifier
@@ -384,8 +389,42 @@ fun GameScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     topStatus()
+                    // Relojes al costado (uno encima del otro), nunca arriba/abajo del tablero.
                     opponentBar()
                     localBar()
+                    // Historial de jugadas: se abre o se oculta.
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showHistoryPanel = !showHistoryPanel },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Historial",
+                            color = Text1, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            if (showHistoryPanel) "Ocultar" else "Abrir",
+                            color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (showHistoryPanel) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Card, RoundedCornerShape(10.dp))
+                                .border(1.dp, Line, RoundedCornerShape(10.dp))
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (ui.history.isEmpty()) {
+                                Text("Sin jugadas todavía", color = Muted, fontSize = 11.sp)
+                            } else {
+                                ui.history.forEachIndexed { index, san ->
+                                    Text("${index + 1}. $san", color = Text1, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
                     infoControls()
                 }
             }
@@ -393,7 +432,8 @@ fun GameScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = padH, vertical = 8.dp)
+                    // Vertical: el tablero toca los bordes izquierdo y derecho.
+                    .padding(horizontal = 2.dp, vertical = 8.dp)
             ) {
                 topStatus()
                 Spacer(Modifier.height(6.dp))

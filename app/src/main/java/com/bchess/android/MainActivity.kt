@@ -710,7 +710,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Screen.GAME -> GameScreen(
-                    ui = ui, isFullscreen = fullscreen, boardTheme = prefs.boardTheme,
+                    ui = ui, isFullscreen = fullscreen, tabletMode = prefs.isTabletMode, boardTheme = prefs.boardTheme,
                     pieceSet = prefs.pieceSet,
                     moveIndicators = prefs.moveIndicators,
                     showCoordinates = prefs.showCoordinates,

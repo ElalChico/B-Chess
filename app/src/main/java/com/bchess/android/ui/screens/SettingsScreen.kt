@@ -100,6 +100,7 @@ fun SettingsScreen(
 
     // ---- Copia de seguridad (perfil + historial + ajustes) ----
     var backupStatus by remember { mutableStateOf("") }
+    var showMigration by remember { mutableStateOf(false) }
     val exportBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -481,6 +482,16 @@ fun SettingsScreen(
             ) { prefs.setPrivacy(prefs.privacy.copy(sharePgn = it)) }
         }
 
+        // ============ MODOS DE VISTA ============
+        Section(t("MODOS DE VISTA", "VIEW MODES"))
+        SectionBody {
+            ToggleRow(
+                t("Modo tablet (pantalla dividida)", "Tablet mode (split screen)"),
+                t("Tablero a la izquierda y relojes/historial a la derecha, también en vertical", "Board on the left, clocks/history on the right, even in portrait"),
+                prefs.isTabletMode
+            ) { prefs.setTabletMode(it) }
+        }
+
         // ============ CONEXIÓN BLUETOOTH ============
         Section(t("CONEXIÓN BLUETOOTH", "BLUETOOTH CONNECTION"))
         SectionBody {
@@ -566,6 +577,11 @@ fun SettingsScreen(
                 subtitle = t("Restaura tus datos después de reinstalar la app", "Restore your data after reinstalling the app"),
                 onClick = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
             )
+            ActionRow(
+                title = t("Migrar datos entre dos móviles (QR)", "Migrate data between phones (QR)"),
+                subtitle = t("Escanea el QR del móvil viejo y transfiere el historial pesado por Wi-Fi local", "Scan the old phone's QR and transfer heavy history over local Wi-Fi"),
+                onClick = { showMigration = true }
+            )
             if (backupStatus.isNotBlank()) {
                 Text(backupStatus, color = Green, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -601,6 +617,10 @@ fun SettingsScreen(
             Spacer(Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (showMigration) {
+        DataMigrationDialog(prefs = prefs, onClose = { showMigration = false })
     }
 }
 

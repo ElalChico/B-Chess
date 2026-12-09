@@ -103,14 +103,24 @@ import com.bchess.android.ui.components.SaveGameDialog
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val PracticeBg = Color(0xFF0B0D10)
-private val PracticeCard = Color(0xFF151A20)
-private val PracticeLine = Color(0xFF2A3038)
-private val PracticeText = Color(0xFFEEF1F5)
-private val PracticeMuted = Color(0xFF8B96A5)
-private val PracticeGold = Color(0xFFC9B15A)
-private val PracticeGreen = Color(0xFF3DDC97)
-private val PracticeRed = Color(0xFFFF7777)
+// ---- Paleta: tema Desktop fusionado, redondez Lichess (8dp), sin neon/brillos ----
+private val PracticeBg = Color(0xFF000000)      // negro puro
+private val PracticeCard = Color(0xFF0A0A0B)    // panel principal
+private val PracticeCard2 = Color(0xFF101012)   // tarjetas secundarias
+private val PracticeLine = Color(0xFF1D1E21)    // líneas/dividers
+private val PracticeLine2 = Color(0xFF2B2C31)   // líneas más suaves
+private val PracticeText = Color(0xFFE6E6E6)    // texto principal
+private val PracticeMuted = Color(0xFF9AA0AB)   // texto secundario
+private val PracticeGold = Color(0xFFCFA64F)    // CTA dorado (exacto Desktop)
+private val PracticeGoldInk = Color(0xFF17130A)  // texto sobre dorado
+private val PracticeGreen = Color(0xFF2FD36F)   // verde funcional
+private val PracticeGreenBg = Color(0xFF0F1D17) // fondo verde tarjetas
+private val PracticeGreenSoft = Color(0xFF6FAE8F)// verde soft
+private val PracticeRed = Color(0xFFE0705F)     // rojo sutil (no neon)
+private val PracticeRedBg = Color(0xFF1A0E0C)   // fondo rojo claro
+// Redondez tipo Lichess (---ui-roundness:8px)
+private val PracticeShape = RoundedCornerShape(8.dp)
+private val PracticePill = RoundedCornerShape(999.dp)
 
 /** Victorias necesarias en el nivel actual para subir de nivel automáticamente. */
 private const val PROGRESSIVE_WINS_NEEDED = 6
@@ -164,7 +174,7 @@ fun PracticeScreen(
     // `engineRequestPending`: hay una petición de jugada al motor en vuelo
     //   (evita lanzar dos corrutinas a la vez, que corromperían el motor).
     // `engineMovePending`: el motor tiene una jugada pendiente que no se ha
-    //   podido aplicar (p. ej. se pausó mientras pensaba). Al reanudar se pide.
+    //   podido aplicar (p. ej. se pausó mientras pensó). Al reanudar se pide.
     var engineRequestPending by remember { mutableStateOf(false) }
     var engineMovePending by remember { mutableStateOf(false) }
     // Token de partida: si se reinicia el juego mientras el motor piensa, la
@@ -748,7 +758,8 @@ fun PracticeScreen(
         )
     } else {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().background(PracticeBg).padding(10.dp)
+            // Vertical: el tablero toca los bordes izquierdo/derecho.
+            modifier = Modifier.fillMaxSize().background(PracticeBg).padding(horizontal = 2.dp, vertical = 10.dp)
         ) {
             val landscape = maxWidth > maxHeight
             val myColor = playerColor ?: ChessColor.WHITE
@@ -1057,9 +1068,12 @@ private fun PracticeSetup(
     pieceSet: PieceSet
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().background(PracticeBg).verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PracticeBg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Solo el título, sin botón "Volver" (el botón Home ya está en la pantalla)
         Text("Configuración de Stockfish", color = PracticeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -1317,23 +1331,32 @@ private fun PracticeClockCard(
         }
     }
 
+    // Cuenta atrás estilo Chess.com: verde > 20 s · ámbar ≤ 20 s · rojo ≤ 10 s.
+    // Se deriva del reloj REAL (ClockManager), sin un segundo temporizador.
+    val isCritical = isLowTime || (timeMs in 1..10_000L)
+    val isWarn = !isCritical && timeMs in 1..20_000L
+
     val bgColor = when {
-        isLowTime -> Color(0xFF2A1A1A)
-        active -> Color(0xFF1A1F28)
+        isCritical -> PracticeRedBg
+        isWarn -> Color(0xFF241A0C)
+        active -> PracticeGreenBg
         else -> PracticeCard
     }
     val borderColor = when {
-        isLowTime -> PracticeRed
+        isCritical -> PracticeRed
+        isWarn -> PracticeGold
         active -> PracticeGreen
         else -> PracticeLine
     }
     val nameColor = when {
-        isLowTime -> PracticeRed
-        active -> PracticeGreen
+        isCritical -> PracticeRed
+        isWarn -> PracticeGold
+        active -> PracticeGreenSoft
         else -> PracticeText
     }
     val timeColor = when {
-        isLowTime -> PracticeRed
+        isCritical -> PracticeRed
+        isWarn -> PracticeGold
         active -> PracticeGreen
         else -> PracticeText
     }
@@ -1478,19 +1501,19 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
     val levelName = strengthLevelName(strengthPercent)
     val bandIndex = strengthBandIndex(strengthPercent)
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
-            .border(1.dp, PracticeLine, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().background(PracticeCard, PracticeShape)
+            .border(1.dp, PracticeLine, PracticeShape).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Fuerza del motor", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Fuerza del motor", color = PracticeText, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 0.3.sp)
                 Text(
                     "$levelName · ${strengthBandRange(strengthPercent)}",
                     color = PracticeMuted, fontSize = 10.sp
                 )
             }
-            Text("$strengthPercent%", color = PracticeGold, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            Text("$strengthPercent%", color = PracticeGold, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
         }
         Slider(
             value = strengthPercent.toFloat(),
@@ -1512,8 +1535,8 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
+                        .height(4.dp)
+                        .clip(PracticePill)
                         .background(
                             if (index <= bandIndex) PracticeGold.copy(alpha = 0.85f) else PracticeLine
                         )
@@ -1530,13 +1553,13 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
 @Composable
 private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled: Boolean) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
-            .border(1.dp, PracticeLine, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().background(PracticeCard, PracticeShape)
+            .border(1.dp, PracticeLine, PracticeShape).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Velocidad de respuesta", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Velocidad de respuesta", color = PracticeText, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 0.3.sp)
                 Text(AiSpeed.descriptionEs(selected), color = PracticeMuted, fontSize = 10.sp)
             }
             Text(AiSpeed.labelEs(selected), color = PracticeGold, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
@@ -1547,15 +1570,15 @@ private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled:
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selectedChip) Color(0xFF26200F) else Color(0xFF1A1E24))
+                        .clip(PracticePill)
+                        .background(if (selectedChip) PracticeGold.copy(alpha = 0.14f) else PracticeCard2)
                         .border(
                             1.dp,
                             if (selectedChip) PracticeGold else PracticeLine,
-                            RoundedCornerShape(10.dp)
+                            PracticePill
                         )
                         .clickable(enabled = enabled) { onSelect(id) }
-                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

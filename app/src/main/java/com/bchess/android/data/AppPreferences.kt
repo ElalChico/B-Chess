@@ -399,6 +399,13 @@ class AppPreferences(context: Context) {
     fun setMoveIndicators(v: Boolean) { _moveIndicators = v; p.edit().putBoolean("move_ind", v).apply() }
     fun setShowCoordinates(v: Boolean) { _showCoordinates = v; p.edit().putBoolean("show_coordinates", v).apply() }
     fun setPremoveEnabled(v: Boolean) { _premoveEnabled = v; p.edit().putBoolean("premove_enabled", v).apply() }
+
+    // ==== Modo tablet/horizontal ====
+    private var _isTabletMode by mutableStateOf(p.getBoolean("tablet_mode", false))
+    val isTabletMode: Boolean get() = _isTabletMode
+    fun setTabletMode(v: Boolean) { _isTabletMode = v; p.edit().putBoolean("tablet_mode", v).apply() }
+
+    /** Color del resaltado del último movimiento (default: Amarillo). */
     fun setLastMoveColor(v: LastMoveColor) { _lastMoveColor = v; p.edit().putString("last_move_color", v.id).apply() }
 
     /** Guarda la velocidad de respuesta; valores desconocidos caen en NORMAL. */

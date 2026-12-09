@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -149,6 +151,41 @@ private fun encodeProfilePhoto(cropped: Bitmap): String {
     return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
 }
 
+/** Avatares propios incluidos en la app (galería interna, sin internet). */
+private val BUILT_IN_AVATARS = listOf(
+    "🐱", "🐶", "🦊", "🐼", "🦁", "🐸", "🐙", "🦄",
+    "🐯", "🐨", "🐷", "🐵", "🐺", "🐻", "🦉", "🐢"
+)
+
+/**
+ * Dibuja un avatar de animal sobre un fondo oscuro circular y lo devuelve
+ * como Bitmap. Se usa el mismo pipeline de foto (base64) que la cámara o la
+ * galería, así el rival lo ve igual sin cambiar el protocolo.
+ */
+private fun emojiAvatarBitmap(emoji: String): Bitmap {
+    val size = 384
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF101012.toInt()
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f, bg)
+    val ring = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF2B2C31.toInt()
+        style = android.graphics.Paint.Style.STROKE
+        strokeWidth = 10f
+    }
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f - 5f, ring)
+    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 250f
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    val metrics = text.fontMetrics
+    val y = size / 2f - (metrics.ascent + metrics.descent) / 2f
+    canvas.drawText(emoji, size / 2f, y, text)
+    return bmp
+}
+
 // Enum para las pestañas del perfil (fuera del @Composable)
 enum class ProfileTab { HISTORY, TOURNAMENTS, ANALYSIS }
 
@@ -217,6 +254,45 @@ fun LobbyScreen(
                 photoError = "No se pudo abrir la imagen"
             }
         }
+    }
+    // Selector de archivos explícito (documentos, descargas, nube…).
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        photoError = null
+        if (uri != null) {
+            try {
+                pendingCrop = decodeOrientedImage(context.contentResolver, uri)
+                    ?.let { downscale(it, 2048) }
+                if (pendingCrop == null && photoError == null) photoError = "No se pudo abrir el archivo"
+            } catch (e: Exception) {
+                pendingCrop = null
+                photoError = "No se pudo abrir el archivo"
+            }
+        }
+    }
+    // Cámara: se abre la app de cámara del sistema y el usuario elige
+    // frontal o trasera allí. La foto se guarda en caché vía FileProvider.
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        photoError = null
+        if (ok) {
+            cameraUri?.let { uri ->
+                try {
+                    pendingCrop = decodeOrientedImage(context.contentResolver, uri)
+                        ?.let { downscale(it, 2048) }
+                    if (pendingCrop == null) photoError = "No se pudo abrir la foto"
+                } catch (e: Exception) {
+                    pendingCrop = null
+                    photoError = "No se pudo abrir la foto"
+                }
+            }
+        }
+    }
+    fun newCameraUri(): Uri? = try {
+        val dir = File(context.cacheDir, "profile").apply { mkdirs() }
+        val file = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    } catch (_: Exception) {
+        null
     }
     val clipboard = LocalClipboardManager.current
     // Export launcher genérico: recibe la lista de partidas a exportar
@@ -465,30 +541,88 @@ fun LobbyScreen(
             ProfileAvatar(photoBase64, localName.ifBlank { "T" })
             Spacer(Modifier.width(14.dp))
             Column {
-                Button(
-                    onClick = { picker.launch("image/*") },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27342F), contentColor = Color(0xFFB8D0C2)),
-                    shape = RoundedCornerShape(12.dp),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-                ) {
-                    Text(
-                        when {
-                            profileSetupRequired && photoBase64.isBlank() -> "Agregar foto"
-                            profileSetupRequired -> "Cambiar foto"
-                            else -> "Cambiar foto"
+                // Tres formas de elegir foto: galería, archivos o cámara.
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = { picker.launch("image/*") },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27342F), contentColor = Color(0xFFB8D0C2)),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                    ) {
+                        Text(
+                            when {
+                                profileSetupRequired && photoBase64.isBlank() -> "Agregar foto"
+                                else -> "Galería"
+                            },
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Button(
+                        onClick = { filePicker.launch(arrayOf("image/*")) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27342F), contentColor = Color(0xFFB8D0C2)),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                    ) {
+                        Text("Archivos", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val uri = newCameraUri()
+                            if (uri != null) {
+                                cameraUri = uri
+                                takePhoto.launch(uri)
+                            } else {
+                                photoError = "No se pudo abrir la cámara"
+                            }
                         },
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
-                    )
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27342F), contentColor = Color(0xFFB8D0C2)),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                    ) {
+                        Text("Cámara", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    if (profileSetupRequired) "Elige una foto para completar tu perfil."
+                    if (profileSetupRequired) "Elige una foto o un avatar para completar tu perfil."
                     else "Pellizca para acercar · arrastra para posicionar",
                     color = Muted,
                     fontSize = 11.sp
                 )
                 photoError?.let { Text(it, color = Color(0xFFFF9B9B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        // Galería interna de avatares (animales), sin internet.
+        Spacer(Modifier.height(6.dp))
+        Text("AVATARES", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BUILT_IN_AVATARS.forEach { emoji ->
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF101012))
+                        .border(1.dp, Line2, CircleShape)
+                        .clickable {
+                            val b64 = encodeProfilePhoto(emojiAvatarBitmap(emoji))
+                            if (b64.isBlank()) {
+                                photoError = "No se pudo crear el avatar"
+                            } else {
+                                onPhotoCropped(b64)
+                                photoError = null
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(emoji, fontSize = 22.sp)
+                }
             }
         }
 

@@ -18,11 +18,17 @@ apunta siempre al binario de la última versión (no hay que cambiarlo al public
 una nueva); el enlace **release** abre la página de la release con todos los
 archivos.
 
-| Plataforma | Descarga directa (archivo) | Release (página) |
-|------------|----------------------------|------------------|
-| **Android (APK universal 4 ABIs)** | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) · [v1.0.116](https://github.com/ElalChico/B-Chess/releases/download/v1.0.116/B-Chess-1.0.116.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Todas](https://github.com/ElalChico/B-Chess/releases) |
+| Canal | Descarga directa (archivo) | Release (página) |
+|-------|----------------------------|------------------|
+| **Android · versión estable** | [![ESTABLE](https://img.shields.io/badge/ESTABLE-v1.0.116-2ea043?style=flat-square&logo=github)](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.116) · [⬇️ APK v1.0.116](https://github.com/ElalChico/B-Chess/releases/download/v1.0.116/B-Chess-1.0.116.apk) | [Release estable](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.116) |
+| **Android · versión nueva** | [![NUEVA](https://img.shields.io/badge/NUEVA-v1.0.117-e53935?style=flat-square&logo=github)](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.117) · [⬇️ APK v1.0.117](https://github.com/ElalChico/B-Chess/releases/download/v1.0.117/B-Chess-1.0.117.apk) | [Release nueva](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.117) |
+| **Android · alias estable** | [⬇️ B-Chess-latest.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk) | [Última release](https://github.com/ElalChico/B-Chess/releases/latest) · [Todas](https://github.com/ElalChico/B-Chess/releases) |
 | **Windows (Desktop nativo + PWA)** | [⬇️ B-Chess-Desktop-Setup.exe](https://github.com/ElalChico/B-Chess-Desktop/releases/latest/download/B-Chess-Desktop-Setup.exe) | [Última release](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
 | **Web (PWA en navegador)** | [Abrir B-Chess Web](https://elalchico.github.io/B-Chess-Desktop/) | — |
+
+> 🟩 **Cuadro verde = versión estable** (v1.0.116): la release ya probada, no se toca.
+> 🟥 **Cuadro rojo = versión nueva** (v1.0.117): la recién publicada. Ambas siguen disponibles para siempre.
+
 
 > 🔗 **`B-Chess-latest.apk` es un alias estable:** el CI lo publica en cada
 > release junto al APK con versión. Por eso ese enlace **no se rompe nunca**,

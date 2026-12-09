@@ -3,6 +3,9 @@
     <!-- Descarga de actualizaciones: cache privado de la app (se borra solo) -->
     <cache-path name="updates" path="updates/" />
 
+    <!-- Fotos de perfil tomadas con la cámara (cache temporal) -->
+    <cache-path name="profile" path="profile/" />
+
     <!-- Compatibilidad con descargas de versiones anteriores -->
     <files-path name="downloads" path="Download/" />
     <external-files-path name="downloads" path="Download/" />
