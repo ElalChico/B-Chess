@@ -152,9 +152,10 @@ fun GameScreen(
             // En modo tablet/horizontal: priorizar ancho, limitar por altura disponible
             // En modo vertical: usar el espacio disponible sin forzar zoom
             val boardSize = when {
-                // Margen en todos los bordes: el tablero nunca toca arriba/abajo.
-                tabletMode -> minOf(maxWidth * 0.98f, maxHeight * 0.92f)
-                maxWidth > maxHeight -> minOf(maxWidth * 0.98f, maxHeight * 0.92f)
+                // Pantalla completa: el tablero toca los bordes (arriba/abajo
+                // en horizontal, izquierda/derecha en vertical).
+                isFullscreen -> minOf(maxWidth, maxHeight)
+                maxWidth > maxHeight -> minOf(maxWidth * 0.99f, maxHeight * 0.99f)
                 else -> minOf(maxWidth, maxHeight)
             }
             ChessBoard(
@@ -384,7 +385,6 @@ fun GameScreen(
         }
     }
 
-    val padH = if (isFullscreen) 8.dp else 10.dp
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize().background(Bg)
     ) {
@@ -392,28 +392,61 @@ fun GameScreen(
         // Modo lateral (desktop-style): horizontal siempre, o tablet forzada.
         val sideLayout = landscape || tabletMode
         var showHistoryPanel by remember { mutableStateOf(true) }
-        if (sideLayout) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Columna izquierda: relojes de ambos jugadores (uno encima del otro).
-                Column(
+        if (sideLayout && isFullscreen) {
+            // Pantalla completa + tablero completo (como Desktop): tablero a
+            // todo el alto tocando arriba/abajo, relojes a la izquierda
+            // (arriba/abajo) y botón de salir arriba a la derecha.
+            Box(modifier = Modifier.fillMaxSize()) {
+                boardArea(Modifier.fillMaxSize())
+                Box(
                     modifier = Modifier
-                        .weight(0.27f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .width(176.dp)
+                ) {
+                    opponentBar()
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .width(176.dp)
+                ) {
+                    localBar()
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                        .size(36.dp)
+                        .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
+                        .border(1.dp, Line2, RoundedCornerShape(2.dp))
+                        .clickable { onToggleFullscreen() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("×", color = Color(0xFFC9D2DE), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        } else if (sideLayout) {
+            // Normal horizontal (como Desktop normal): reloj rival arriba del
+            // tablero, tu reloj abajo, y a la derecha estado/controles/historial.
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Columna central: tablero con los relojes encima/debajo.
+                Column(
+                    modifier = Modifier.weight(0.62f).fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     opponentBar()
+                    boardArea(Modifier.weight(1f).fillMaxWidth())
                     localBar()
                 }
-                // Tablero en el centro de la pantalla, a todo el alto disponible.
-                boardArea(Modifier.weight(0.46f).fillMaxHeight())
                 // Columna derecha: estado, controles e historial.
                 Column(
                     modifier = Modifier
-                        .weight(0.27f)
+                        .weight(0.33f)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -459,19 +492,30 @@ fun GameScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    // Vertical: el tablero toca los bordes izquierdo y derecho.
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    // Vertical: el tablero toca los bordes izquierdo/derecho.
+                    // El resto de elementos lleva su propio margen lateral.
+                    .padding(vertical = if (isFullscreen) 0.dp else 6.dp),
+                verticalArrangement = if (isFullscreen) Arrangement.Top else Arrangement.spacedBy(0.dp)
             ) {
-                topStatus()
-                Spacer(Modifier.height(6.dp))
-                opponentBar()
-                Spacer(Modifier.height(4.dp))
+                Box(Modifier.padding(horizontal = 8.dp)) {
+                    Column {
+                        topStatus()
+                        Spacer(Modifier.height(6.dp))
+                        opponentBar()
+                    }
+                }
+                Spacer(Modifier.height(if (isFullscreen) 2.dp else 4.dp))
                 // El tablero recibe el espacio restante (weight): en pantallas
-                // pequeñas se encoge en vez de desbordar y cortarse.
+                // pequeñas se encoge en vez de desbordar y cortarse. Toca los
+                // bordes laterales de la pantalla.
                 boardArea(Modifier.fillMaxWidth().weight(1f))
-                Spacer(Modifier.height(6.dp))
-                localBar()
-                infoControls()
+                Spacer(Modifier.height(if (isFullscreen) 2.dp else 6.dp))
+                Box(Modifier.padding(horizontal = 8.dp)) {
+                    Column {
+                        localBar()
+                        infoControls()
+                    }
+                }
             }
         }
 

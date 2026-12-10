@@ -502,17 +502,22 @@ class MainActivity : ComponentActivity() {
                     initialTimeMs = 600_000L,
                     initialIncrementMs = 0L,
                     onBack = {
+                        fullscreen = false
                         returnToPracticeFromSettings = false
                         screen = Screen.HOME
                     },
                     onOpenSettings = {
+                        fullscreen = false
                         returnToPracticeFromSettings = true
                         screen = Screen.SETTINGS
                     },
                     onOpenStockfishSettings = {
+                        fullscreen = false
                         returnToPracticeFromSettings = true
                         screen = Screen.SETTINGS
                     },
+                    isFullscreen = fullscreen,
+                    onToggleFullscreen = { fullscreen = !fullscreen },
                     prefs = prefs,
                     sound = vm.sound,
                     onReplay = { record ->
@@ -536,6 +541,7 @@ class MainActivity : ComponentActivity() {
                         screen = Screen.PROFILE
                     },
                     onPractice = {
+                        fullscreen = false
                         if (prefs.profileConfigured) {
                             screen = Screen.PRACTICE
                         } else {
