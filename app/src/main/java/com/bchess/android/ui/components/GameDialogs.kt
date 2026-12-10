@@ -216,9 +216,9 @@ fun GameEndDialog(
         null -> Color(0xFFD29922)  // Gold
     }
     val localResultBgColor = when (localWon) {
-        true -> Color(0xFF1B2E1B)
-        false -> Color(0xFF2E1B1B)
-        null -> Color(0xFF2E2E1B)
+        true -> Color(0xFF101A14)
+        false -> Color(0xFF1A1212)
+        null -> Color(0xFF1A1810)
     }
     val localResultBorderColor = when (localWon) {
         true -> Color(0xFF3DDC97)
@@ -245,11 +245,11 @@ fun GameEndDialog(
             Box(
                 modifier = Modifier
                     // En tablet se limita el ancho; en móvil ocupa todo.
-                    .then(if (isWideEnd) Modifier.widthIn(max = 460.dp) else Modifier)
+                    .then(if (isWideEnd) Modifier.widthIn(max = 380.dp) else Modifier)
                     .fillMaxWidth()
-                    .background(Color(0xFF1C2433), RoundedCornerShape(16.dp))
-                    .border(1.dp, Color(0xFF3A4A5E), RoundedCornerShape(16.dp))
-                    .padding(18.dp),
+                    .background(Color(0xFF151B24), RoundedCornerShape(4.dp))
+                    .border(1.dp, Color(0xFF2C3746), RoundedCornerShape(4.dp))
+                    .padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -257,29 +257,29 @@ fun GameEndDialog(
                         .fillMaxWidth()
                         .heightIn(max = 620.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                 // RESULTADO LOCAL — cabecera tipográfica, sin círculo ni emoji
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(localResultBgColor, RoundedCornerShape(16.dp))
-                        .border(1.dp, localResultBorderColor.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                        .fillMaxWidth(0.92f)
+                        .background(localResultBgColor, RoundedCornerShape(2.dp))
+                        .border(1.dp, localResultBorderColor.copy(alpha = 0.8f), RoundedCornerShape(2.dp))
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
                             text = "RESULTADO",
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 3.sp,
                             color = localResultColor.copy(alpha = 0.7f)
                         )
                         Text(
                             text = localResultLabel,
-                            fontSize = 30.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = localResultColor,
                             textAlign = TextAlign.Center
@@ -288,7 +288,7 @@ fun GameEndDialog(
                         if (resultColorStr != "draw") {
                             Text(
                                 text = "${if (resultColorStr == "white") "Blancas" else "Negras"} ganan: $winnerDisplayName",
-                                fontSize = 14.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color(0xFFE8EAF0),
                                 textAlign = TextAlign.Center
@@ -296,7 +296,7 @@ fun GameEndDialog(
                         } else {
                             Text(
                                 text = "Ambos jugadores empataron",
-                                fontSize = 14.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = Color(0xFF8B96A5),
                                 textAlign = TextAlign.Center
@@ -392,17 +392,17 @@ fun GameEndDialog(
                     onClick = onBackToRoom
                 )
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Button(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(0.7f).height(38.dp),
+                    shape = RoundedCornerShape(2.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF161A23), contentColor = Color(0xFFEEF1F5))
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Cerrar", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3DDC97))
+                        Text("CERRAR", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color(0xFF3DDC97))
                         Spacer(Modifier.width(4.dp))
-                        Text("→", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3DDC97))
+                        Text("→", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3DDC97))
                     }
                 }
                 }
@@ -416,29 +416,30 @@ private fun EndGameOption(title: String, subtitle: String, enabled: Boolean, hig
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (enabled) Color(0xFF1B222C) else Color(0xFF12141A), RoundedCornerShape(16.dp))
-            .border(1.dp, if (highlight) Color(0xFFC9B15A) else Color(0xFF2A3440), RoundedCornerShape(16.dp))
+            .background(if (enabled) Color(0xFF1B222C) else Color(0xFF12141A), RoundedCornerShape(2.dp))
+            .border(1.dp, if (highlight) Color(0xFFC9B15A) else Color(0xFF2A3440), RoundedCornerShape(2.dp))
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                title,
-                fontSize = 15.sp,
+                title.uppercase(),
+                fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.6.sp,
                 color = if (enabled) Color(0xFFEEF1F5) else Color(0xFF6B6244)
             )
-            Text(subtitle, fontSize = 12.sp, color = Color(0xFF8B96A5))
+            Text(subtitle, fontSize = 10.sp, color = Color(0xFF8B96A5), maxLines = 1)
         }
         Box(
             modifier = Modifier
-                .size(24.dp)
-                .background(if (highlight) Color(0xFF2E3A26) else Color(0xFF1E2A36), CircleShape)
-                .border(1.dp, if (highlight) Color(0xFFC9B15A) else Color(0xFF2A3440), CircleShape),
+                .size(18.dp)
+                .background(if (highlight) Color(0xFF2E3A26) else Color(0xFF1E2A36), RoundedCornerShape(2.dp))
+                .border(1.dp, if (highlight) Color(0xFFC9B15A) else Color(0xFF2A3440), RoundedCornerShape(2.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Text("→", color = if (highlight) Color(0xFFC9B15A) else Color(0xFF8B96A5), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            Text("→", color = if (highlight) Color(0xFFC9B15A) else Color(0xFF8B96A5), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
         }
     }
 }
