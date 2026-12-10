@@ -956,11 +956,13 @@ class MainActivity : ComponentActivity() {
             )
             }
 
-            // La barra inferior solo se oculta en pantalla completa.
-            // En pantallas normales (incluida Stockfish/Practica) debe seguir visible.
+            // La barra inferior se oculta en pantalla completa y, en horizontal,
+            // durante partida/practica (para que el tablero y los relojes tengan
+            // todo el espacio). En el resto de pantallas se mantiene para poder
+            // navegar (p. ej. abrir Ajustes).
             val isLandscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
-            // (visibilidad de barra controlada por fullscreen)
-            if (!fullscreen && screen != Screen.CONNECT && screen != Screen.ROOM) {
+            val hideForLandscapeGame = isLandscape && (screen == Screen.GAME || screen == Screen.PRACTICE)
+            if (!fullscreen && !hideForLandscapeGame && screen != Screen.CONNECT && screen != Screen.ROOM) {
                 BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {

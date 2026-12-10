@@ -152,9 +152,10 @@ fun GameScreen(
             // En modo tablet/horizontal: priorizar ancho, limitar por altura disponible
             // En modo vertical: usar el espacio disponible sin forzar zoom
             val boardSize = when {
-                tabletMode -> minOf(maxWidth, maxHeight * 0.95f) // Margen para relojes
-                maxWidth > maxHeight -> minOf(maxWidth, maxHeight) // Horizontal
-                else -> minOf(maxWidth, maxHeight) // Vertical
+                // Margen en todos los bordes: el tablero nunca toca arriba/abajo.
+                tabletMode -> minOf(maxWidth * 0.98f, maxHeight * 0.92f)
+                maxWidth > maxHeight -> minOf(maxWidth * 0.98f, maxHeight * 0.92f)
+                else -> minOf(maxWidth, maxHeight)
             }
             ChessBoard(
                 snapshot = shownBoard,
@@ -195,8 +196,8 @@ fun GameScreen(
             if (broadcastLive) {
                 Box(
                     modifier = Modifier
-                        .background(Color(0xFF12241B), RoundedCornerShape(6.dp))
-                        .border(1.dp, Color(0xFF1E3B2B), RoundedCornerShape(6.dp))
+                        .background(Color(0xFF12241B), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color(0xFF1E3B2B), RoundedCornerShape(2.dp))
                         .padding(horizontal = 7.dp, vertical = 3.dp)
                 ) {
                     Text(
@@ -211,8 +212,8 @@ fun GameScreen(
             if (ui.premoves.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .background(Color(0xFF1A1F2E), RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFF3A4460), RoundedCornerShape(8.dp))
+                        .background(Color(0xFF1A1F2E), RoundedCornerShape(2.dp))
+                        .border(1.dp, Color(0xFF3A4460), RoundedCornerShape(2.dp))
                         .padding(horizontal = 8.dp, vertical = 5.dp)
                 ) {
                     Text(
@@ -226,8 +227,8 @@ fun GameScreen(
             // Botón de modo premove: en este modo puedes encolar premueves incluso en tu turno
             Box(
                 modifier = Modifier
-                    .background(if (ui.premoveMode) Color(0xFF1A2E1F) else Color(0xFF1A1F2E), RoundedCornerShape(8.dp))
-                    .border(1.dp, if (ui.premoveMode) Color(0xFF3DDC97) else Color(0xFF3A4460), RoundedCornerShape(8.dp))
+                    .background(if (ui.premoveMode) Color(0xFF1A2E1F) else Color(0xFF1A1F2E), RoundedCornerShape(2.dp))
+                    .border(1.dp, if (ui.premoveMode) Color(0xFF3DDC97) else Color(0xFF3A4460), RoundedCornerShape(2.dp))
                     .clickable { onTogglePremoveMode() }
                     .padding(horizontal = 8.dp, vertical = 5.dp)
             ) {
@@ -238,16 +239,25 @@ fun GameScreen(
                     fontWeight = FontWeight.Bold
                 )
             }
-            if (!isFullscreen) {
-                Box(
-                    modifier = Modifier
-                        .background(Color(0xFF161C24), RoundedCornerShape(10.dp))
-                        .border(1.dp, Line2, RoundedCornerShape(10.dp))
-                        .clickable { onToggleFullscreen() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text("Pantalla completa", color = Color(0xFFC9D2DE), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
+            // Boton de pantalla completa: SIEMPRE visible (tambien dentro de
+            // pantalla completa) para poder salir, igual que en Desktop.
+            Box(
+                modifier = Modifier
+                    .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
+                    .border(
+                        1.dp,
+                        if (isFullscreen) Gold.copy(alpha = 0.6f) else Line2,
+                        RoundedCornerShape(2.dp)
+                    )
+                    .clickable { onToggleFullscreen() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    if (isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
+                    color = if (isFullscreen) Gold else Color(0xFFC9D2DE),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
             if (ui.gameEnd == null) {
                 Spacer(Modifier.width(6.dp))
@@ -275,7 +285,7 @@ fun GameScreen(
                 Button(
                     onClick = onViewEndResult,
                     modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(2.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF17130A))
                 ) {
                     Text("Ver resultado de la partida", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
@@ -288,7 +298,7 @@ fun GameScreen(
                         OutlinedButton(
                             onClick = onBackToHome,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(2.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Line2)
                         ) {
                             Text("Inicio", color = Text1, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -296,7 +306,7 @@ fun GameScreen(
                         OutlinedButton(
                             onClick = onBackToConnections,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(2.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Line2)
                         ) {
                             Text("Conexiones", color = Text1, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -345,11 +355,13 @@ fun GameScreen(
                 Button(
                     onClick = onAcceptDraw,
                     modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(2.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Color(0xFF0B0D10))
                 ) { Text("Aceptar") }
                 OutlinedButton(
                     onClick = onRejectDraw,
                     modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(2.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Line2)
                 ) { Text("Rechazar", color = Text1) }
             }
@@ -382,7 +394,7 @@ fun GameScreen(
         var showHistoryPanel by remember { mutableStateOf(true) }
         if (sideLayout) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 4.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Columna izquierda: estado y controles de la partida.
@@ -891,25 +903,32 @@ private fun HudClock(ms: Long, active: Boolean, visible: Boolean) {
 
 @Composable
 private fun ActionBtn(label: String, weak: Boolean, modifier: Modifier = Modifier, color: Color = if (weak) Text1 else Gold, enabled: Boolean = true, onClick: () -> Unit) {
+    val accent = if (weak) Color(0xFF3A4654) else Gold
     Box(
         modifier = modifier
             .height(44.dp)
-            .background(
-                if (weak) Color(0xFF161C24) else Color(0xFF3A2F12),
-                RoundedCornerShape(6.dp)
-            )
+            .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
             .border(
                 1.dp,
                 if (weak) Color(0xFF2A3440) else Color(0xFF5A4A1E),
-                RoundedCornerShape(6.dp)
+                RoundedCornerShape(2.dp)
             )
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
+        // Franja superior de acento: boton recto, estilo consola.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(if (enabled) accent else Muted.copy(alpha = 0.35f))
+        )
         Text(
-            label,
-            fontSize = 12.sp,
+            label.uppercase(),
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
             color = if (enabled) color else Muted,
             maxLines = 1
         )
@@ -925,7 +944,7 @@ private fun OverflowMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val buttonSize = if (compact) 30.dp else 34.dp
-    val corner = if (compact) 9.dp else 10.dp
+    val corner = 2.dp
     Box {
         Box(
             modifier = Modifier
