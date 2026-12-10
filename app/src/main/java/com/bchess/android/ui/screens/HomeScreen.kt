@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.Icon
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,7 +99,14 @@ fun HomeScreen(
                 .padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
+
+            // Logo de la app arriba
+            Image(
+                painter = painterResource(com.bchess.android.R.drawable.chessx_mark),
+                contentDescription = "Logo de B-Chess",
+                modifier = Modifier.size(56.dp)
+            )
 
             Text(
                 text = "B-CHESS",
@@ -105,7 +114,8 @@ fun HomeScreen(
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Serif,
-                letterSpacing = 3.sp
+                letterSpacing = 3.sp,
+                modifier = Modifier.padding(top = 10.dp)
             )
             Text(
                 text = "AJEDREZ CLASICO",
@@ -187,13 +197,20 @@ fun HomeScreen(
             ) {
                 HomeActionButton(
                     label = "STOCKFISH",
-                    icon = { Icon(Icons.Outlined.SportsEsports, null, tint = Accent, modifier = Modifier.size(20.dp)) },
+                    icon = {
+                        Image(
+                            painter = painterResource(com.bchess.android.R.drawable.stockfish_fish),
+                            contentDescription = "Stockfish",
+                            modifier = Modifier.fillMaxSize().padding(6.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    },
                     modifier = Modifier.weight(1f),
                     onClick = onPractice
                 )
                 HomeActionButton(
                     label = "CONEXION",
-                    icon = { Icon(Icons.Outlined.Link, null, tint = Accent, modifier = Modifier.size(20.dp)) },
+                    icon = { Icon(Icons.Outlined.Hub, null, tint = Accent, modifier = Modifier.size(22.dp)) },
                     modifier = Modifier.weight(1f),
                     onClick = onOpenConexiones
                 )

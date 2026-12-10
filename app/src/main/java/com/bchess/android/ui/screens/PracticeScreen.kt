@@ -857,16 +857,6 @@ fun PracticeScreen(
                             moveIndicators = moveIndicators,
                             premoves = premoves
                         )
-                        PracticeClockCard(
-                            name = playerName.ifBlank { "Tú" },
-                            side = myColor,
-                            timeMs = myTime,
-                            unlimited = unlimited,
-                            active = sideToMove == myColor,
-                            isLowTime = myIsLowTime,
-                            isStockfish = false,
-                            photoBase64 = prefs.profilePhotoBase64
-                        )
                     }
                     // Columna derecha: historial de jugadas de la partida.
                     Column(
