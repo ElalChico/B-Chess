@@ -274,7 +274,11 @@ fun ChessBoard(
                                     change.consume()
                                     break
                                 }
-                                if (change.isConsumed) break // gesto interrumpido por otro
+                                // NO comprobar isConsumed aquí. El clickable de
+                                // la casilla y awaitTouchSlopOrCancellation consumen
+                                // los movimientos; si rompemos al ver consumido,
+                                // el gesto se cancela antes del soltar y la pieza
+                                // vuelve a su casilla. Solo resta ver el `up`.
                                 // Si la pieza arrastrada desaparece del tablero (por
                                 // ejemplo, Stockfish la captura) se cancela el gesto y
                                 // se limpia el estado para no dejar la casilla de origen

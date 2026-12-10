@@ -945,6 +945,12 @@ private fun HudAvatar(photoBase64: String?, name: String, tint: Color) {
 
 @Composable
 private fun LowTimeBlink(isLow: Boolean): Float {
+    // Cuando el reloj NO está bajo no creamos ninguna animación infinita:
+    // antes el `rememberInfiniteTransition` corría SIEMPRE (aunque el
+    // resultado fuera 1f) y disparaba recomposición perpetua cada frame,
+    // haciendo la app ultra lenta y los botones lentos. Solo animar si hace
+    // falta (reloj < 30 s y tu turno).
+    if (!isLow) return 1f
     val infiniteTransition = rememberInfiniteTransition(label = "ClockBlink")
     val blink by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -952,7 +958,7 @@ private fun LowTimeBlink(isLow: Boolean): Float {
         animationSpec = infiniteRepeatable(tween(700, easing = EaseInOut)),
         label = "ClockBlinkAlpha"
     )
-    return if (isLow) 0.35f + 0.65f * (1f - blink) else 1f
+    return 0.35f + 0.65f * (1f - blink)
 }
 
 @Composable

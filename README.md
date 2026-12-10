@@ -13,18 +13,18 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 ## Descargas
 
-| **? ESTABLE (recomendada) ? v1.0.130** | **Para casi todo el mundo.** Ya fue probada y tiene menor riesgo de fallos. Si dudas, elige esta. | [![Descargar estable v1.0.130](https://img.shields.io/badge/Descargar-ESTABLE_v1.0.130-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.130/B-Chess-1.0.130.apk) |
+| **? ESTABLE (recomendada) ? v1.0.131** | **Para casi todo el mundo.** Ya fue probada y tiene menor riesgo de fallos. Si dudas, elige esta. | [![Descargar estable v1.0.131](https://img.shields.io/badge/Descargar-ESTABLE_v1.0.131-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.131/B-Chess-1.0.130.apk) |
 
 ### Android (APK)
 
 | Opci?n | ?Cu?l elegir? | Descargar |
 |---|---|---|
-| **? ESTABLE (recomendada) ? v1.0.130** | **Para casi todo el mundo.** Ya fue probada y tiene menor riesgo de fallos. Si dudas, elige esta. | [![Descargar estable v1.0.130](https://img.shields.io/badge/Descargar-ESTABLE_v1.0.130-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.130/B-Chess-1.0.130.apk) |
-| **?? NUEVA ? v1.0.131** | Solo si quieres **lo ?ltimo** (relojes a la izquierda y barra inferior fija salvo en tablero). Puede traer alg?n fallo nuevo. | [![Descargar nueva v1.0.131](https://img.shields.io/badge/Descargar-NUEVA_v1.0.131-f39c12?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.131/B-Chess-1.0.131.apk) |
+| **? ESTABLE (recomendada) ? v1.0.131** | **Para casi todo el mundo.** Ya fue probada y tiene menor riesgo de fallos. Si dudas, elige esta. | [![Descargar estable v1.0.131](https://img.shields.io/badge/Descargar-ESTABLE_v1.0.131-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.131/B-Chess-1.0.130.apk) |
+| **?? NUEVA ? v1.0.132** | Solo si quieres **lo ?ltimo** (relojes a la izquierda y barra inferior fija salvo en tablero). Puede traer alg?n fallo nuevo. | [![Descargar nueva v1.0.132](https://img.shields.io/badge/Descargar-NUEVA_v1.0.132-f39c12?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.132/B-Chess-1.0.132.apk) |
 
 **Gu?a r?pida**
 - **Quiero instalar y que funcione bien** ? **ESTABLE v1.0.130** (recomendada).
-- **Quiero probar lo m?s nuevo** ? **NUEVA v1.0.131**.
+- **Quiero probar lo m?s nuevo** ? **NUEVA v1.0.132**.
 - **Ya tengo B-Chess instalada** ? la app te avisar? sola cuando haya actualizaci?n. Tambi?n puedes instalar la nueva encima (no pierdes partidas/perfil/ajustes).
 
 <details>
