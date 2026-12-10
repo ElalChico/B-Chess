@@ -956,11 +956,11 @@ class MainActivity : ComponentActivity() {
             )
             }
 
-            // Durante partida/práctica se oculta la barra inferior para dar
-            // espacio completo al tablero (los controles están en la pantalla).
+            // La barra inferior solo se oculta en pantalla completa.
+            // En pantallas normales (incluida Stockfish/Practica) debe seguir visible.
             val isLandscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
-            val isGameScreen = screen == Screen.GAME || screen == Screen.PRACTICE
-            if (!isGameScreen && screen != Screen.CONNECT && screen != Screen.ROOM) {
+            // (visibilidad de barra controlada por fullscreen)
+            if (!fullscreen && screen != Screen.CONNECT && screen != Screen.ROOM) {
                 BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {
