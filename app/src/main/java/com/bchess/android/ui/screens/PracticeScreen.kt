@@ -796,6 +796,26 @@ fun PracticeScreen(
                             },
                             premoveCount = premoves.size
                         )
+                        PracticeClockCard(
+                            name = "Stockfish",
+                            side = oppColor,
+                            timeMs = oppTime,
+                            unlimited = unlimited,
+                            active = sideToMove == oppColor,
+                            isLowTime = oppIsLowTime,
+                            isStockfish = true,
+                            photoBase64 = null
+                        )
+                        PracticeClockCard(
+                            name = playerName.ifBlank { "Tú" },
+                            side = myColor,
+                            timeMs = myTime,
+                            unlimited = unlimited,
+                            active = sideToMove == myColor,
+                            isLowTime = myIsLowTime,
+                            isStockfish = false,
+                            photoBase64 = prefs.profilePhotoBase64
+                        )
                         PracticeControlRow(
                             paused = paused,
                             gameOver = gameEnd != null,
@@ -824,16 +844,6 @@ fun PracticeScreen(
                         Modifier.weight(0.46f).fillMaxHeight(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        PracticeClockCard(
-                            name = "Stockfish",
-                            side = oppColor,
-                            timeMs = oppTime,
-                            unlimited = unlimited,
-                            active = sideToMove == oppColor,
-                            isLowTime = oppIsLowTime,
-                            isStockfish = true,
-                            photoBase64 = null
-                        )
                         PracticeBoard(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             snapshot = snapshot,

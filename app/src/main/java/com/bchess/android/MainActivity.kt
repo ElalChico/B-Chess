@@ -956,13 +956,11 @@ class MainActivity : ComponentActivity() {
             )
             }
 
-            // La barra inferior se oculta en pantalla completa y, en horizontal,
-            // durante partida/practica (para que el tablero y los relojes tengan
-            // todo el espacio). En el resto de pantallas se mantiene para poder
-            // navegar (p. ej. abrir Ajustes).
-            val isLandscape = LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
-            val hideForLandscapeGame = isLandscape && (screen == Screen.GAME || screen == Screen.PRACTICE)
-            if (!fullscreen && !hideForLandscapeGame && screen != Screen.CONNECT && screen != Screen.ROOM) {
+            // La barra inferior se oculta SOLO en el tablero (partida/práctica)
+            // y en pantalla completa. En el resto de pantallas se mantiene para
+            // poder navegar (p. ej. abrir Ajustes).
+            val isBoardScreen = screen == Screen.GAME || screen == Screen.PRACTICE
+            if (!fullscreen && !isBoardScreen && screen != Screen.CONNECT && screen != Screen.ROOM) {
                 BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {

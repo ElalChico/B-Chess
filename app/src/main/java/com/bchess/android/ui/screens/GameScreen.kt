@@ -397,7 +397,20 @@ fun GameScreen(
                 modifier = Modifier.fillMaxSize().padding(horizontal = padH, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Columna izquierda: estado y controles de la partida.
+                // Columna izquierda: relojes de ambos jugadores (uno encima del otro).
+                Column(
+                    modifier = Modifier
+                        .weight(0.27f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    opponentBar()
+                    localBar()
+                }
+                // Tablero en el centro de la pantalla, a todo el alto disponible.
+                boardArea(Modifier.weight(0.46f).fillMaxHeight())
+                // Columna derecha: estado, controles e historial.
                 Column(
                     modifier = Modifier
                         .weight(0.27f)
@@ -407,20 +420,6 @@ fun GameScreen(
                 ) {
                     topStatus()
                     infoControls()
-                }
-                // Tablero en el centro de la pantalla, a todo el alto disponible.
-                boardArea(Modifier.weight(0.46f).fillMaxHeight())
-                // Columna derecha: relojes de ambos jugadores e historial.
-                Column(
-                    modifier = Modifier
-                        .weight(0.27f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Relojes al costado (uno encima del otro), nunca arriba/abajo del tablero.
-                    opponentBar()
-                    localBar()
                     // Historial de jugadas: se abre o se oculta.
                     Row(
                         Modifier.fillMaxWidth().clickable { showHistoryPanel = !showHistoryPanel },

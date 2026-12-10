@@ -68,10 +68,10 @@ private val RedKing = Color(0xFFFF6B6B)
 
 /**
  * Fracción de casilla que se "levanta" el fantasma de la pieza arrastrada por
- * encima del dedo. Con esto la pieza queda visible mientras el usuario arrastra
- * (antes tapaba el propio dedo) sin alejarla demasiado de la casilla real.
+ * encima del dedo. 0 = la pieza sigue EXACTAMENTE al dedo: la casilla destino
+ * es la que queda debajo de la pieza, sin saltos ni desplazamientos raros.
  */
-private const val DRAG_LIFT_FRACTION = 0.3f
+private const val DRAG_LIFT_FRACTION = 0f
 
 /** Cache de IDs de drawables para los conjuntos ps_*: getIdentifier es muy caro
  *  y se ejecuta en cada recomposición de cada casilla (jank/"glitch" en pantalla). */
