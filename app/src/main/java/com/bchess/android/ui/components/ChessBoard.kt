@@ -262,10 +262,14 @@ fun ChessBoard(
                                     (ghostCenter.x / cell).toInt().coerceIn(0, 7),
                                     perspective
                                 )
-                                // changedToUp() no existe como miembro en esta versión
-                                // de Compose: se comprueba con pressed/previousPressed
-                                // (y ANTES de consumir, por si otra casilla ya lo hizo).
-                                if (!change.pressed && change.previousPressed) {
+                                // Soltar el dedo. Se comprueba SIEMPRE y antes
+                                // de mirar si el evento está consumido: si un
+                                // nodo hijo (el clickable de la casilla) consume
+                                // el evento, el bucle se rompía antes y la pieza
+                                // volvía a su casilla de origen en vez de caer
+                                // en la destino.
+                                val upNow = !change.pressed && change.previousPressed
+                                if (upNow) {
                                     finishSquare = dragTargetSquare.value
                                     change.consume()
                                     break

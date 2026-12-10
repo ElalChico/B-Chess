@@ -468,7 +468,12 @@ class MainActivity : ComponentActivity() {
         val onlineGameActive = ui.lobby.gameStarted && ui.gameEnd == null
         // La partida contra Stockfish sobrevive al paseo por Ajustes: se mantiene
         // montada debajo (oculta) y se desmonta al salir de Ajustes/Práctica.
-        val keepPractice = screen == Screen.PRACTICE || screen == Screen.SETTINGS
+        // Mantiene la partida contra Stockfish montada al pasar por Ajustes.
+        // OJO: solo cuando hay partida REAL detrás. Si se activara siempre en
+        // Ajustes, la capa que consume toques se come los gestos y el scroll
+        // de Ajustes se queda congelado al llegar al fondo.
+        val keepPractice = screen == Screen.PRACTICE ||
+            (screen == Screen.SETTINGS && practiceInProgress)
         // El boton global solo aparece si hay partida y no estamos ya en su
         // pantalla (en GAME o en PRACTICE no aporta nada). Para la practica
         // además hace falta que siga montada: si se ha cerrado, ya no hay
@@ -976,7 +981,10 @@ class MainActivity : ComponentActivity() {
             // y en pantalla completa. En el resto de pantallas se mantiene para
             // poder navegar (p. ej. abrir Ajustes).
             val isBoardScreen = screen == Screen.GAME || screen == Screen.PRACTICE
-            if (!fullscreen && !isBoardScreen && screen != Screen.CONNECT && screen != Screen.ROOM) {
+            // La barra de herramientas SOLO se oculta en el tablero (partida/
+            // práctica) y en pantalla completa. En todas las demás pestañas
+            // (Inicio, Conexiones, Sala, Perfil, Ajustes...) siempre visible.
+            if (!fullscreen && !isBoardScreen) {
                 BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {

@@ -39,11 +39,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings as FilledSettings
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SkipNext
@@ -73,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.graphics.BitmapFactory
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.bchess.android.core.ChessEngine
 import com.bchess.android.core.Color as ChessColor
@@ -104,9 +100,7 @@ import com.bchess.android.data.strengthLevelName
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.ChessBoard
 import com.bchess.android.ui.components.GameEndDialog
-import com.bchess.android.ui.components.RailItem
 import com.bchess.android.ui.components.SaveGameDialog
-import com.bchess.android.ui.components.SideRail
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -783,11 +777,16 @@ fun PracticeScreen(
         )
     } else {
         BoxWithConstraints(
-            // Sin relleno en pantalla completa (el tablero toca los bordes);
-            // en modo normal el tablero vertical toca izquierda/derecha y el
-            // resto de elementos lleva su propio margen lateral.
+            // Sin relleno lateral (tablero vertical toca bordes) y sin relleno
+            // vertical en horizontal/pantalla completa (el tablero toca
+            // arriba y abajo); en vertical normal se conserva un respiro.
             modifier = Modifier.fillMaxSize().background(PracticeBg)
-                .padding(horizontal = 0.dp, vertical = if (isFullscreen) 0.dp else 8.dp)
+                .padding(
+                    horizontal = 0.dp,
+                    vertical = if (isFullscreen ||
+                        LocalConfiguration.current.screenWidthDp > LocalConfiguration.current.screenHeightDp
+                    ) 0.dp else 8.dp
+                )
         ) {
             val landscape = maxWidth > maxHeight
             val myColor = playerColor ?: ChessColor.WHITE
@@ -868,86 +867,107 @@ fun PracticeScreen(
                     }
                 }
             } else if (landscape) {
-                // Normal horizontal fiel a Desktop: rail izquierdo de 60dp
-                // (oculto con ancho <=760dp como en Desktop), columna central
-                // cuyo ancho sale de la altura (relojes alineados con el
-                // tablero, como .game-main) y panel derecho fijo de 300dp.
-                // En Práctica el rail usa acciones seguras que no desmontan la
-                // partida: Inicio/Ajustes abren la configuración de la práctica
-                // o los Ajustes conservando la partida detrás.
+                // Normal horizontal: relojes a la IZQUIERDA (arriba/abajo,
+                // compactos como en pantalla completa), tablero a todo el alto
+                // tocando los bordes superior e inferior, e historial +
+                // botones a la derecha. Sin rail en el tablero para dar sitio
+                // a los relojes; el panel se estrecha por debajo de 960dp y
+                // desaparece por debajo de 580dp (niveles de Desktop).
                 val screenW = maxWidth
+                val clockW = when {
+                    screenW >= 960.dp -> 190.dp
+                    screenW >= 760.dp -> 170.dp
+                    else -> 160.dp
+                }
                 val panelW = when {
-                    screenW >= 760.dp -> 300.dp
-                    screenW >= 580.dp -> 220.dp
-                    screenW >= 480.dp -> 168.dp
+                    screenW >= 960.dp -> 270.dp
+                    screenW >= 760.dp -> 220.dp
+                    screenW >= 580.dp -> 180.dp
                     else -> 0.dp
                 }
                 Row(
-                    Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (screenW >= 760.dp) {
-                        SideRail(
-                            items = listOf(
-                                RailItem(Icons.Filled.Home, "Inicio") { forceSetup = true },
-                                RailItem(Icons.Filled.PlayArrow, "Partida", active = true) {},
-                                RailItem(Icons.Filled.Fullscreen, "Pantalla completa") { onToggleFullscreen() },
-                                RailItem(Icons.Filled.FilledSettings, "Ajustes", spacerBefore = true) { onOpenSettings() }
-                            )
+                    // Relojes a la izquierda: Stockfish arriba, tú abajo.
+                    Column(
+                        Modifier
+                            .width(clockW)
+                            .fillMaxHeight()
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PracticeClockCard(
+                            name = "Stockfish",
+                            side = oppColor,
+                            timeMs = oppTime,
+                            unlimited = unlimited,
+                            active = sideToMove == oppColor,
+                            isLowTime = oppIsLowTime,
+                            isStockfish = true,
+                            photoBase64 = null,
+                            compact = true
+                        )
+                        Spacer(Modifier.weight(1f))
+                        PracticeClockCard(
+                            name = playerName.ifBlank { "Tú" },
+                            side = myColor,
+                            timeMs = myTime,
+                            unlimited = unlimited,
+                            active = sideToMove == myColor,
+                            isLowTime = myIsLowTime,
+                            isStockfish = false,
+                            photoBase64 = prefs.profilePhotoBase64,
+                            compact = true
                         )
                     }
-                    BoxWithConstraints(
+                    // Tablero central a todo el alto (toca arriba y abajo).
+                    PracticeBoard(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val availH = maxHeight - 140.dp
-                        val boardSize = minOf(maxWidth, if (availH < 0.dp) 0.dp else availH)
-                        Column(
-                            Modifier.width(boardSize),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            PracticeClockCard(
-                                name = "Stockfish",
-                                side = oppColor,
-                                timeMs = oppTime,
-                                unlimited = unlimited,
-                                active = sideToMove == oppColor,
-                                isLowTime = oppIsLowTime,
-                                isStockfish = true,
-                                photoBase64 = null
-                            )
-                            PracticeBoard(
-                                modifier = Modifier.width(boardSize).height(boardSize),
-                                snapshot = snapshot,
-                                selection = selection,
-                                onSquareTap = ::onSquareTap,
-                                onClearSelection = ::clearSelection,
-                                boardTheme = boardTheme,
-                                pieceSet = pieceSet,
-                                showCoordinates = showCoordinates,
-                                playerColor = playerColor,
-                                moveIndicators = moveIndicators,
-                                premoves = premoves
-                            )
-                            PracticeClockCard(
-                                name = playerName.ifBlank { "Tú" },
-                                side = myColor,
-                                timeMs = myTime,
-                                unlimited = unlimited,
-                                active = sideToMove == myColor,
-                                isLowTime = myIsLowTime,
-                                isStockfish = false,
-                                photoBase64 = prefs.profilePhotoBase64
-                            )
-                        }
-                    }
+                        snapshot = snapshot,
+                        selection = selection,
+                        onSquareTap = ::onSquareTap,
+                        onClearSelection = ::clearSelection,
+                        boardTheme = boardTheme,
+                        pieceSet = pieceSet,
+                        showCoordinates = showCoordinates,
+                        playerColor = playerColor,
+                        moveIndicators = moveIndicators,
+                        premoves = premoves
+                    )
                     // Columna derecha: cabecera, controles, pantalla completa,
                     // estado e historial de jugadas (panel fijo como Desktop).
                     if (panelW > 0.dp) {
                     Column(
-                        Modifier.width(panelW).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        Modifier.width(panelW).fillMaxHeight().verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        // Volver a la configuración de la práctica: en el
+                        // tablero no hay barra de herramientas, así que este
+                        // botón la sustituye y al volver ya se ve la barra
+                        // inferior (Home, Perfil, Conexiones...).
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
+                                .border(
+                                    1.dp,
+                                    Color(0xFF00CA02).copy(alpha = 0.55f),
+                                    RoundedCornerShape(2.dp)
+                                )
+                                .clickable { forceSetup = true }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "CONFIGURACIÓN DE PARTIDA",
+                                color = Color(0xFF00CA02),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.6.sp
+                            )
+                        }
                         PracticeHeader(
                             enabled = !thinking,
                             premoveEnabled = gameStarted && !paused && gameEnd == null,
@@ -1035,6 +1055,11 @@ fun PracticeScreen(
                                 photoBase64 = prefs.profilePhotoBase64
                             )
                         }
+                        // Volver a la configuración de la práctica (sustituye
+                        // a la barra de herramientas, que está oculta aquí).
+                        Box(Modifier.padding(horizontal = 8.dp)) {
+                            PracticeBackToSetupButton { forceSetup = true }
+                        }
                     }
                     Box(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                         PracticeExitFullscreenButton { onToggleFullscreen() }
@@ -1099,6 +1124,7 @@ fun PracticeScreen(
                                 photoBase64 = prefs.profilePhotoBase64
                             )
                             PracticeFullscreenButton(isFullscreen = false) { onToggleFullscreen() }
+                            PracticeBackToSetupButton { forceSetup = true }
                             PracticeControlRow(
                                 paused = paused,
                                 gameOver = gameEnd != null,
@@ -1525,6 +1551,28 @@ private fun PracticeFullscreenButton(isFullscreen: Boolean, onClick: () -> Unit)
             color = if (isFullscreen) PracticeGold else Color(0xFFC9D2DE),
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+/** Botón "Configuración de partida": vuelve al setup de la práctica. */
+@Composable
+private fun PracticeBackToSetupButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
+            .border(1.dp, Color(0xFF00CA02).copy(alpha = 0.55f), RoundedCornerShape(2.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = "CONFIGURACIÓN DE PARTIDA",
+            color = Color(0xFF00CA02),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
         )
     }
 }

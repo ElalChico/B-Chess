@@ -24,11 +24,6 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Cast
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,8 +37,6 @@ import com.bchess.android.data.formatClock
 import com.bchess.android.ui.UiGameState
 import com.bchess.android.ui.components.ChessBoard
 import com.bchess.android.ui.components.BoardSelection
-import com.bchess.android.ui.components.RailItem
-import com.bchess.android.ui.components.SideRail
 import com.bchess.android.ui.components.GameEndDialog
 import com.bchess.android.ui.components.PromotionPieceDialog
 import com.bchess.android.ui.components.TournamentEndDialog
@@ -233,6 +226,23 @@ fun GameScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+            // Volver a la configuración de la partida (Sala): en el tablero no
+            // hay barra de herramientas, así que este botón la sustye y además
+            // devuelve la barra inferior al navegar (Home, Perfil, Conexiones...).
+            Box(
+                modifier = Modifier
+                    .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
+                    .border(1.dp, Color(0xFF00CA02).copy(alpha = 0.55f), RoundedCornerShape(2.dp))
+                    .clickable { onBackToRoom() }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = "CONFIGURACIÓN",
+                    color = Color(0xFF00CA02),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
             // Botón de modo premove: en este modo puedes encolar premueves incluso en tu turno
             Box(
@@ -437,56 +447,51 @@ fun GameScreen(
                 }
             }
         } else if (sideLayout) {
-            // Normal horizontal fiel a Desktop: rail izquierdo de 60dp
-            // (Desktop lo oculta en partida con ancho <=760px), columna central
-            // cuyo ancho sale de la altura (relojes alineados con el tablero,
-            // como .game-main) y panel derecho fijo de 300dp (.game-panel).
+            // Normal horizontal: relojes a la IZQUIERDA (arriba/abajo, como el
+            // modo completo de Desktop), tablero a todo el alto tocando los
+            // bordes superior e inferior, e historial + botones a la derecha.
+            // Sin rail lateral en el tablero para dar sitio a los relojes (en
+            // Desktop el rail se oculta en pantalla completa + tablero
+            // completo). El panel derecho se estrecha en pantallas pequeñas y
+            // desaparece por debajo de 580dp (como los niveles de Desktop).
             val screenW = maxWidth
+            val clockW = when {
+                screenW >= 960.dp -> 190.dp
+                screenW >= 760.dp -> 170.dp
+                else -> 160.dp
+            }
             val panelW = when {
-                screenW >= 760.dp -> 300.dp
-                screenW >= 580.dp -> 220.dp
-                screenW >= 480.dp -> 168.dp
+                screenW >= 960.dp -> 270.dp
+                screenW >= 760.dp -> 220.dp
+                screenW >= 580.dp -> 180.dp
                 else -> 0.dp
             }
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (screenW >= 760.dp) {
-                    SideRail(
-                        items = listOf(
-                            RailItem(Icons.Filled.Home, "Inicio") { onBackToHome() },
-                            RailItem(Icons.Filled.PlayArrow, "Partida", active = true) {},
-                            RailItem(Icons.Filled.Link, "Conexiones") { onBackToConnections() },
-                            RailItem(Icons.Filled.Person, "Perfil") { onOpenProfile() },
-                            RailItem(Icons.Filled.Settings, "Ajustes", spacerBefore = true) { onOpenSettings() }
-                        )
-                    )
-                }
-                // Columna central: ancho derivado de la altura disponible menos
-                // las barras (2x98dp + huecos), igual que .game-main en Desktop.
-                BoxWithConstraints(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    contentAlignment = Alignment.Center
+                // Relojes a la izquierda: rival arriba, tú abajo.
+                Column(
+                    modifier = Modifier
+                        .width(clockW)
+                        .fillMaxHeight()
+                        .padding(horizontal = 4.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val availH = maxHeight - 208.dp
-                    val boardSize = minOf(maxWidth, if (availH < 0.dp) 0.dp else availH)
-                    Column(
-                        modifier = Modifier.width(boardSize),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        opponentBar()
-                        boardArea(Modifier.width(boardSize).height(boardSize))
-                        localBar()
-                    }
+                    opponentBar()
+                    Spacer(Modifier.weight(1f))
+                    localBar()
                 }
+                // Tablero central a todo el alto (toca arriba y abajo).
+                boardArea(Modifier.weight(1f).fillMaxHeight())
                 // Columna derecha: estado, controles e historial (panel fijo).
                 if (panelW > 0.dp) {
                 Column(
                     modifier = Modifier
                         .width(panelW)
                         .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     topStatus()
