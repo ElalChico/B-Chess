@@ -939,8 +939,8 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 88.dp)
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 10.dp)
             )
 
             }
