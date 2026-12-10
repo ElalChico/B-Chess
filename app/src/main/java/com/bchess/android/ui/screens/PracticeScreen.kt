@@ -824,7 +824,8 @@ fun PracticeScreen(
                             active = sideToMove == oppColor,
                             isLowTime = oppIsLowTime,
                             isStockfish = true,
-                            photoBase64 = null
+                            photoBase64 = null,
+                            compact = true
                         )
                     }
                     Box(
@@ -841,7 +842,8 @@ fun PracticeScreen(
                             active = sideToMove == myColor,
                             isLowTime = myIsLowTime,
                             isStockfish = false,
-                            photoBase64 = prefs.profilePhotoBase64
+                            photoBase64 = prefs.profilePhotoBase64,
+                            compact = true
                         )
                     }
                     Box(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
@@ -1515,7 +1517,8 @@ private fun PracticeClockCard(
     isLowTime: Boolean,
     isStockfish: Boolean,
     photoBase64: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val sideLabel = if (side == ChessColor.WHITE) "BLANCAS" else "NEGRAS"
     val avatarBitmap = remember(photoBase64, isStockfish) {
@@ -1557,6 +1560,86 @@ private fun PracticeClockCard(
         isWarn -> PracticeGold
         active -> PracticeGreen
         else -> PracticeText
+    }
+
+    if (compact) {
+        // Compacta (pantalla completa): avatar+nombre arriba y reloj grande
+        // debajo, para que el nombre no se corte en tarjetas estrechas.
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(bgColor, RoundedCornerShape(12.dp))
+                .border(1.5.dp, borderColor, RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(if (isStockfish) PracticeGold.copy(alpha = 0.12f) else Color(0xFF15251D))
+                        .border(
+                            1.5.dp,
+                            if (isStockfish) PracticeGold.copy(alpha = 0.6f) else borderColor.copy(alpha = 0.7f),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isStockfish) {
+                        Image(
+                            painter = painterResource(com.bchess.android.R.drawable.stockfish_fish),
+                            contentDescription = "Stockfish",
+                            modifier = Modifier.size(28.dp).clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else if (avatarBitmap != null) {
+                        Image(
+                            painter = BitmapPainter(avatarBitmap),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            text = (name.firstOrNull() ?: 'T').uppercaseChar().toString(),
+                            color = nameColor,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        name,
+                        color = nameColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        sideLabel,
+                        color = PracticeMuted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp
+                    )
+                }
+            }
+            Text(
+                text = if (unlimited) "∞" else formatClock(timeMs),
+                color = timeColor,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        return
     }
 
     Row(
