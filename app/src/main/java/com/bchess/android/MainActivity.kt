@@ -121,6 +121,16 @@ private val NavLine = Color(0xFF252E39)
  * - Solo ocupa su propia superficie: los toques que caen fuera del boton
  *   siguen llegando a la pantalla de debajo, porque no intercepta eventos.
  */
+/**
+ * Boton global "Volver a la partida" estilo rail de Desktop.
+ *
+ * En Desktop no hay tarjeta flotante: la vuelta a la partida es el boton
+ * "Partida" del rail lateral, en verde (#00ca02) con punto de partida en
+ * curso. Aqui, fuera de la pantalla de tablero, se muestra como chip
+ * rectangular plano (sin sombra ni redondeo grande) con el mismo verde,
+ * punto en vivo y texto en mayusculas, para distinguirse del resto de
+ * botones de la app.
+ */
 @Composable
 private fun BackToGameButton(
     visible: Boolean,
@@ -133,58 +143,49 @@ private fun BackToGameButton(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(animationSpec = tween(durationMillis = 220)) +
-            slideInVertically(animationSpec = tween(durationMillis = 220)) { fullHeight ->
-                -fullHeight / 3
-            },
-        exit = fadeOut(animationSpec = tween(durationMillis = 160)) +
-            slideOutVertically(animationSpec = tween(durationMillis = 160)) { fullHeight ->
-                -fullHeight / 3
-            }
+        enter = fadeIn(animationSpec = tween(durationMillis = 180)),
+        exit = fadeOut(animationSpec = tween(durationMillis = 140))
     ) {
-        Card(
+        Row(
             modifier = Modifier
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .shadow(elevation = 10.dp, shape = RoundedCornerShape(14.dp))
-                .clickable(onClick = onClick),
-            colors = CardDefaults.cardColors(
-                containerColor = Color(0xFF151A1F),
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.5.dp, accent)
+                .background(Color(0xFF0C1210), RoundedCornerShape(2.dp))
+                .border(1.dp, accent, RoundedCornerShape(2.dp))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp)
+            // Punto de partida en curso (rail-live-dot de Desktop)
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+                    .border(1.dp, Color(0xFF0C1210), CircleShape)
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(16.dp)
+            )
+            Column {
+                Text(
+                    text = "VOLVER A LA PARTIDA",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = Color.White
                 )
-                Column {
+                if (subtitle.isNotBlank()) {
                     Text(
-                        text = "Volver a la partida",
-                        fontSize = 12.sp,
+                        text = subtitle.uppercase(),
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    Text(
-                        text = subtitle,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.6.sp,
                         color = accent
                     )
                 }
-                Icon(
-                    imageVector = Icons.Filled.ChevronRight,
-                    contentDescription = "Volver a la partida",
-                    tint = accent,
-                    modifier = Modifier.size(18.dp)
-                )
             }
         }
     }
@@ -482,7 +483,7 @@ class MainActivity : ComponentActivity() {
         }
         val backToGameIcon =
             if (onlineGameActive) Icons.Filled.Link else Icons.Filled.SportsEsports
-        val backToGameAccent = if (onlineGameActive) Color(0xFF3DDC97) else Color(0xFF7FA795)
+        val backToGameAccent = Color(0xFF00CA02) // --ok de Desktop (rail "Partida" activo)
 
         Column(Modifier.fillMaxSize().background(Color(0xFF0B0D10))) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -745,6 +746,15 @@ class MainActivity : ComponentActivity() {
                     onOpenBroadcast = { broadcastPanelOpen = true },
                     onBackToHome = { fullscreen = false; screen = Screen.HOME },
                     onBackToConnections = { fullscreen = false; screen = Screen.CONEXIONES },
+                    onOpenProfile = {
+                        fullscreen = false
+                        profileNextScreen = Screen.GAME
+                        screen = Screen.PROFILE
+                    },
+                    onOpenSettings = {
+                        fullscreen = false
+                        screen = Screen.SETTINGS
+                    },
                     onReplayPgn = {
                         // Se reproduce la partida recién terminada aunque el
                         // jugador haya decidido no guardarla en el historial.

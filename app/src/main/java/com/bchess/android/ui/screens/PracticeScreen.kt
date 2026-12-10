@@ -39,6 +39,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings as FilledSettings
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SkipNext
@@ -99,7 +104,9 @@ import com.bchess.android.data.strengthLevelName
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.ChessBoard
 import com.bchess.android.ui.components.GameEndDialog
+import com.bchess.android.ui.components.RailItem
 import com.bchess.android.ui.components.SaveGameDialog
+import com.bchess.android.ui.components.SideRail
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -861,55 +868,84 @@ fun PracticeScreen(
                     }
                 }
             } else if (landscape) {
-                // Normal horizontal (como Desktop normal): reloj rival arriba,
-                // tu reloj abajo y panel de control/historial a la derecha.
+                // Normal horizontal fiel a Desktop: rail izquierdo de 60dp
+                // (oculto con ancho <=760dp como en Desktop), columna central
+                // cuyo ancho sale de la altura (relojes alineados con el
+                // tablero, como .game-main) y panel derecho fijo de 300dp.
+                // En Práctica el rail usa acciones seguras que no desmontan la
+                // partida: Inicio/Ajustes abren la configuración de la práctica
+                // o los Ajustes conservando la partida detrás.
+                val screenW = maxWidth
+                val panelW = when {
+                    screenW >= 760.dp -> 300.dp
+                    screenW >= 580.dp -> 220.dp
+                    screenW >= 480.dp -> 168.dp
+                    else -> 0.dp
+                }
                 Row(
-                    Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 2.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Columna central: tablero con los relojes encima/debajo.
-                    Column(
-                        Modifier.weight(0.62f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PracticeClockCard(
-                            name = "Stockfish",
-                            side = oppColor,
-                            timeMs = oppTime,
-                            unlimited = unlimited,
-                            active = sideToMove == oppColor,
-                            isLowTime = oppIsLowTime,
-                            isStockfish = true,
-                            photoBase64 = null
-                        )
-                        PracticeBoard(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            snapshot = snapshot,
-                            selection = selection,
-                            onSquareTap = ::onSquareTap,
-                            onClearSelection = ::clearSelection,
-                            boardTheme = boardTheme,
-                            pieceSet = pieceSet,
-                            showCoordinates = showCoordinates,
-                            playerColor = playerColor,
-                            moveIndicators = moveIndicators,
-                            premoves = premoves
-                        )
-                        PracticeClockCard(
-                            name = playerName.ifBlank { "Tú" },
-                            side = myColor,
-                            timeMs = myTime,
-                            unlimited = unlimited,
-                            active = sideToMove == myColor,
-                            isLowTime = myIsLowTime,
-                            isStockfish = false,
-                            photoBase64 = prefs.profilePhotoBase64
+                    if (screenW >= 760.dp) {
+                        SideRail(
+                            items = listOf(
+                                RailItem(Icons.Filled.Home, "Inicio") { forceSetup = true },
+                                RailItem(Icons.Filled.PlayArrow, "Partida", active = true) {},
+                                RailItem(Icons.Filled.Fullscreen, "Pantalla completa") { onToggleFullscreen() },
+                                RailItem(Icons.Filled.FilledSettings, "Ajustes", spacerBefore = true) { onOpenSettings() }
+                            )
                         )
                     }
+                    BoxWithConstraints(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val availH = maxHeight - 140.dp
+                        val boardSize = minOf(maxWidth, if (availH < 0.dp) 0.dp else availH)
+                        Column(
+                            Modifier.width(boardSize),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PracticeClockCard(
+                                name = "Stockfish",
+                                side = oppColor,
+                                timeMs = oppTime,
+                                unlimited = unlimited,
+                                active = sideToMove == oppColor,
+                                isLowTime = oppIsLowTime,
+                                isStockfish = true,
+                                photoBase64 = null
+                            )
+                            PracticeBoard(
+                                modifier = Modifier.width(boardSize).height(boardSize),
+                                snapshot = snapshot,
+                                selection = selection,
+                                onSquareTap = ::onSquareTap,
+                                onClearSelection = ::clearSelection,
+                                boardTheme = boardTheme,
+                                pieceSet = pieceSet,
+                                showCoordinates = showCoordinates,
+                                playerColor = playerColor,
+                                moveIndicators = moveIndicators,
+                                premoves = premoves
+                            )
+                            PracticeClockCard(
+                                name = playerName.ifBlank { "Tú" },
+                                side = myColor,
+                                timeMs = myTime,
+                                unlimited = unlimited,
+                                active = sideToMove == myColor,
+                                isLowTime = myIsLowTime,
+                                isStockfish = false,
+                                photoBase64 = prefs.profilePhotoBase64
+                            )
+                        }
+                    }
                     // Columna derecha: cabecera, controles, pantalla completa,
-                    // estado e historial de jugadas.
+                    // estado e historial de jugadas (panel fijo como Desktop).
+                    if (panelW > 0.dp) {
                     Column(
-                        Modifier.weight(0.33f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                        Modifier.width(panelW).fillMaxHeight().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         PracticeHeader(
@@ -951,6 +987,7 @@ fun PracticeScreen(
                             moves = sanHistory,
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
                     }
                 }
             } else if (isFullscreen) {

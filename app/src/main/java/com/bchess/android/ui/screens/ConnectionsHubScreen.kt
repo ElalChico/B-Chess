@@ -295,16 +295,68 @@ private fun ConnectedContent(
         }
     }
 
-    // Acción principal (dorado, estilo botón primario de Desktop)
-    BigAction(
-        icon = if (gameInProgress) Icons.Outlined.EmojiEvents else Icons.Outlined.AddCircle,
-        title = if (gameInProgress) "Volver a la partida" else "Configurar partida",
-        subtitle = if (gameInProgress) "La partida sigue en curso"
-        else if (isHost) "Elige modo y reloj; el rival te espera"
-        else "Espera a que el anfitrión inicie la partida",
-        primary = true,
-        onClick = if (gameInProgress) onBackToGame else onConfigureMatch
-    )
+    // Acción principal: con partida en curso es un botón verde rectangular
+    // estilo rail de Desktop (distinto del dorado de configurar), y sin
+    // partida mantiene la baldosa dorada de configuración.
+    if (gameInProgress) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .background(Color(0xFF0C1A10), RoundedCornerShape(2.dp))
+                .border(1.dp, Color(0xFF00CA02), RoundedCornerShape(2.dp))
+                .clickable(onClick = onBackToGame)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(Color(0xFF00CA02).copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                    .border(1.dp, Color(0xFF00CA02).copy(alpha = 0.5f), RoundedCornerShape(2.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Outlined.EmojiEvents,
+                    contentDescription = null,
+                    tint = Color(0xFF00CA02),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "VOLVER A LA PARTIDA",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp
+                )
+                Text(
+                    "LA PARTIDA SIGUE EN CURSO",
+                    color = Color(0xFF00CA02),
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp
+                )
+            }
+            Icon(
+                Icons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = Color(0xFF00CA02),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    } else {
+        BigAction(
+            icon = Icons.Outlined.AddCircle,
+            title = "Configurar partida",
+            subtitle = if (isHost) "Elige modo y reloj; el rival te espera"
+            else "Espera a que el anfitrión inicie la partida",
+            primary = true,
+            onClick = onConfigureMatch
+        )
+    }
 
     // Finalizar conexión (botón de peligro, estilo Desktop)
     DangerButton(
