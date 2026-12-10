@@ -692,6 +692,11 @@ fun PracticeScreen(
         // que sirve el modo premove). Si el modo premove está desactivado, la
         // selección se permite (para ver destinos legales) pero no se encola.
         if (engine.pieceAt(square)?.color == currentColor) {
+            // Tocar la misma pieza seleccionada la deselecciona.
+            if (selected.from == square) {
+                selection = BoardSelection(null, lastMove = lastMove)
+                return
+            }
             // legalMovesFor (no legalMovesFrom): fuera de nuestro turno el motor
             // solo genera jugadas del bando en turno y la lista vendría vacía,
             // haciendo imposible encolar premoves.
@@ -711,6 +716,16 @@ fun PracticeScreen(
                 // Queda en cola hasta que vuelva a tocarnos; se ejecuta entonces
                 // (y se valida en ese momento, no ahora).
                 executePremoveIfAnyRef?.invoke()
+            } else if (from != null) {
+                // Destino no válido para premove: antes no pasaba NADA y el
+                // tablero parecía bloqueado. Ahora avisa, marca el error un
+                // instante y limpia la selección para poder elegir otra pieza.
+                sound?.play(SoundType.ILLEGAL)
+                selection = BoardSelection(null, lastMove = lastMove, checkKingSquare = selected.checkKingSquare, errorSquare = square)
+                coroutineScope.launch {
+                    kotlinx.coroutines.delay(700)
+                    selection = selection.copy(errorSquare = null)
+                }
             }
             return
         }
