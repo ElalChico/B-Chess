@@ -542,7 +542,15 @@ fun PracticeScreen(
                 when (val out = PremoveExecutor.execute(engine, premoves, currentColor)) {
                     is PremoveExecutor.Outcome.Noop -> Unit
                     is PremoveExecutor.Outcome.Invalid -> {
-                        premoves = emptyList()
+                        // Modo "solo la jugada imposible": se descarta solo este premove
+                        // y se reintenta con el resto de la cola (el turno sigue siendo
+                        // nuestro). Modo clásico: toda la cola se descarta.
+                        if (prefs.premoveCancelPartial) {
+                            premoves = premoves.drop(1)
+                            if (premoves.isNotEmpty()) executePremoveIfAnyRef?.invoke()
+                        } else {
+                            premoves = emptyList()
+                        }
                     }
                     is PremoveExecutor.Outcome.Rejected -> {
                         premoves = emptyList()
@@ -669,7 +677,10 @@ fun PracticeScreen(
                 return
             }
             val from = selected.from
-            if (from != null && square in selected.legalTargets) {
+            // Carrera turno/rival: la selección pudo calcularse durante el turno
+            // rival (patrón de premove) y el rival ya movió; se RECALCULAN los
+            // destinos legales con el estado actual antes de rechazar la jugada.
+            if (from != null && square in engine.legalMovesFrom(from).map { it.to }) {
                 val move = engine.legalMoves().firstOrNull {
                     it.from == from && it.to == square && (it.promotion == null || it.promotion == PieceType.QUEEN)
                 } ?: engine.legalMoves().firstOrNull { it.from == from && it.to == square } ?: run {
@@ -708,12 +719,15 @@ fun PracticeScreen(
                 selection = BoardSelection(null, lastMove = lastMove)
                 return
             }
-            // legalMovesFor (no legalMovesFrom): fuera de nuestro turno el motor
-            // solo genera jugadas del bando en turno y la lista vendría vacía,
-            // haciendo imposible encolar premoves.
+            // premoveMovesFor (patrón, NO legalidad completa de ahora): el destino
+            // debe ser alcanzable por el patrón de la pieza, no legal en la posición
+            // actual (p. ej. pieza clavada que se desclava, doble avance tapado por
+            // pieza que el rival moverá, encimar sobre pieza propia). La legalidad
+            // completa se valida AL EJECUTAR (PremoveExecutor). Con legalMovesFor
+            // el tap recibía ILLEGAL aunque el patrón era correcto.
             selection = BoardSelection(
                 from = square,
-                legalTargets = engine.legalMovesFor(currentColor, square).map { it.to }.distinct(),
+                legalTargets = engine.premoveMovesFor(currentColor, square).map { it.to }.distinct(),
                 lastMove = lastMove
             )
             return

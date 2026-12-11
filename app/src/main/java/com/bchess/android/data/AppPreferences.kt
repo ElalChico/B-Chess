@@ -349,6 +349,15 @@ class AppPreferences(context: Context) {
     private var _premoveEnabled by mutableStateOf(p.getBoolean("premove_enabled", false))
     val premoveEnabled: Boolean get() = _premoveEnabled
 
+    /**
+     * Cancelar SOLO la jugada imposible: si un premove de la cola deja de ser legal al
+     * llegar nuestro turno, se descarta solo ese y se sigue con el resto. false (defecto)
+     * cancela la cola entera en el primer premove inválido. En ambos casos un premove
+     * que captura al atacante o bloquea el jaque se ejecuta (legalidad al ejecutar).
+     */
+    private var _premoveCancelPartial by mutableStateOf(p.getBoolean("premove_cancel_partial", false))
+    val premoveCancelPartial: Boolean get() = _premoveCancelPartial
+
     /** Color del resaltado del último movimiento (default: Amarillo). */
     private var _lastMoveColor by mutableStateOf(
         runCatching { LastMoveColor.fromId(p.getString("last_move_color", LastMoveColor.DEFAULT.id)!!) }.getOrDefault(LastMoveColor.DEFAULT)
@@ -399,6 +408,7 @@ class AppPreferences(context: Context) {
     fun setMoveIndicators(v: Boolean) { _moveIndicators = v; p.edit().putBoolean("move_ind", v).apply() }
     fun setShowCoordinates(v: Boolean) { _showCoordinates = v; p.edit().putBoolean("show_coordinates", v).apply() }
     fun setPremoveEnabled(v: Boolean) { _premoveEnabled = v; p.edit().putBoolean("premove_enabled", v).apply() }
+    fun setPremoveCancelPartial(v: Boolean) { _premoveCancelPartial = v; p.edit().putBoolean("premove_cancel_partial", v).apply() }
 
     // ==== Modo tablet/horizontal ====
     private var _isTabletMode by mutableStateOf(p.getBoolean("tablet_mode", false))

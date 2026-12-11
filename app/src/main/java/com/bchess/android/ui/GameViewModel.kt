@@ -1363,8 +1363,10 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 _ui.value = _ui.value.copy(selection = sel.copy(from = sq, legalTargets = targets, errorSquare = null))
                 return
             }
-            if (sel.from != null && sel.legalTargets.contains(sq)) {
-                attemptMove(sel.from, sq)
+            // Carrera turno/rival: la selección pudo calcularse durante el turno
+            // rival; se recalculan los destinos con el estado actual antes de mover.
+            if (sel.from != null && engine.legalMovesFrom(sel.from!!).map { it.to }.contains(sq)) {
+                attemptMove(sel.from!!, sq)
                 executePremoveIfAny()
                 return
             }
@@ -1384,11 +1386,13 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         }
         // MODO PREMOVE: selecciona pieza para premove (también en tu turno).
         // Tras encolar, la selección se limpia para poder encadenar muchos premoves seguidos.
-        // NOTA: legalMovesFor(localColor) porque fuera de nuestro turno legalMovesFrom
-        // devolvería vacío (el motor solo genera movimientos del bando al que le toca).
+        // NOTA: premoveMovesFor (PATRON) porque fuera de nuestro turno legalMovesFrom
+        // devolvería vacío y legalMovesFor (legalidad completa AHORA) rechazaba
+        // premoves que solo serán legales tras la jugada rival (clavadas, dobles
+        // tapados, encimar). La legalidad completa se valida al ejecutar.
         val piece = engine.pieceAt(sq)
         if (piece != null && piece.color == _ui.value.localColor) {
-            val targets = engine.legalMovesFor(_ui.value.localColor, sq).map { it.to }.distinct()
+            val targets = engine.premoveMovesFor(_ui.value.localColor, sq).map { it.to }.distinct()
             _ui.value = _ui.value.copy(selection = sel.copy(from = sq, legalTargets = targets, errorSquare = null))
             return
         }
@@ -1418,7 +1422,13 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             } else emptyList()
             val move = legal.firstOrNull { it.to == to }
             if (move == null) {
-                // Primer premove ilegal en la posición actual: descartar toda la cola.
+                // Primer premove ilegal en la posición actual.
+                // Modo parcial: se descarta solo ESTE premove y sigue la cola.
+                // Modo clásico (defecto): se descarta la cola entera.
+                if (prefs.premoveCancelPartial) {
+                    _ui.value = _ui.value.copy(premoves = _ui.value.premoves.drop(1))
+                    continue
+                }
                 _ui.value = _ui.value.copy(premoves = emptyList())
                 return
             }

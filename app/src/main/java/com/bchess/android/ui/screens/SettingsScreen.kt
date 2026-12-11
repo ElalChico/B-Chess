@@ -243,6 +243,11 @@ fun SettingsScreen(
                 t("Activa el premove en todas las partidas (botón PREMOVE)", "Enable premove in every match (PREMOVE button)"),
                 prefs.premoveEnabled
             ) { prefs.setPremoveEnabled(it) }
+            ToggleRow(
+                t("Cancelar solo la jugada imposible", "Cancel only the impossible move"),
+                t("Si una jugada premeditada deja de ser legal, se descarta solo esa y se sigue con el resto de la cola. Desactivado cancela toda la cola al fallar una. El jaque que resuelve el premove se ejecuta siempre; clic fuera cancela.", "If a premoved move becomes illegal, only that one is discarded and the rest of the queue still plays. Off clears the whole queue when one fails. Check-resolving premoves always play; tap outside cancels."),
+                prefs.premoveCancelPartial
+            ) { prefs.setPremoveCancelPartial(it) }
             // Paleta de color para el resaltado del último movimiento
             Text(t("Color del último movimiento", "Last move color"), color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
             LastMoveColorPalette(

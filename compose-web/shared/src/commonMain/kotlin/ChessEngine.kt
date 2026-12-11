@@ -259,6 +259,100 @@ class ChessEngine {
         }
     }
 
+    /**
+     * Destinos por PATRÓN de premove para [color] desde [sq]: lo que la pieza puede
+     * alcanzar respetando bloqueos, SIN filtrar por jaque/clavada. La legalidad
+     * completa se valida al EJECUTAR el premove (PremoveExecutor), no al encolar.
+     *
+     * Usar legalMovesFor (legalidad completa ahora) para encolar rompía premoves
+     * legítimos que solo serán legales cuando vuelva mi turno (pieza clavada que se
+     * desclava, doble avance que el rival desbloquea, encimar sobre pieza propia):
+     * el usuario recibía feedback ILLEGAL pese a que el patrón era alcanzable.
+     *
+     * Casos límite como en escritorio: la primera casilla ocupada de cada raya sí
+     * es destino válido (captura o "encime"); el rey nunca es captura. Enroque por
+     * patrón (se valida al ejecutar).
+     */
+    fun premoveMovesFor(color: Color, sq: Int): List<Move> {
+        if (sq !in 0..63) return emptyList()
+        val p = snapshot.board[sq] ?: return emptyList()
+        if (p.color != color) return emptyList()
+        val hyp = snapshot.copy(sideToMove = color)
+        val board = hyp.board
+        val f = sq % 8
+        val r = sq / 8
+        fun inB(ff: Int, rr: Int) = ff in 0..7 && rr in 0..7
+        fun occ(ff: Int, rr: Int): Piece? = board[rr * 8 + ff]
+        val out = mutableListOf<Move>()
+        fun add(ff: Int, rr: Int) {
+            if (!inB(ff, rr)) return
+            val t = rr * 8 + ff
+            if (t == sq) return
+            val tp = occ(ff, rr)
+            if (tp?.type == PieceType.KING) return
+            out.add(Move(sq, t, isCapture = tp != null))
+        }
+        when (p.type) {
+            PieceType.PAWN -> {
+                val dir = if (color == Color.WHITE) 1 else -1
+                val startRank = if (color == Color.WHITE) 1 else 6
+                if (inB(f, r + dir) && occ(f, r + dir) == null) {
+                    add(f, r + dir)
+                    if (r == startRank && inB(f, r + 2 * dir) && occ(f, r + 2 * dir) == null) {
+                        add(f, r + 2 * dir)
+                    }
+                }
+                for (df in listOf(-1, 1)) {
+                    val nf = f + df; val nr = r + dir
+                    if (!inB(nf, nr)) continue
+                    if (occ(nf, nr)?.type == PieceType.KING) continue
+                    add(nf, nr)
+                }
+            }
+            PieceType.KNIGHT -> {
+                for ((df, dr) in listOf(1 to 2, 2 to 1, 2 to -1, 1 to -2, -1 to -2, -2 to -1, -2 to 1, -1 to 2)) {
+                    add(f + df, r + dr)
+                }
+            }
+            PieceType.KING -> {
+                for (df in -1..1) for (dr in -1..1) {
+                    if (df == 0 && dr == 0) continue
+                    add(f + df, r + dr)
+                }
+                // Enroque por patrón (la legalidad se valida al ejecutar).
+                if (f == 4 && (r == 0 || r == 7)) {
+                    val rookK = occ(7, r)
+                    if (rookK?.type == PieceType.ROOK && rookK.color == color && occ(5, r) == null && occ(6, r) == null) {
+                        add(6, r)
+                    }
+                    val rookQ = occ(0, r)
+                    if (rookQ?.type == PieceType.ROOK && rookQ.color == color && occ(1, r) == null && occ(2, r) == null && occ(3, r) == null) {
+                        add(2, r)
+                    }
+                }
+            }
+            PieceType.BISHOP, PieceType.ROOK, PieceType.QUEEN -> {
+                val dirs = when (p.type) {
+                    PieceType.BISHOP -> listOf(1 to 1, 1 to -1, -1 to 1, -1 to -1)
+                    PieceType.ROOK -> listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1)
+                    else -> listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, 1 to -1, -1 to 1, -1 to -1)
+                }
+                for ((df, dr) in dirs) {
+                    var nf = f + df; var nr = r + dr
+                    while (inB(nf, nr)) {
+                        val tp = occ(nf, nr)
+                        if (tp?.type != PieceType.KING) {
+                            out.add(Move(sq, nr * 8 + nf, isCapture = tp != null))
+                        }
+                        if (tp != null) break
+                        nf += df; nr += dr
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     fun validateMove(from: Int, to: Int, promotion: PieceType? = null): MoveValidation {
         if (from !in 0..63 || to !in 0..63) return MoveValidation.ILLEGAL_MOVE
         val p = snapshot.board[from]
