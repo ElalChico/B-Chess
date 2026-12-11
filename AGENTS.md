@@ -87,3 +87,16 @@ que salga con 0.
 - La firma de release es la misma en todas las versiones
   (`SHA-256: 51942381…8439aee7`): nunca cambiar el keystore, o si se cambia,
   obligaría a desinstalar la app.
+
+## 4. Memoria operativa completa (leer antes de publicar)
+
+- **Playbook de release + firma + CI + incidente 1.0.136:** `docs/RELEASE.md`.
+  Es la fuente operativa: secrets, procedimiento, verificación y lecciones.
+- **Bugs de premove corregidos (patrón al encolar, carrera al soltar, modo parcial):**
+  `temp- revisar.md` (raíz). Fixes ya en `main` (commit `e208eed`); **no revertir**
+  el gate de encolado a legalidad completa.
+- **Estado verificado 2026-12-11:** `v1.0.136` publicada **con APK firmada por CI**
+  (assets presentes, `update.json` válido, firma idéntica a v1.0.135). Nunca declarar
+  "sin APK" sin esperar a que el run `B-Chess Android release` termine (~4,5 min).
+- **Memorias globales del usuario** (avisos de captura, política de dos ranuras
+  estable+nueva, no cambiar la identidad de firma): `C:\Users\elalc\.config\opencode\memories.md`.
