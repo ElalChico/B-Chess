@@ -147,7 +147,8 @@ fun PracticeScreen(
     sound: SoundManager? = null,
     onGameStateChange: ((Boolean) -> Unit)? = null,
     isFullscreen: Boolean = false,
-    onToggleFullscreen: () -> Unit = {}
+    onToggleFullscreen: () -> Unit = {},
+    onSetupChange: ((Boolean) -> Unit)? = null
 ) {
     val engine = remember { ChessEngine() }
     val coroutineScope = rememberCoroutineScope()
@@ -214,6 +215,10 @@ fun PracticeScreen(
     var gameEnd by remember { mutableStateOf<GameEnd?>(null) }
     LaunchedEffect(gameStarted, gameEnd, paused) {
         onGameStateChange?.invoke(gameStarted && gameEnd == null && !paused)
+    }
+    val setupVisible = !gameStarted || forceSetup
+    LaunchedEffect(setupVisible) {
+        onSetupChange?.invoke(setupVisible)
     }
 
     var lastMove by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -1305,8 +1310,8 @@ private fun PracticeSetup(
             Button(
                 onClick = onBackToGame,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PracticeGold, contentColor = Color(0xFF17130A)),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PracticeGreen, contentColor = PracticeBg),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
             ) {
                 Text("Volver a la partida", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
@@ -1323,8 +1328,8 @@ private fun PracticeSetup(
             onToggle = onProgressiveChange
         )
         Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
-                .border(1.dp, PracticeLine, RoundedCornerShape(12.dp)).padding(12.dp),
+            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(8.dp))
+                .border(1.dp, PracticeLine2, RoundedCornerShape(8.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Tiempo por jugador", color = PracticeText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1337,8 +1342,8 @@ private fun PracticeSetup(
             )
         }
         Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
-                .border(1.dp, PracticeLine, RoundedCornerShape(12.dp)).padding(12.dp),
+            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(8.dp))
+                .border(1.dp, PracticeLine2, RoundedCornerShape(8.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Elige tu color", color = PracticeText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -1355,8 +1360,8 @@ private fun PracticeSetup(
             }
         }
         Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
-                .border(1.dp, PracticeLine, RoundedCornerShape(12.dp)).padding(12.dp),
+            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(8.dp))
+                .border(1.dp, PracticeLine2, RoundedCornerShape(8.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1371,10 +1376,10 @@ private fun PracticeSetup(
                     checked = saveHistory,
                     onCheckedChange = onSaveHistoryChange,
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = PracticeGold,
-                        checkedTrackColor = PracticeGold.copy(alpha = 0.35f),
+                        checkedThumbColor = PracticeGreen,
+                        checkedTrackColor = PracticeGreen.copy(alpha = 0.35f),
                         uncheckedThumbColor = PracticeMuted,
-                        uncheckedTrackColor = PracticeLine
+                        uncheckedTrackColor = PracticeLine2
                     )
                 )
             }
@@ -1386,11 +1391,11 @@ private fun PracticeSetup(
             onClick = onStart,
             enabled = installed,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(8.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = PracticeGold,
-                contentColor = Color(0xFF17130A),
-                disabledContainerColor = PracticeLine,
+                containerColor = PracticeGreen,
+                contentColor = PracticeBg,
+                disabledContainerColor = PracticeLine2,
                 disabledContentColor = PracticeMuted
             )
         ) {
@@ -1447,13 +1452,14 @@ private fun PracticeColorOption(
     OutlinedButton(
         onClick = onClick,
         modifier = modifier,
+        shape = RoundedCornerShape(8.dp),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (selected) Color(0xFF292313) else Color.Transparent,
-            contentColor = if (selected) PracticeGold else PracticeMuted
+            containerColor = if (selected) PracticeGreenBg else Color.Transparent,
+            contentColor = if (selected) PracticeGreen else PracticeMuted
         ),
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
-            if (selected) PracticeGold else PracticeLine
+            if (selected) PracticeGreen else PracticeLine
         )
     ) {
         Row(
@@ -1461,7 +1467,7 @@ private fun PracticeColorOption(
             horizontalArrangement = Arrangement.Center
         ) {
             if (label == "Aleatorio") {
-                Icon(Icons.Outlined.Shuffle, null, tint = if (selected) PracticeGold else PracticeMuted, modifier = Modifier.size(16.dp).padding(end = 4.dp))
+                Icon(Icons.Outlined.Shuffle, null, tint = if (selected) PracticeGreen else PracticeMuted, modifier = Modifier.size(16.dp).padding(end = 4.dp))
             } else if (kingRes != 0) {
                 Image(
                     painter = painterResource(id = kingRes),

@@ -105,10 +105,11 @@ import kotlinx.coroutines.withContext
 
 enum class Screen { HOME, CONNECT, PROFILE, GAME, SETTINGS, REPLAY, ROOM, PRACTICE, INTERNET, RIVAL_PROFILE, CONEXIONES }
 
-private val NavGold = Color(0xFFC9B15A)
-private val NavMuted = Color(0xFF8B96A5)
-private val NavBg = Color(0xFF10141A)
-private val NavLine = Color(0xFF252E39)
+private val NavGold = Color(0xFF00CA02)
+private val NavMuted = Color(0xFF8FA3A8)
+private val NavBg = Color(0xFF11161C)
+private val NavLine = Color(0xFF2A323C)
+private val NavActiveBg = Color(0xFF152A20)
 
 /**
  * Boton flotante "Volver a la partida".
@@ -289,6 +290,7 @@ class MainActivity : ComponentActivity() {
         var roomTournament by remember { mutableStateOf(false) }
         var internetInitialTab by remember { mutableStateOf("web") }
         var practiceInProgress by remember { mutableStateOf(false) }
+        var practiceSetupVisible by remember { mutableStateOf(true) }
         var history by remember { mutableStateOf(GameHistoryStore.load(activity)) }
         var replayRecord by remember { mutableStateOf<GameRecord?>(null) }
         var rivalProfileFromScreen by remember { mutableStateOf<Screen?>(null) }
@@ -531,7 +533,8 @@ class MainActivity : ComponentActivity() {
                         replayReturnScreen = Screen.PRACTICE
                         screen = Screen.REPLAY
                     },
-                    onGameStateChange = { practiceInProgress = it }
+                    onGameStateChange = { practiceInProgress = it },
+                    onSetupChange = { practiceSetupVisible = it }
                 )
             }
             when (screen) {
@@ -981,10 +984,11 @@ class MainActivity : ComponentActivity() {
             // y en pantalla completa. En el resto de pantallas se mantiene para
             // poder navegar (p. ej. abrir Ajustes).
             val isBoardScreen = screen == Screen.GAME || screen == Screen.PRACTICE
-            // La barra de herramientas SOLO se oculta en el tablero (partida/
-            // práctica) y en pantalla completa. En todas las demás pestañas
-            // (Inicio, Conexiones, Sala, Perfil, Ajustes...) siempre visible.
-            if (!fullscreen && !isBoardScreen) {
+            // La barra inferior se oculta en el tablero real, pero VUELVE a
+            // aparecer en la configuración de Stockfish/Práctica (setup),
+            // donde no hay tablero y hacen falta los botones de navegación.
+            val practiceSetupShown = screen == Screen.PRACTICE && practiceSetupVisible
+            if ((!fullscreen || practiceSetupShown) && (!isBoardScreen || practiceSetupShown)) {
                 BottomNav(current = if (screen == Screen.REPLAY) Screen.PROFILE else screen, isEn = isEn, gameInProgress = ui.lobby.gameStarted && ui.gameEnd == null, onSelect = { target ->
                     when (target) {
                         Screen.HOME -> {
@@ -1184,27 +1188,28 @@ private fun BottomNav(current: Screen, isEn: Boolean, gameEnabled: Boolean, game
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(NavLine))
         Row(
-            modifier = Modifier.fillMaxWidth().background(NavBg).padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier.fillMaxWidth().background(NavBg).padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             entries.forEach { entry ->
                 val active = current == entry.screen
                 val enabled = entry.screen != Screen.GAME || gameEnabled
                 Column(
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                        .background(if (active) Color(0xFF1C232D) else Color.Transparent)
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                        .background(if (active) NavActiveBg else Color.Transparent)
+                        .border(1.dp, if (active) NavGold.copy(alpha = 0.45f) else Color.Transparent, RoundedCornerShape(8.dp))
                         .clickable(enabled = enabled) { onSelect(entry.screen) }
-                        .padding(vertical = 5.dp),
+                        .padding(vertical = 7.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     val tint = when {
                         active -> NavGold
                         enabled -> NavMuted
                         else -> NavMuted.copy(alpha = 0.35f)
                     }
-                    Icon(entry.icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
-                    Text(if (isEn) entry.labelEn else entry.labelEs, color = tint, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Icon(entry.icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+                    Text(if (isEn) entry.labelEn else entry.labelEs, color = tint, fontSize = 9.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
                     // Indicador de partida en curso solo en la pestaña GAME
                     if (entry.screen == Screen.GAME && gameInProgress) {
                         Box(
