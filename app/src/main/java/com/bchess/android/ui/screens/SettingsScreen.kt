@@ -24,6 +24,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -529,6 +536,8 @@ fun SettingsScreen(
                 isDownloading = downloading,
                 onCheckClick = { scope.launch { updateManager.checkForUpdate() } },
                 onDownloadClick = { downloading = true },
+                onExportBackup = { exportBackup.launch(BackupManager.suggestedFileName()) },
+                onImportBackup = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 onOpenReleasesClick = { activity?.let { updateManager.openReleasesPage(it) } },
                 onOpenRepoClick = { activity?.let { updateManager.openRepoPage(it) } },
                 translate = { es, en -> t(es, en) },
@@ -570,23 +579,64 @@ fun SettingsScreen(
         // Permite desinstalar y reinstalar sin perder perfil, foto, historial ni ajustes.
         Section(t("COPIA DE SEGURIDAD", "BACKUP"))
         SectionBody {
-            ActionRow(
-                title = t("Exportar copia de seguridad", "Export backup"),
-                subtitle = t("Perfil, foto, historial y ajustes en un archivo JSON", "Profile, photo, history and settings in a JSON file"),
-                onClick = { exportBackup.launch(BackupManager.suggestedFileName()) }
-            )
-            ActionRow(
-                title = t("Importar copia de seguridad", "Import backup"),
-                subtitle = t("Restaura tus datos después de reinstalar la app", "Restore your data after reinstalling the app"),
-                onClick = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-            )
-            ActionRow(
-                title = t("Migrar datos entre dos móviles (QR)", "Migrate data between phones (QR)"),
-                subtitle = t("Escanea el QR del móvil viejo y transfiere el historial pesado por Wi-Fi local", "Scan the old phone's QR and transfer heavy history over local Wi-Fi"),
-                onClick = { showMigration = true }
-            )
-            if (backupStatus.isNotBlank()) {
-                Text(backupStatus, color = Green, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            // Panel profesional (no lista): tarjetas-botón con acciones claras.
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier.size(36.dp).background(Color(0xFF1A1A1A), RoundedCornerShape(8.dp)).border(1.dp, Line2, RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.material3.Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.Backup,
+                            contentDescription = null,
+                            tint = Gold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Datos y recuperación", "Data & recovery"), color = Text1, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(
+                            t("Perfil, foto, historial, ajustes. Desinstala y restaura sin perder nada.", "Profile, photo, history, settings. Uninstall and restore without losing anything."),
+                            color = Muted, fontSize = 11.sp, lineHeight = 15.sp
+                        )
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BackupActionCard(
+                        title = t("Exportar datos", "Export data"),
+                        subtitle = t("Copiar datos a un archivo", "Copy data to a file"),
+                        icon = androidx.compose.material.icons.Icons.Default.UploadFile,
+                        accent = Gold,
+                        modifier = Modifier.weight(1f),
+                        onClick = { exportBackup.launch(BackupManager.suggestedFileName()) }
+                    )
+                    BackupActionCard(
+                        title = t("Restaurar app", "Restore app"),
+                        subtitle = t("Importar copia hecha", "Import existing backup"),
+                        icon = androidx.compose.material.icons.Icons.Default.Restore,
+                        accent = Green,
+                        modifier = Modifier.weight(1f),
+                        onClick = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+                    )
+                }
+
+                BackupActionCard(
+                    title = t("Migrar datos a otro móvil (QR)", "Migrate data to another phone (QR)"),
+                    subtitle = t("Escanea QR y transfiere historial por Wi-Fi local.", "Scan QR and transfer history over local Wi-Fi."),
+                    icon = androidx.compose.material.icons.Icons.Default.QrCodeScanner,
+                    accent = Color(0xFF5B9DF9),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { showMigration = true }
+                )
+
+                if (backupStatus.isNotBlank()) {
+                    Box(
+                        Modifier.fillMaxWidth().background(Color(0xFF12241B), RoundedCornerShape(8.dp)).border(1.dp, Green.copy(alpha = 0.4f), RoundedCornerShape(8.dp)).padding(10.dp)
+                    ) {
+                        Text(backupStatus, color = Green, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
 
@@ -681,7 +731,38 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
 }
 
 @Composable
-private fun ActionRow(title: String, subtitle: String, danger: Boolean = false, onClick: () -> Unit) {
+private fun BackupActionCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = modifier
+            .background(Card2, RoundedCornerShape(12.dp))
+            .border(1.dp, Line2, RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier.size(34.dp).background(Color(0xFF151C25), RoundedCornerShape(8.dp)).border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.material3.Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(
+    title: String, subtitle: String, danger: Boolean = false, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -729,6 +810,8 @@ private fun UpdateSection(
     isDownloading: Boolean,
     onCheckClick: () -> Unit,
     onDownloadClick: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
     onOpenReleasesClick: () -> Unit,
     onOpenRepoClick: () -> Unit,
     translate: (String, String) -> String,
@@ -921,40 +1004,42 @@ private fun UpdateSection(
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = onOpenReleasesClick,
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Card2, contentColor = Text1),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Line2),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                translate("Ver en GitHub", "View on GitHub"),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                    // Secundarias profesionales (no lista): 4 tarjetas-botón.
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BackupActionCard(
+                                title = translate("Copiar / Exportar", "Copy / Export"),
+                                subtitle = translate("Guardar tus datos antes de actualizar", "Save your data before updating"),
+                                icon = androidx.compose.material.icons.Icons.Default.UploadFile,
+                                accent = Gold,
+                                modifier = Modifier.weight(1f),
+                                onClick = onExportBackup
+                            )
+                            BackupActionCard(
+                                title = translate("Restaurar app", "Restore app"),
+                                subtitle = translate("Recuperar copia hecha", "Recover existing backup"),
+                                icon = androidx.compose.material.icons.Icons.Default.Restore,
+                                accent = Green,
+                                modifier = Modifier.weight(1f),
+                                onClick = onImportBackup
                             )
                         }
-                        Button(
-                            onClick = onOpenRepoClick,
-                            modifier = Modifier.weight(1f).height(44.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E2A36), contentColor = Color(0xFF8AB4FF)),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8AB4FF)),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                translate("Ver repositorio", "View repository"),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            BackupActionCard(
+                                title = translate("Ver en GitHub", "View on GitHub"),
+                                subtitle = translate("Página de la release", "Release page"),
+                                icon = androidx.compose.material.icons.Icons.Default.ChevronRight,
+                                accent = UpdateAccentLight,
+                                modifier = Modifier.weight(1f),
+                                onClick = onOpenReleasesClick
+                            )
+                            BackupActionCard(
+                                title = translate("Ver repositorio", "View repository"),
+                                subtitle = translate("Código y versiones", "Code and versions"),
+                                icon = androidx.compose.material.icons.Icons.Default.Code,
+                                accent = Color(0xFF8AB4FF),
+                                modifier = Modifier.weight(1f),
+                                onClick = onOpenRepoClick
                             )
                         }
                     }
