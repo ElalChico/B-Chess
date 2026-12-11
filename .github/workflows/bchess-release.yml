@@ -92,9 +92,6 @@ jobs:
           printf '%s' "$BCHESS_ANDROID_KEYSTORE_BASE64" | base64 --decode > keystore/bchess-release.jks
           printf '%s' "$BCHESS_ANDROID_KEYSTORE_PROPERTIES_BASE64" | base64 --decode > keystore.properties
 
-      - name: Stop Gradle daemon
-        run: ./gradlew --stop
-
       - name: Build signed B-Chess APK
         run: |
           set -e
