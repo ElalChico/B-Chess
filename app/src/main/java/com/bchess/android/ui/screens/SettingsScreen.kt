@@ -69,19 +69,21 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import androidx.compose.material3.TextFieldDefaults
 
-private val Bg = Color(0xFF0B0D10)
-private val Card = Color(0xFF12141A)
-private val Card2 = Color(0xFF151C25)
-private val Line = Color(0xFF232C38)
-private val Line2 = Color(0xFF2F3947)
-private val Text1 = Color(0xFFEEF1F5)
-private val Muted = Color(0xFF8B96A5)
-private val Gold = Color(0xFFC9B15A)
-private val Green = Color(0xFF3DDC97)
+private val Bg = Color(0xFF000000)
+private val Card = Color(0xFF0A0A0B)
+private val Card2 = Color(0xFF101012)
+private val Line = Color(0xFF1D1E21)
+private val Line2 = Color(0xFF2B2C31)
+private val Text1 = Color(0xFFE6E6E6)
+private val Muted = Color(0xFF9AA0AB)
+private val Gold = Color(0xFFCFA64F)
+private val Green = Color(0xFF2FD36F)
 private val UpdateAccent = Color(0xFF2DD4BF)
 private val UpdateAccentLight = Color(0xFF5EEAD4)
 private val UpdatePanel = Color(0xFF12262E)
 private val UpdatePanelDeep = Color(0xFF0F242C)
+private val Shape = RoundedCornerShape(8.dp)  // Redondez tipo Lichess (8dp)
+private val Pill = RoundedCornerShape(999.dp)  // botón redondo completo
 
 @Composable
 fun SettingsScreen(
@@ -692,8 +694,8 @@ private fun SectionBody(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Card, RoundedCornerShape(16.dp))
-            .border(1.dp, Line, RoundedCornerShape(16.dp))
+            .background(Card, Shape)
+            .border(1.dp, Line, Shape)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         content = content
@@ -702,15 +704,16 @@ private fun SectionBody(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val chipShape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
-            .background(if (selected) Color(0xFF26200F) else Card2, RoundedCornerShape(12.dp))
-            .border(1.dp, if (selected) Gold else Line2, RoundedCornerShape(12.dp))
+            .background(if (selected) Green.copy(alpha = 0.15f) else Card2, chipShape)
+            .border(1.dp, if (selected) Green else Line2, chipShape)
             .clickable { onClick() }
             .padding(vertical = 11.dp, horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (selected) Gold else Text1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (selected) Green else Text1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -719,8 +722,8 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Card2, RoundedCornerShape(12.dp))
-            .border(1.dp, Line, RoundedCornerShape(12.dp))
+            .background(Card2, Shape)
+            .border(1.dp, Line, Shape)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -730,7 +733,7 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
         }
         Switch(
             checked = checked, onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Green, checkedTrackColor = Color(0xFF173B28))
+            colors = SwitchDefaults.colors(checkedThumbColor = Green, checkedTrackColor = Green.copy(alpha = 0.3f))
         )
     }
 }
@@ -744,16 +747,17 @@ private fun BackupActionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val iconShape = RoundedCornerShape(8.dp)
     Column(
         modifier = modifier
-            .background(Card2, RoundedCornerShape(12.dp))
-            .border(1.dp, Line2, RoundedCornerShape(12.dp))
+            .background(Card2, Shape)
+            .border(1.dp, Line2, Shape)
             .clickable { onClick() }
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
-            Modifier.size(34.dp).background(Color(0xFF151C25), RoundedCornerShape(8.dp)).border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
+            Modifier.size(34.dp).background(Color(0xFF151C25), iconShape).border(1.dp, accent.copy(alpha = 0.35f), iconShape),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.material3.Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
@@ -771,8 +775,8 @@ private fun ActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Card2, RoundedCornerShape(12.dp))
-            .border(1.dp, if (danger) Color(0xFF3A2222) else Line, RoundedCornerShape(12.dp))
+            .background(Card2, Shape)
+            .border(1.dp, if (danger) Color(0xFF3A2222) else Line, Shape)
             .clickable { onClick() }
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -787,7 +791,7 @@ private fun ActionRow(
 
 @Composable
 private fun Stepper(label: String, value: Int, min: Int, max: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Int) -> Unit) {
-    Column(modifier.background(Card2, RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.background(Card2, Shape).border(1.dp, Line, Shape).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 10.sp, color = if (enabled) Muted else Muted.copy(alpha = 0.4f), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

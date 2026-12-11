@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,12 +95,11 @@ import com.bchess.android.data.PredefinedControls
 import com.bchess.android.data.SoundManager
 import com.bchess.android.data.SoundType
 import com.bchess.android.data.TimeControlOption
-import com.bchess.android.ui.components.ChessBoard
-import com.bchess.android.ui.components.pieceResource
 import com.bchess.android.data.formatClock
 import com.bchess.android.data.strengthLevelName
 import com.bchess.android.ui.components.BoardSelection
 import com.bchess.android.ui.components.ChessBoard
+import com.bchess.android.ui.components.pieceResource
 import com.bchess.android.ui.components.GameEndDialog
 import com.bchess.android.ui.components.SaveGameDialog
 import kotlinx.coroutines.launch
@@ -1312,200 +1312,83 @@ private fun PracticeSetup(
     onSaveHistoryChange: (Boolean) -> Unit,
     pieceSet: PieceSet
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PracticeBg)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        // Cabecera retro compacta; todos los controles permanecen visibles sin scroll.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("VS IA · Stockfish", color = PracticeText, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
-            Box(Modifier.size(6.dp).background(if (installed) PracticeText else PracticeMuted, CircleShape))
-            if (gameInProgress) {
-                Button(
-                    onClick = onBackToGame,
-                    modifier = Modifier.height(28.dp),
-                    shape = RoundedCornerShape(0.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PracticeCard2, contentColor = PracticeText),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-                ) {
-                    Text("Volver", fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
-                }
-            }
-        }
-        PracticeLevel(strengthPercent, onStrengthChange, enabled = installed)
-        PracticeSpeed(selected = aiSpeed, onSelect = onAiSpeedChange, enabled = installed)
-        PracticeProgressive(
-            enabled = progressiveEnabled,
-            wins = progressiveWins,
-            onToggle = onProgressiveChange
-        )
+    BoxWithConstraints(Modifier.fillMaxSize().background(PracticeBg)) {
+        val isTablet = maxWidth >= 600.dp
         Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
-                .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .background(PracticeBg)
+                .padding(horizontal = if (isTablet) 12.dp else 6.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 4.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tiempo por jugador", color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(
-                        if (timeControl.timeMs == 0L) "Sin límite" else timeControl.label,
-                        color = PracticeMuted,
-                        fontSize = 9.sp,
-                        maxLines = 1
-                    )
-                }
-                TimeControlPicker(timeControl, timeControls, onTimeControlChange)
-            }
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
-                .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Color", color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                PracticeColorOption("Blancas", playerColor == ChessColor.WHITE, Modifier, pieceSet, ChessColor.WHITE) {
-                    onPlayerColorChange(ChessColor.WHITE)
-                }
-                PracticeColorOption("Negras", playerColor == ChessColor.BLACK, Modifier, pieceSet, ChessColor.BLACK) {
-                    onPlayerColorChange(ChessColor.BLACK)
-                }
-                PracticeColorOption("Aleatorio", playerColor == null, Modifier, pieceSet, null) {
-                    onPlayerColorChange(null)
-                }
-            }
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
-                .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Guardar en historial", color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(
-                        if (saveHistory) "Preguntar al terminar" else "No guardar",
-                        color = PracticeMuted, fontSize = 9.sp, maxLines = 1
-                    )
-                }
-                Switch(
-                    checked = saveHistory,
-                    onCheckedChange = onSaveHistoryChange,
-                    modifier = Modifier.height(28.dp),
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = PracticeText,
-                        checkedTrackColor = PracticeLine2,
-                        uncheckedThumbColor = PracticeMuted,
-                        uncheckedTrackColor = PracticeLine
-                    )
-                )
-            }
-        }
-        if (error != null) {
-            Text(error, color = PracticeRed, fontSize = 10.sp, maxLines = 1)
-        }
-        Button(
-            onClick = onStart,
-            enabled = installed,
-            modifier = Modifier.fillMaxWidth().height(34.dp),
-            shape = RoundedCornerShape(0.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = PracticeCard2,
-                contentColor = PracticeText,
-                disabledContainerColor = PracticeLine,
-                disabledContentColor = PracticeMuted
-            )
-        ) {
-            Text("Comenzar partida", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun TimeControlPicker(
-    selected: TimeControlOption,
-    options: List<TimeControlOption>,
-    onSelected: (TimeControlOption) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(
-            onClick = { expanded = true },
-            modifier = Modifier.size(30.dp),
-            shape = RoundedCornerShape(0.dp),
-            contentPadding = PaddingValues(0.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = PracticeCard2,
-                contentColor = PracticeText
-            )
-        ) {
-            Icon(
-                Icons.Outlined.ExpandMore,
-                contentDescription = "Cambiar tiempo: ${selected.label}",
-                modifier = Modifier.size(16.dp),
-                tint = PracticeText
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.label, fontSize = 11.sp, maxLines = 1) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    onClick = {
-                        onSelected(option)
-                        expanded = false
+            // Cabecera: responsive
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 6.dp)) {
+                Text("VS IA · Stockfish", color = PracticeText, fontSize = if (isTablet) 16.sp else 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                Box(Modifier.size(if (isTablet) 8.dp else 6.dp).background(if (installed) PracticeGreen else PracticeMuted, CircleShape))
+                if (gameInProgress) {
+                    Button(
+                        onClick = onBackToGame,
+                        modifier = Modifier.height(if (isTablet) 36.dp else 28.dp),
+                        shape = RoundedCornerShape(0.dp),
+                        contentPadding = PaddingValues(horizontal = if (isTablet) 12.dp else 8.dp, vertical = if (isTablet) 4.dp else 2.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PracticeCard2, contentColor = PracticeText),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                    ) {
+                        Text("Volver", fontWeight = FontWeight.Bold, fontSize = if (isTablet) 12.sp else 10.sp, maxLines = 1)
                     }
-                )
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun PracticeColorOption(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    pieceSet: PieceSet,
-    color: ChessColor?,
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    val kingRes = if (color != null) {
-        pieceResource(context, Piece(PieceType.KING, color), pieceSet)
-    } else 0
-
-    Box(
-        modifier = modifier
-            .size(30.dp)
-            .background(if (selected) PracticeCard2 else PracticeBg, RoundedCornerShape(0.dp))
-            .border(1.dp, if (selected) PracticeText else PracticeLine2, RoundedCornerShape(0.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        if (label == "Aleatorio") {
-            Icon(
-                Icons.Outlined.Shuffle,
-                contentDescription = label,
-                tint = if (selected) PracticeText else PracticeMuted,
-                modifier = Modifier.size(18.dp)
+             PracticeLevel(strengthPercent, onStrengthChange, enabled = installed, isTablet = isTablet)
+            PracticeSpeed(selected = aiSpeed, onSelect = onAiSpeedChange, enabled = installed, isTablet = isTablet)
+            PracticeProgressive(
+                enabled = progressiveEnabled,
+                wins = progressiveWins,
+                onToggle = onProgressiveChange
             )
-        } else if (kingRes != 0) {
-            Image(
-                painter = painterResource(id = kingRes),
-                contentDescription = label,
-                modifier = Modifier.size(20.dp),
-                contentScale = ContentScale.Fit
+            // Tiempo - botón grande cuadrado 30dp
+            PracticeTimeControlCard(
+                timeControl = timeControl,
+                timeControls = timeControls,
+                onTimeControlChange = onTimeControlChange,
+                enabled = installed,
+                isTablet = isTablet
             )
-        } else {
-            Text(label.take(1), color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            // Color - botones grandes cuadrados 30dp con feedback de selección
+            PracticeColorPicker(
+                selectedColor = playerColor,
+                onSelect = onPlayerColorChange,
+                installed = installed,
+                isTablet = isTablet
+            )
+            // Guardar historial - switch con texto
+            PracticeSaveHistoryToggle(
+                checked = saveHistory,
+                onCheckedChange = onSaveHistoryChange,
+                enabled = installed,
+                isTablet = isTablet
+            )
+            if (error != null) {
+                Text(error, color = PracticeRed, fontSize = if (isTablet) 11.sp else 10.sp, maxLines = 1)
+            }
+            // Botón "Comenzar partida" grande
+            Button(
+                onClick = onStart,
+                enabled = installed,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (isTablet) 48.dp else 34.dp),
+                shape = PracticePill,
+                contentPadding = PaddingValues(horizontal = if (isTablet) 16.dp else 8.dp, vertical = if (isTablet) 6.dp else 2.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (installed) PracticeGreen else PracticeLine,
+                    contentColor = PracticeText,
+                    disabledContainerColor = PracticeLine,
+                    disabledContentColor = PracticeMuted
+                )
+            ) {
+                Text("Comenzar partida", fontSize = if (isTablet) 14.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
     }
 }
@@ -1897,22 +1780,39 @@ private fun EngineStatusRow(
 }
 
 @Composable
-private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit, enabled: Boolean) {
+private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit, enabled: Boolean, isTablet: Boolean = false) {
     val levelName = strengthLevelName(strengthPercent)
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
-            .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PracticeCard2, PracticeShape)
+            .border(1.dp, PracticeLine2, PracticeShape)
+            .padding(if (isTablet) 8.dp else 5.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 4.dp else 3.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Fuerza del motor", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (isTablet) 2.dp else 1.dp)) {
+                Text(
+                    "Fuerza del motor",
+                    color = PracticeText,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (isTablet) 11.sp else 10.sp,
+                    maxLines = 1
+                )
                 Text(
                     "$levelName · ${strengthBandRange(strengthPercent)}",
-                    color = PracticeMuted, fontSize = 9.sp, maxLines = 1
+                    color = PracticeMuted,
+                    fontSize = 9.sp,
+                    maxLines = 1
                 )
             }
-            Text("$strengthPercent%", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text(
+                "$strengthPercent%",
+                color = PracticeText,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (isTablet) 12.sp else 12.sp,
+                maxLines = 1
+            )
         }
         Slider(
             value = strengthPercent.toFloat(),
@@ -1920,7 +1820,7 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
             valueRange = 0f..100f,
             steps = 99,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(22.dp),
+            modifier = Modifier.fillMaxWidth().height(if (isTablet) 28.dp else 22.dp),
             colors = SliderDefaults.colors(
                 thumbColor = PracticeText,
                 activeTrackColor = PracticeText,
@@ -1934,41 +1834,61 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
 }
 
 @Composable
-private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled: Boolean) {
+private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled: Boolean, isTablet: Boolean = false) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
-            .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PracticeCard2, PracticeShape)
+            .border(1.dp, PracticeLine2, PracticeShape)
+            .padding(if (isTablet) 8.dp else 5.dp),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 4.dp else 3.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Velocidad de respuesta", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
-                Text(AiSpeed.descriptionEs(selected), color = PracticeMuted, fontSize = 9.sp, maxLines = 1)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (isTablet) 2.dp else 1.dp)) {
+                Text(
+                    "Velocidad de respuesta",
+                    color = PracticeText,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (isTablet) 11.sp else 10.sp,
+                    maxLines = 1
+                )
+                Text(
+                    AiSpeed.descriptionEs(selected),
+                    color = PracticeMuted,
+                    fontSize = if (isTablet) 9.sp else 9.sp,
+                    maxLines = 1
+                )
             }
-            Text(AiSpeed.labelEs(selected), color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+            Text(
+                AiSpeed.labelEs(selected),
+                color = PracticeText,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (isTablet) 10.sp else 10.sp,
+                maxLines = 1
+            )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (isTablet) 5.dp else 3.dp), modifier = Modifier.fillMaxWidth()) {
             AiSpeed.ALL.forEach { id ->
                 val selectedChip = id == selected
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(0.dp))
+                        .height(if (isTablet) 34.dp else 28.dp)
+                        .clip(PracticeShape)
                         .background(if (selectedChip) PracticeCard2 else PracticeBg)
                         .border(
                             1.dp,
                             if (selectedChip) PracticeText else PracticeLine2,
-                            RoundedCornerShape(0.dp)
+                            PracticeShape
                         )
                         .clickable(enabled = enabled) { onSelect(id) }
-                        .padding(vertical = 3.dp, horizontal = 3.dp),
+                        .padding(vertical = if (isTablet) 4.dp else 3.dp, horizontal = if (isTablet) 4.dp else 3.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         AiSpeed.labelEs(id),
                         color = if (selectedChip) PracticeText else PracticeMuted,
-                        fontSize = 9.sp,
+                        fontSize = if (isTablet) 10.sp else 9.sp,
                         fontWeight = if (selectedChip) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
                     )
@@ -2003,38 +1923,41 @@ private fun strengthBandRange(percent: Int): String =
 private fun PracticeProgressive(
     enabled: Boolean,
     wins: Int,
-    onToggle: (Boolean) -> Unit
+    onToggle: (Boolean) -> Unit,
+    isTablet: Boolean = false
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
-            .border(
-                1.dp,
-                if (enabled) PracticeText else PracticeLine2,
-                RoundedCornerShape(0.dp)
-            )
-            .padding(horizontal = 5.dp, vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PracticeCard2, PracticeShape)
+            .border(1.dp, if (enabled) PracticeText else PracticeLine2, PracticeShape)
+            .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Subida progresiva", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
-                Text(
-                    "+$PROGRESSIVE_STEP% tras $PROGRESSIVE_WINS_NEEDED victorias · $wins/$PROGRESSIVE_WINS_NEEDED",
-                    color = PracticeMuted, fontSize = 9.sp, maxLines = 1
-                )
-            }
-            Switch(
-                checked = enabled,
-                onCheckedChange = onToggle,
-                modifier = Modifier.height(28.dp),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = PracticeText,
-                    checkedTrackColor = PracticeLine2,
-                    uncheckedThumbColor = PracticeMuted,
-                    uncheckedTrackColor = PracticeLine
-                )
+        Text(
+            "Subida progresiva",
+            color = PracticeText,
+            fontSize = if (isTablet) 11.sp else 10.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+        Text(
+            "+$PROGRESSIVE_STEP% tras $PROGRESSIVE_WINS_NEEDED victorias · $wins/$PROGRESSIVE_WINS_NEEDED",
+            color = PracticeMuted,
+            fontSize = if (isTablet) 10.sp else 9.sp,
+            maxLines = 1
+        )
+        Switch(
+            checked = enabled,
+            onCheckedChange = onToggle,
+            modifier = Modifier.height(if (isTablet) 36.dp else 28.dp),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = PracticeGreen,
+                checkedTrackColor = PracticeGreenBg,
+                uncheckedThumbColor = PracticeMuted,
+                uncheckedTrackColor = PracticeLine
             )
-        }
+        )
         if (enabled) {
             LinearProgressIndicator(
                 progress = { (wins.toFloat() / PROGRESSIVE_WINS_NEEDED).coerceIn(0f, 1f) },
@@ -2185,5 +2108,186 @@ private fun PracticeGameStatus(
                 }
             }
         }
+    }
+}
+
+/** Botón cuadrado grande para seleccionar tiempo (30dp) */
+@Composable
+private fun PracticeTimeControlCard(
+    timeControl: TimeControlOption,
+    timeControls: List<TimeControlOption>,
+    onTimeControlChange: (TimeControlOption) -> Unit,
+    enabled: Boolean,
+    isTablet: Boolean = false
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val space = if (isTablet) 4.dp else 3.dp
+    val padding = if (isTablet) 8.dp else 5.dp
+    val fontSize = if (isTablet) 11.sp else 10.sp
+    val labelSize = if (isTablet) 10.sp else 9.sp
+    
+    OutlinedButton(
+        onClick = { expanded = true },
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2)
+    ) {
+        Text(timeControl.label, color = if (enabled) PracticeText else PracticeMuted, fontSize = fontSize)
+        Spacer(modifier = Modifier.size(8.dp))
+        Icon(Icons.Outlined.ExpandMore, null, tint = PracticeText)
+    }
+    
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = { expanded = false },
+        modifier = Modifier.widthIn(max = 250.dp)
+    ) {
+        timeControls.forEach { option ->
+            val selected = option.label == timeControl.label
+            DropdownMenuItem(
+                onClick = {
+                    if (enabled) onTimeControlChange(option)
+                    expanded = false
+                },
+                text = {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            option.label,
+                            color = if (enabled) if (selected) PracticeGreen else PracticeText else PracticeMuted,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+/** Selector de color para el avatar del jugador (30dp cuadrados) */
+@Composable
+private fun PracticeColorPicker(
+    selectedColor: ChessColor?,
+    onSelect: (ChessColor?) -> Unit,
+    installed: Boolean,
+    isTablet: Boolean = false
+) {
+    val size = if (isTablet) 34.dp else 28.dp
+    val fontSize = if (isTablet) 10.sp else 9.sp
+    val headerSize = if (isTablet) 11.sp else 10.sp
+    val padding = if (isTablet) 8.dp else 5.dp
+    val space = if (isTablet) 8.dp else 4.dp
+    
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PracticeCard2, PracticeShape)
+            .border(1.dp, PracticeLine2, PracticeShape)
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 4.dp else 3.dp)
+    ) {
+        Text(
+            "Color",
+            color = PracticeText,
+            fontWeight = FontWeight.Bold,
+            fontSize = headerSize
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(space)) {
+            ChessColor.values().forEach { color ->
+                val selected = color == selectedColor
+                val bgColor = if (installed) {
+                    if (selected) PracticeGreenBg else PracticeBg
+                } else {
+                    PracticeBg
+                }
+                val textColor = if (installed) {
+                    if (selected) PracticeGreen else PracticeText
+                } else {
+                    PracticeMuted
+                }
+                
+                Box(
+                    Modifier.size(size)
+                        .background(bgColor, PracticeShape)
+                        .border(1.dp, if (selected) PracticeGreen else PracticeLine2, PracticeShape)
+                        .clickable { if (installed) onSelect(color) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (color == ChessColor.WHITE) "W" else "B",
+                        color = textColor,
+                        fontSize = fontSize,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+            val noneSelected = selectedColor == null
+            Box(
+                Modifier.size(size)
+                    .background(if (noneSelected) PracticeGreenBg else PracticeBg, PracticeShape)
+                    .border(1.dp, if (noneSelected) PracticeGreen else PracticeLine2, PracticeShape)
+                    .clickable { if (installed) onSelect(null) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "×",
+                    color = if (installed) if (noneSelected) PracticeGreen else PracticeText else PracticeMuted,
+                    fontSize = fontSize
+                )
+            }
+        }
+    }
+}
+
+/** Toggle para guardar historial de partidas (switch con texto) */
+@Composable
+private fun PracticeSaveHistoryToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    isTablet: Boolean = false
+) {
+    val padding = if (isTablet) 8.dp else 5.dp
+    val fontSize = if (isTablet) 11.sp else 10.sp
+    val descSize = if (isTablet) 9.sp else 8.sp
+    
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PracticeCard2, PracticeShape)
+            .border(1.dp, PracticeLine2, PracticeShape)
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 4.dp else 3.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "Guardar historial",
+                color = PracticeText,
+                fontWeight = FontWeight.Bold,
+                fontSize = fontSize
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = { if (enabled) onCheckedChange(it) },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = PracticeGreen,
+                    checkedTrackColor = PracticeGreenBg,
+                    uncheckedThumbColor = PracticeMuted,
+                    uncheckedTrackColor = PracticeLine
+                )
+            )
+        }
+        Text(
+            "Las partidas se guardarán automáticamente en tu perfil",
+            color = PracticeMuted,
+            fontSize = descSize
+        )
     }
 }
