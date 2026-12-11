@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
@@ -298,6 +299,13 @@ class MainActivity : ComponentActivity() {
         var broadcastPanelOpen by remember { mutableStateOf(false) }
         var screenCutRelayOpen by remember { mutableStateOf(false) }
         val updateScope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
+
+        // Gesto de retroceso (botón atrás / swipe desde el borde) vuelve al
+        // modo normal cuando una pantalla está en pantalla completa, en vez
+        // de cerrar la app. Solo actúa si `fullscreen` está activo.
+        BackHandler(enabled = fullscreen) {
+            fullscreen = false
+        }
 
         LaunchedEffect(screen) { if (screen == Screen.PROFILE) history = GameHistoryStore.load(activity) }
 

@@ -39,6 +39,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.SkipNext
@@ -399,6 +400,7 @@ fun PracticeScreen(
             causedEnd != null -> sound?.play(SoundType.DRAW)
             engine.isInCheck(engine.sideToMove()) -> sound?.play(SoundType.CHECK)
             captured -> sound?.play(SoundType.CAPTURE)
+            else -> sound?.play(SoundType.MOVE)
         }
         val winner = causedEnd?.winner
         if (winner != null) {
@@ -657,9 +659,10 @@ fun PracticeScreen(
             }
             val piece = engine.pieceAt(square)
             if (piece?.color == currentColor) {
+                val targets = engine.legalMovesFrom(square).map { it.to }.distinct()
                 selection = BoardSelection(
                     from = square,
-                    legalTargets = engine.legalMovesFrom(square).map { it.to }.distinct(),
+                    legalTargets = targets,
                     lastMove = lastMove
                 )
                 error = null
@@ -1299,27 +1302,26 @@ private fun PracticeSetup(
         modifier = Modifier
             .fillMaxSize()
             .background(PracticeBg)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        // Solo el título, sin botón "Volver" (el botón Home ya está en la pantalla)
-        Text("Configuración de Stockfish", color = PracticeText, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        
-        if (gameInProgress) {
-            Button(
-                onClick = onBackToGame,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PracticeGreen, contentColor = PracticeBg),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-            ) {
-                Text("Volver a la partida", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+        // Cabecera retro compacta; todos los controles permanecen visibles sin scroll.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("VS IA · Stockfish", color = PracticeText, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+            Box(Modifier.size(6.dp).background(if (installed) PracticeText else PracticeMuted, CircleShape))
+            if (gameInProgress) {
+                Button(
+                    onClick = onBackToGame,
+                    modifier = Modifier.height(28.dp),
+                    shape = RoundedCornerShape(0.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PracticeCard2, contentColor = PracticeText),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                ) {
+                    Text("Volver", fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+                }
             }
         }
-        EngineStatusRow(installState = installState, installed = installed)
-        StockfishPresentation()
-        Text("Configura antes de comenzar", color = PracticeText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         PracticeLevel(strengthPercent, onStrengthChange, enabled = installed)
         PracticeSpeed(selected = aiSpeed, onSelect = onAiSpeedChange, enabled = installed)
         PracticeProgressive(
@@ -1328,78 +1330,85 @@ private fun PracticeSetup(
             onToggle = onProgressiveChange
         )
         Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(8.dp))
-                .border(1.dp, PracticeLine2, RoundedCornerShape(8.dp)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
+                .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text("Tiempo por jugador", color = PracticeText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            TimeControlPicker(timeControl, timeControls, onTimeControlChange)
-            Text(
-                if (timeControl.timeMs == 0L) "Sin límite de tiempo"
-                else "${timeControl.timeMs / 60_000} min · incremento ${timeControl.incrementMs / 1_000} s",
-                color = PracticeMuted,
-                fontSize = 11.sp
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Tiempo por jugador", color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(
+                        if (timeControl.timeMs == 0L) "Sin límite" else timeControl.label,
+                        color = PracticeMuted,
+                        fontSize = 9.sp,
+                        maxLines = 1
+                    )
+                }
+                TimeControlPicker(timeControl, timeControls, onTimeControlChange)
+            }
         }
         Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(8.dp))
-                .border(1.dp, PracticeLine2, RoundedCornerShape(8.dp)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
+                .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text("Elige tu color", color = PracticeText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PracticeColorOption("Blancas", playerColor == ChessColor.WHITE, Modifier.weight(1f), pieceSet, ChessColor.WHITE) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Color", color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                PracticeColorOption("Blancas", playerColor == ChessColor.WHITE, Modifier, pieceSet, ChessColor.WHITE) {
                     onPlayerColorChange(ChessColor.WHITE)
                 }
-                PracticeColorOption("Negras", playerColor == ChessColor.BLACK, Modifier.weight(1f), pieceSet, ChessColor.BLACK) {
+                PracticeColorOption("Negras", playerColor == ChessColor.BLACK, Modifier, pieceSet, ChessColor.BLACK) {
                     onPlayerColorChange(ChessColor.BLACK)
                 }
-                PracticeColorOption("Aleatorio", playerColor == null, Modifier.weight(1f), pieceSet, null) {
+                PracticeColorOption("Aleatorio", playerColor == null, Modifier, pieceSet, null) {
                     onPlayerColorChange(null)
                 }
             }
         }
         Column(
-            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(8.dp))
-                .border(1.dp, PracticeLine2, RoundedCornerShape(8.dp)).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
+                .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Guardar en historial", color = PracticeText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Guardar en historial", color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(
-                        if (saveHistory) "Al terminar se preguntará si quieres guardarla" else "Esta partida no se guardará",
-                        color = PracticeMuted, fontSize = 10.sp
+                        if (saveHistory) "Preguntar al terminar" else "No guardar",
+                        color = PracticeMuted, fontSize = 9.sp, maxLines = 1
                     )
                 }
                 Switch(
                     checked = saveHistory,
                     onCheckedChange = onSaveHistoryChange,
+                    modifier = Modifier.height(28.dp),
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = PracticeGreen,
-                        checkedTrackColor = PracticeGreen.copy(alpha = 0.35f),
+                        checkedThumbColor = PracticeText,
+                        checkedTrackColor = PracticeLine2,
                         uncheckedThumbColor = PracticeMuted,
-                        uncheckedTrackColor = PracticeLine2
+                        uncheckedTrackColor = PracticeLine
                     )
                 )
             }
         }
         if (error != null) {
-            Text(error, color = PracticeRed, fontSize = 12.sp)
+            Text(error, color = PracticeRed, fontSize = 10.sp, maxLines = 1)
         }
         Button(
             onClick = onStart,
             enabled = installed,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.fillMaxWidth().height(34.dp),
+            shape = RoundedCornerShape(0.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = PracticeGreen,
-                contentColor = PracticeBg,
-                disabledContainerColor = PracticeLine2,
+                containerColor = PracticeCard2,
+                contentColor = PracticeText,
+                disabledContainerColor = PracticeLine,
                 disabledContentColor = PracticeMuted
             )
         ) {
-            Text("Comenzar partida", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Comenzar partida", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -1414,17 +1423,27 @@ private fun TimeControlPicker(
     Box {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+            modifier = Modifier.size(30.dp),
+            shape = RoundedCornerShape(0.dp),
+            contentPadding = PaddingValues(0.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = PracticeCard2,
+                contentColor = PracticeText
+            )
         ) {
-            Text(selected.label, color = PracticeGold, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Text("Cambiar", color = PracticeMuted, fontSize = 11.sp)
+            Icon(
+                Icons.Outlined.ExpandMore,
+                contentDescription = "Cambiar tiempo: ${selected.label}",
+                modifier = Modifier.size(16.dp),
+                tint = PracticeText
+            )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option.label) },
+                    text = { Text(option.label, fontSize = 11.sp, maxLines = 1) },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                     onClick = {
                         onSelected(option)
                         expanded = false
@@ -1449,35 +1468,30 @@ private fun PracticeColorOption(
         pieceResource(context, Piece(PieceType.KING, color), pieceSet)
     } else 0
 
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (selected) PracticeGreenBg else Color.Transparent,
-            contentColor = if (selected) PracticeGreen else PracticeMuted
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (selected) PracticeGreen else PracticeLine
-        )
+    Box(
+        modifier = modifier
+            .size(30.dp)
+            .background(if (selected) PracticeCard2 else PracticeBg, RoundedCornerShape(0.dp))
+            .border(1.dp, if (selected) PracticeText else PracticeLine2, RoundedCornerShape(0.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (label == "Aleatorio") {
-                Icon(Icons.Outlined.Shuffle, null, tint = if (selected) PracticeGreen else PracticeMuted, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-            } else if (kingRes != 0) {
-                Image(
-                    painter = painterResource(id = kingRes),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .padding(end = 6.dp)
-                )
-            }
-            Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        if (label == "Aleatorio") {
+            Icon(
+                Icons.Outlined.Shuffle,
+                contentDescription = label,
+                tint = if (selected) PracticeText else PracticeMuted,
+                modifier = Modifier.size(18.dp)
+            )
+        } else if (kingRes != 0) {
+            Image(
+                painter = painterResource(id = kingRes),
+                contentDescription = label,
+                modifier = Modifier.size(20.dp),
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Text(label.take(1), color = PracticeText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -1871,21 +1885,20 @@ private fun EngineStatusRow(
 @Composable
 private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit, enabled: Boolean) {
     val levelName = strengthLevelName(strengthPercent)
-    val bandIndex = strengthBandIndex(strengthPercent)
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard, PracticeShape)
-            .border(1.dp, PracticeLine, PracticeShape).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
+            .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Fuerza del motor", color = PracticeText, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 0.3.sp)
+                Text("Fuerza del motor", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
                 Text(
                     "$levelName · ${strengthBandRange(strengthPercent)}",
-                    color = PracticeMuted, fontSize = 10.sp
+                    color = PracticeMuted, fontSize = 9.sp, maxLines = 1
                 )
             }
-            Text("$strengthPercent%", color = PracticeGold, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            Text("$strengthPercent%", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
         Slider(
             value = strengthPercent.toFloat(),
@@ -1893,31 +1906,15 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
             valueRange = 0f..100f,
             steps = 99,
             enabled = enabled,
+            modifier = Modifier.fillMaxWidth().height(22.dp),
             colors = SliderDefaults.colors(
-                thumbColor = PracticeGold,
-                activeTrackColor = PracticeGold,
-                inactiveTrackColor = PracticeLine
+                thumbColor = PracticeText,
+                activeTrackColor = PracticeText,
+                inactiveTrackColor = PracticeLine2,
+                disabledThumbColor = PracticeMuted,
+                disabledActiveTrackColor = PracticeMuted,
+                disabledInactiveTrackColor = PracticeLine
             )
-        )
-        Row(
-            Modifier.fillMaxWidth().padding(top = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            repeat(STRENGTH_BANDS.size) { index ->
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                        .clip(PracticePill)
-                        .background(
-                            if (index <= bandIndex) PracticeGold.copy(alpha = 0.85f) else PracticeLine
-                        )
-                )
-            }
-        }
-        Text(
-            "0% · Principiante  →  100% · Muy difícil",
-            color = PracticeMuted, fontSize = 9.5.sp
         )
     }
 }
@@ -1925,39 +1922,40 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
 @Composable
 private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled: Boolean) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard, PracticeShape)
-            .border(1.dp, PracticeLine, PracticeShape).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
+            .border(1.dp, PracticeLine2, RoundedCornerShape(0.dp)).padding(5.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Velocidad de respuesta", color = PracticeText, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 0.3.sp)
-                Text(AiSpeed.descriptionEs(selected), color = PracticeMuted, fontSize = 10.sp)
+                Text("Velocidad de respuesta", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
+                Text(AiSpeed.descriptionEs(selected), color = PracticeMuted, fontSize = 9.sp, maxLines = 1)
             }
-            Text(AiSpeed.labelEs(selected), color = PracticeGold, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+            Text(AiSpeed.labelEs(selected), color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.fillMaxWidth()) {
             AiSpeed.ALL.forEach { id ->
                 val selectedChip = id == selected
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(PracticePill)
-                        .background(if (selectedChip) PracticeGold.copy(alpha = 0.14f) else PracticeCard2)
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(0.dp))
+                        .background(if (selectedChip) PracticeCard2 else PracticeBg)
                         .border(
                             1.dp,
-                            if (selectedChip) PracticeGold else PracticeLine,
-                            PracticePill
+                            if (selectedChip) PracticeText else PracticeLine2,
+                            RoundedCornerShape(0.dp)
                         )
                         .clickable(enabled = enabled) { onSelect(id) }
-                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                        .padding(vertical = 3.dp, horizontal = 3.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         AiSpeed.labelEs(id),
-                        color = if (selectedChip) PracticeGold else PracticeText,
-                        fontSize = 11.sp,
-                        fontWeight = if (selectedChip) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (selectedChip) PracticeText else PracticeMuted,
+                        fontSize = 9.sp,
+                        fontWeight = if (selectedChip) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
                     )
                 }
@@ -1994,47 +1992,42 @@ private fun PracticeProgressive(
     onToggle: (Boolean) -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
+        modifier = Modifier.fillMaxWidth().background(PracticeCard2, RoundedCornerShape(0.dp))
             .border(
                 1.dp,
-                if (enabled) PracticeGold.copy(alpha = 0.55f) else PracticeLine,
-                RoundedCornerShape(12.dp)
+                if (enabled) PracticeText else PracticeLine2,
+                RoundedCornerShape(0.dp)
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text("Subida progresiva", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Subida progresiva", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = 10.sp, maxLines = 1)
                 Text(
-                    "Sube $PROGRESSIVE_STEP% de nivel tras $PROGRESSIVE_WINS_NEEDED victorias con el nivel actual",
-                    color = PracticeMuted, fontSize = 10.sp
+                    "+$PROGRESSIVE_STEP% tras $PROGRESSIVE_WINS_NEEDED victorias · $wins/$PROGRESSIVE_WINS_NEEDED",
+                    color = PracticeMuted, fontSize = 9.sp, maxLines = 1
                 )
             }
             Switch(
                 checked = enabled,
                 onCheckedChange = onToggle,
+                modifier = Modifier.height(28.dp),
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = PracticeGold,
-                    checkedTrackColor = PracticeGold.copy(alpha = 0.35f),
+                    checkedThumbColor = PracticeText,
+                    checkedTrackColor = PracticeLine2,
                     uncheckedThumbColor = PracticeMuted,
                     uncheckedTrackColor = PracticeLine
                 )
             )
         }
         if (enabled) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                LinearProgressIndicator(
-                    progress = { (wins.toFloat() / PROGRESSIVE_WINS_NEEDED).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                    color = PracticeGold,
-                    trackColor = PracticeLine
-                )
-                Text(
-                    "Victorias en el nivel actual: $wins/$PROGRESSIVE_WINS_NEEDED",
-                    color = PracticeGold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold
-                )
-            }
+            LinearProgressIndicator(
+                progress = { (wins.toFloat() / PROGRESSIVE_WINS_NEEDED).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(4.dp),
+                color = PracticeText,
+                trackColor = PracticeLine2
+            )
         }
     }
 }

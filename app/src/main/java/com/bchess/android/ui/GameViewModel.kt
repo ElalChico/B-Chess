@@ -1481,11 +1481,15 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
             history = moveHistory.toList(),
             lastError = null
         )
-        // Sonido de colocación eliminado: solo captura, jaque (mate se suena aparte)
+        // Sonido de colocación eliminado: solo captura, jaque, movimiento normal.
         if (inCheck) {
             sound.play(SoundType.CHECK)
             if (prefs.vibrateOnCheck) sound.vibrateCheck()
-        } else if (isCapture) sound.play(SoundType.CAPTURE)
+        } else if (isCapture) {
+            sound.play(SoundType.CAPTURE)
+        } else {
+            sound.play(SoundType.MOVE)
+        }
         saveGameStateLocally()
         netSend(MoveMessage(from, to, promotion?.name?.take(1) ?: "", san, uci, fenAfter, System.currentTimeMillis()))
         publishBroadcastMove(
