@@ -147,7 +147,7 @@
 
 - Commit: 5953ec6 (43 archivos, ~2700 inserciones)
 - Tag v1.0.96 creado y subido a origin
-- Release publicada: https://github.com/ElalChico/B-Chess/releases/tag/v1.0.96
+- Release publicada: https://github.com/ElalChico/B-Chess/releases/latest
 - Workflow `B-Chess Android release` corriendo (firma APK con secretos del repo)
 - Desktop 2.2.81 compilado localmente: INSTALADOR/B-Chess-Desktop-2.2.81-Setup.exe
 

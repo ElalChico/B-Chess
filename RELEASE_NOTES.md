@@ -289,7 +289,7 @@
 - **Descarga directa (última versión, siempre actualizada):**
   [`B-Chess-latest.apk`](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
 - **Descarga de esta versión exacta:**
-  [`B-Chess-1.0.116.apk`](https://github.com/ElalChico/B-Chess/releases/download/v1.0.116/B-Chess-1.0.116.apk)
+  [`B-Chess-latest.apk`](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
 - **Página de la release (todos los archivos):**
   [releases/latest](https://github.com/ElalChico/B-Chess/releases/latest)
 
