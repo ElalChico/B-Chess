@@ -115,7 +115,7 @@ jobs:
           fi
           # Genera el APK universal (un solo archivo, compatible con cualquier
           # dispositivo Android).
-          ./gradlew :app:assembleRelease -PbchessVersion="$version" -PbchessMinify="$minify"
+          ./gradlew :app:assembleRelease -PbchessVersion="$version" -PbchessMinify="$minify" -Dorg.gradle.jvmargs=-Xmx4g
           mkdir -p release-assets
           src="app/build/outputs/apk/release/app-release.apk"
           if [ ! -f "$src" ]; then
