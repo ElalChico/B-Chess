@@ -1343,6 +1343,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         if (list.isEmpty()) return
         val from = list.first().first
         val piece = engine.pieceAt(from)
+        android.util.Log.d("BCHESS_DEBUG", "GM.limpiezaPreMove cola=$list from=$from piece=$piece legales=${if (piece != null && piece.color == _ui.value.localColor) engine.legalMovesFor(_ui.value.localColor, from).size else -1}")
         if (piece == null || piece.color != _ui.value.localColor || engine.legalMovesFor(_ui.value.localColor, from).isEmpty()) {
             _ui.value = _ui.value.copy(premoves = emptyList())
         }
@@ -1354,6 +1355,11 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
         if (_ui.value.promotionPending != null) return
         val sel = _ui.value.selection
         val premoveMode = _ui.value.premoveMode || !isMyTurn()
+        android.util.Log.d(
+            "BCHESS_DEBUG",
+            "GM.onSquareTap sq=$sq myTurn=${isMyTurn()} premoveMode=$premoveMode selFrom=${sel.from} " +
+                "targets=${sel.legalTargets} premoves=${_ui.value.premoves} local=${_ui.value.localColor}"
+        )
         // Si es mi turno y el modo premove está desactivado, selecciono/muevo normalmente;
         // en modo premove todo tap encola como premove.
         if (!premoveMode) {
@@ -1371,6 +1377,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 return
             }
             if (sel.from != null) {
+                android.util.Log.d("BCHESS_DEBUG", "GM → Movimiento ilegal sq=$sq from=${sel.from} targets=${sel.legalTargets} myTurn=${isMyTurn()}")
                 _ui.value = _ui.value.copy(
                     selection = sel.copy(from = null, legalTargets = emptyList(), errorSquare = sq),
                     lastError = "Movimiento ilegal"
@@ -1425,6 +1432,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
                 // Primer premove ilegal en la posición actual.
                 // Modo parcial: se descarta solo ESTE premove y sigue la cola.
                 // Modo clásico (defecto): se descarta la cola entera.
+                android.util.Log.d("BCHESS_DEBUG", "GM.executePremove → ILEGAL from=$from to=$to legales=${legal.map { it.to }} parcial=${prefs.premoveCancelPartial}")
                 if (prefs.premoveCancelPartial) {
                     _ui.value = _ui.value.copy(premoves = _ui.value.premoves.drop(1))
                     continue
@@ -1442,6 +1450,7 @@ class GameViewModel(private val appContext: Context) : ViewModel() {
 
     private fun attemptMove(from: Int, to: Int, promotion: PieceType? = null) {
         val validation = engine.validateMove(from, to, promotion)
+        android.util.Log.d("BCHESS_DEBUG", "GM.attemptMove $from→$to promo=$promotion validation=$validation myTurn=${isMyTurn()}")
         if (validation != MoveValidation.OK) {
             when (validation) {
                 MoveValidation.NO_PIECE -> showError("No hay pieza ahí")

@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import android.graphics.BitmapFactory
+import android.util.Log
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.bchess.android.core.ChessEngine
@@ -422,12 +423,17 @@ fun PracticeScreen(
         resetGame()
         gameStarted = true
         clockManager.start()
+        Log.d("BCHESS_DEBUG", "startNewGame player=$resolved s2m=${engine.sideToMove()}")
         if (resolved == ChessColor.BLACK) requestEngineMoveRef?.invoke()
     }
 
     requestEngineMoveRef = {
-        if (gameEnd != null || !gameStarted || paused) Unit
-        else if (engineRequestPending) Unit   // ya hay una petición en vuelo
+        if (gameEnd != null || !gameStarted || paused) {
+            Log.d("BCHESS_DEBUG", "requestEngine IGNORADO (end=$gameEnd started=$gameStarted paused=$paused)")
+        }
+        else if (engineRequestPending) {   // ya hay una petición en vuelo
+            Log.d("BCHESS_DEBUG", "requestEngine IGNORADO: petición ya en vuelo")
+        }
         else {
             val current = playerColor
             // Solo se pide jugada al motor cuando es REALMENTE su turno.
@@ -436,12 +442,14 @@ fun PracticeScreen(
             val engineTurn = current == null || engine.sideToMove() != current
             if (!engineTurn) {
                 // Turno del jugador: no se hace nada.
+                Log.d("BCHESS_DEBUG", "requestEngine: turno del jugador, nada que hacer")
             } else {
                 engineRequestPending = true
                 engineMovePending = false
                 thinking = true
                 error = null
                 val token = gameToken
+                Log.d("BCHESS_DEBUG", "requestEngine PEDIDA (token=$token s2m=${engine.sideToMove()})")
                 coroutineScope.launch {
                 var applied = false
                 try {
@@ -452,8 +460,8 @@ fun PracticeScreen(
                     val response = engineManager.bestMoveFromSnapshot(engine.snapshot, prefs.strengthPercent, prefs.aiSpeed)
                     // Si mientras pensaba se reinició la partida, la respuesta
                     // ya no sirve: se descarta.
-                    if (token != gameToken) return@launch
-                    if (gameEnd != null) return@launch
+                    if (token != gameToken) { Log.d("BCHESS_DEBUG", "engine: token caducado ($token≠$gameToken), descartado"); return@launch }
+                    if (gameEnd != null) { Log.d("BCHESS_DEBUG", "engine: partida terminada, jugada descartada"); return@launch }
                     if (paused) {
                         // Se pausó mientras el motor pensaba: no se aplica la jugada
                         // (el reloj está parado), se marca como pendiente y se
@@ -470,14 +478,19 @@ fun PracticeScreen(
                     // dejando el turno del motor el usuario no puede mover nada.
                     val move = legal.firstOrNull { it.uci() == response } ?: legal.firstOrNull()
                     if (move == null) {
+                        Log.d("BCHESS_DEBUG", "engine: SIN jugadas legales (response=$response) → detectEnd")
                         // No hay jugadas legales: la partida ha terminado.
                         engine.detectEnd()?.let { finishWith(it) }
                         return@launch
+                    }
+                    if (move.uci() != response) {
+                        Log.d("BCHESS_DEBUG", "engine: response=$response NO encaja; alternativa=${move.uci()}")
                     }
                     val mover = engine.sideToMove()
                     val captured = engine.pieceAt(move.to) != null
                     val san = try { engine.toSAN(move) } catch (_: Exception) { move.uci() }
                     if (!engine.doMove(move)) {
+                        Log.d("BCHESS_DEBUG", "engine: doMove FALLO ${move.uci()}")
                         engine.detectEnd()?.let { finishWith(it) }
                         return@launch
                     }
@@ -488,8 +501,10 @@ fun PracticeScreen(
                     clockManager.onMovePlayed(mover)
                     refreshAfterMove(move)
                     playMoveSound(captured, gameEnd)
+                    Log.d("BCHESS_DEBUG", "engine JUGÓ ${move.uci()} (mover=$mover) s2mAhora=${engine.sideToMove()} gameEnd=$gameEnd")
                     if (gameEnd == null && !paused) executePremoveIfAnyRef?.invoke()
                 } catch (e: Exception) {
+                    Log.w("BCHESS_DEBUG", "engine EXCEPCIÓN: ${e.javaClass.simpleName}: ${e.message}", e)
                     if (!applied && gameEnd == null) {
                         // El motor falló: se intenta una jugada legal segura para
                         // no dejar la partida bloqueada.
@@ -516,6 +531,7 @@ fun PracticeScreen(
                 } finally {
                     engineRequestPending = false
                     thinking = false
+                    Log.d("BCHESS_DEBUG", "engine FINALLY applied=$applied movePending=$engineMovePending s2m=${engine.sideToMove()}")
                     // Si al aplicar el premove del jugador vuelve a ser el turno
                     // del motor, se pide su jugada. Sin esto, la cadena
                     // motor -> premove -> motor se cortaba y la partida
@@ -534,17 +550,19 @@ fun PracticeScreen(
         if (premoves.isEmpty() || !gameStarted || gameEnd != null || paused) Unit else {
             val currentColor = playerColor
             if (currentColor != null && engine.sideToMove() == currentColor) {
+                Log.d("BCHESS_DEBUG", "executePremove cola=$premoves s2m=${engine.sideToMove()}")
                 // La política de la cola vive en PremoveExecutor (con tests):
                 // premove imposible, pieza que ya no está o jugada que no
                 // resuelve un jaque -> se descarta la cola ENTERA (no solo el
                 // primer movimiento). Un premove que sí resuelve el jaque SE
                 // EJECUTA.
                 when (val out = PremoveExecutor.execute(engine, premoves, currentColor)) {
-                    is PremoveExecutor.Outcome.Noop -> Unit
+                    is PremoveExecutor.Outcome.Noop -> Log.d("BCHESS_DEBUG", "executePremove → Noop")
                     is PremoveExecutor.Outcome.Invalid -> {
                         // Modo "solo la jugada imposible": se descarta solo este premove
                         // y se reintenta con el resto de la cola (el turno sigue siendo
                         // nuestro). Modo clásico: toda la cola se descarta.
+                        Log.d("BCHESS_DEBUG", "executePremove → Invalid parcial=${prefs.premoveCancelPartial}")
                         if (prefs.premoveCancelPartial) {
                             premoves = premoves.drop(1)
                             if (premoves.isNotEmpty()) executePremoveIfAnyRef?.invoke()
@@ -553,12 +571,14 @@ fun PracticeScreen(
                         }
                     }
                     is PremoveExecutor.Outcome.Rejected -> {
+                        Log.d("BCHESS_DEBUG", "executePremove → Rejected (jaque no resuelto)")
                         premoves = emptyList()
                         error = "No se pudo aplicar el premove"
                     }
                     is PremoveExecutor.Outcome.Executed -> {
                         val move = out.move
                         premoves = out.remaining
+                        Log.d("BCHESS_DEBUG", "executePremove → EXECUTED ${move.uci()} restantes=${out.remaining} s2mAhora=${engine.sideToMove()}")
                         val captured = move.isCapture
                         val san = if (out.san.isBlank()) move.uci() else out.san
                         uciHistory.add(move.uci())
@@ -597,8 +617,10 @@ fun PracticeScreen(
         if (engine.sideToMove() != current && !thinking) {
             if (engineRetries < 3) {
                 engineRetries++
+                Log.d("BCHESS_DEBUG", "INVARIANTE: turno motor sin petición → retry #$engineRetries")
                 requestEngineMoveRef?.invoke()
             } else {
+                Log.w("BCHESS_DEBUG", "INVARIANTE: motor agotó $engineRetries reintentos → bloqueado")
                 error = "El motor no ha podido responder. Reinicia la partida."
             }
         }
@@ -610,6 +632,7 @@ fun PracticeScreen(
         paused = next
         clockManager.setPaused(next)
         sound?.play(SoundType.PAUSE)
+        Log.d("BCHESS_DEBUG", "togglePause → paused=$next pending=$engineMovePending s2m=${engine.sideToMove()}")
         if (!next) {
             // Al reanudar, si el motor tenía una jugada pendiente (se pausó
             // mientras pensaba) se vuelve a pedir. Si no, no se hace nada:
@@ -651,9 +674,18 @@ fun PracticeScreen(
         val currentColor = playerColor ?: return
         // Permitir premove aunque Stockfish esté pensando (thinking).
         // Solo bloqueamos si la partida no ha empezado, está en pausa o terminó.
-        if (!gameStarted || paused || gameEnd != null) return
+        if (!gameStarted || paused || gameEnd != null) {
+            Log.d("BCHESS_DEBUG", "onSquareTap IGNORADO sq=$square gameStarted=$gameStarted paused=$paused gameEnd=$gameEnd")
+            return
+        }
         val myTurn = gameStarted && engine.sideToMove() == currentColor
         val selected = selection
+        Log.d(
+            "BCHESS_DEBUG",
+            "onSquareTap sq=$square myTurn=$myTurn s2m=${engine.sideToMove()} player=$currentColor " +
+                "selFrom=${selected.from} targets=${selected.legalTargets} premoves=$premoves " +
+                "thinking=$thinking pend=$engineRequestPending premoveMode=$premoveMode"
+        )
 
         // EN TU TURNO siempre se juega directo: nada de pasar por la cola de
         // premove. Antes, con el modo premove activado, un toque tuyo se
@@ -668,6 +700,7 @@ fun PracticeScreen(
             val piece = engine.pieceAt(square)
             if (piece?.color == currentColor) {
                 val targets = engine.legalMovesFrom(square).map { it.to }.distinct()
+                Log.d("BCHESS_DEBUG", "  → selecciono propia sq=$square targets=$targets")
                 selection = BoardSelection(
                     from = square,
                     legalTargets = targets,
@@ -680,19 +713,23 @@ fun PracticeScreen(
             // Carrera turno/rival: la selección pudo calcularse durante el turno
             // rival (patrón de premove) y el rival ya movió; se RECALCULAN los
             // destinos legales con el estado actual antes de rechazar la jugada.
-            if (from != null && square in engine.legalMovesFrom(from).map { it.to }) {
+            val freshTargets = if (from != null) engine.legalMovesFrom(from).map { it.to } else emptyList()
+            if (from != null && square in freshTargets) {
                 val move = engine.legalMoves().firstOrNull {
                     it.from == from && it.to == square && (it.promotion == null || it.promotion == PieceType.QUEEN)
                 } ?: engine.legalMoves().firstOrNull { it.from == from && it.to == square } ?: run {
+                    Log.d("BCHESS_DEBUG", "  → move null from=$from to=$square (legalMoves sin pareja)")
                     selection = BoardSelection(null, lastMove = lastMove)
                     return
                 }
                 val captured = engine.pieceAt(move.to) != null
                 val san = try { engine.toSAN(move) } catch (_: Exception) { move.uci() }
                 if (!engine.doMove(move)) {
+                    Log.d("BCHESS_DEBUG", "  → doMove FALLO ${move.uci()}")
                     error = "No se pudo aplicar el movimiento"
                     return
                 }
+                Log.d("BCHESS_DEBUG", "  → MOVIMIENTO JUGADO ${move.uci()} san=$san s2mAhora=${engine.sideToMove()}")
                 uciHistory.add(move.uci())
                 sanHistory.add(if (san.isBlank()) move.uci() else san)
                 clockManager.onMovePlayed(currentColor)
@@ -704,6 +741,11 @@ fun PracticeScreen(
                 if (gameEnd == null && !paused) requestEngineMoveRef?.invoke()
                 if (gameEnd == null && !paused) executePremoveIfAnyRef?.invoke()
             } else {
+                Log.d(
+                    "BCHESS_DEBUG",
+                    "  → RECHAZADO (ilegal) sq=$square from=$from freshTargets=$freshTargets " +
+                        "selTargets=${selected.legalTargets} s2m=${engine.sideToMove()}"
+                )
                 if (selected.from != null) sound?.play(SoundType.ILLEGAL)
                 selection = BoardSelection(null, lastMove = lastMove)
             }
@@ -725,9 +767,11 @@ fun PracticeScreen(
             // pieza que el rival moverá, encimar sobre pieza propia). La legalidad
             // completa se valida AL EJECUTAR (PremoveExecutor). Con legalMovesFor
             // el tap recibía ILLEGAL aunque el patrón era correcto.
+            val pTargets = engine.premoveMovesFor(currentColor, square).map { it.to }.distinct()
+            Log.d("BCHESS_DEBUG", "  → selección premove sq=$square patternTargets=$pTargets")
             selection = BoardSelection(
                 from = square,
-                legalTargets = engine.premoveMovesFor(currentColor, square).map { it.to }.distinct(),
+                legalTargets = pTargets,
                 lastMove = lastMove
             )
             return
@@ -736,6 +780,7 @@ fun PracticeScreen(
             val from = selected.from
             if (from != null && square in selected.legalTargets) {
                 premoves = premoves + (from to square)
+                Log.d("BCHESS_DEBUG", "  → PREMOVE ENCOLADO ($from→$square) cola=$premoves")
                 selection = BoardSelection(null, lastMove = lastMove)
                 sound?.play(SoundType.CLICK)
                 // Queda en cola hasta que vuelva a tocarnos; se ejecuta entonces
@@ -745,6 +790,7 @@ fun PracticeScreen(
                 // Destino no válido para premove: antes no pasaba NADA y el
                 // tablero parecía bloqueado. Ahora avisa, marca el error un
                 // instante y limpia la selección para poder elegir otra pieza.
+                Log.d("BCHESS_DEBUG", "  → premove DESTINO INVÁLIDO sq=$square from=$from selTargets=${selected.legalTargets}")
                 sound?.play(SoundType.ILLEGAL)
                 selection = BoardSelection(null, lastMove = lastMove, checkKingSquare = selected.checkKingSquare, errorSquare = square)
                 coroutineScope.launch {
@@ -755,6 +801,7 @@ fun PracticeScreen(
             return
         }
         if (selected.from != null) {
+            Log.d("BCHESS_DEBUG", "  → fuera de turno y sin premoveMode: ILLEGAL sq=$square")
             sound?.play(SoundType.ILLEGAL)
             selection = BoardSelection(null, lastMove = lastMove)
         }
