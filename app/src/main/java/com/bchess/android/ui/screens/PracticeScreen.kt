@@ -166,6 +166,7 @@ fun PracticeScreen(
     // Por defecto se muestra "Aleatorio" (null): el color se resuelve al empezar.
     var playerColor by remember { mutableStateOf<ChessColor?>(null) }
     var gameStarted by remember { mutableStateOf(false) }
+    var isGameActive by remember { mutableStateOf(false) }
     var forceSetup by remember { mutableStateOf(false) }
     var premoves by remember { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
     // El modo premove se inicializa con la preferencia global (Ajustes).
@@ -352,6 +353,7 @@ fun PracticeScreen(
         lastMove = null
         error = null
         thinking = false
+        isGameActive = false
     }
 
     fun finishWith(end: GameEnd) {
@@ -422,6 +424,7 @@ fun PracticeScreen(
         forceSetup = false
         resetGame()
         gameStarted = true
+        isGameActive = true
         clockManager.start()
         Log.d("BCHESS_DEBUG", "startNewGame player=$resolved s2m=${engine.sideToMove()}")
         if (resolved == ChessColor.BLACK) requestEngineMoveRef?.invoke()
