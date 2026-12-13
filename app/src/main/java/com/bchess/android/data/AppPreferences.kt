@@ -314,6 +314,15 @@ class AppPreferences(context: Context) {
             _settingsVersion = 4
             p.edit().putInt("settings_version", 4).apply()
         }
+        if (currentVersion < 5) {
+            // v5: orden estricto de premoves — un premove ilegal se descarta solo,
+            // nunca toda la cola (evita que se salten movimientos encolados).
+            // OJO: no asignar _premoveCancelPartial aquí (su delegado se inicializa
+            // más abajo); basta persistir el valor y se leerá al inicializarse.
+            p.edit().putBoolean("premove_cancel_partial", true).apply()
+            _settingsVersion = 5
+            p.edit().putInt("settings_version", 5).apply()
+        }
     }
 
     fun setStrengthPercent(v: Int) {
@@ -355,7 +364,7 @@ class AppPreferences(context: Context) {
      * cancela la cola entera en el primer premove inválido. En ambos casos un premove
      * que captura al atacante o bloquea el jaque se ejecuta (legalidad al ejecutar).
      */
-    private var _premoveCancelPartial by mutableStateOf(p.getBoolean("premove_cancel_partial", false))
+    private var _premoveCancelPartial by mutableStateOf(p.getBoolean("premove_cancel_partial", true))
     val premoveCancelPartial: Boolean get() = _premoveCancelPartial
 
     /** Color del resaltado del último movimiento (default: Amarillo). */

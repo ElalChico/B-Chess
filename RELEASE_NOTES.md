@@ -1,24 +1,18 @@
-# B-Chess 1.0.139
-
-## Novedades
-
-- **Botones grandes y cuadrados en VS IA**: todos los controles de la partida
-  y de la configuración miden 52–68dp con esquinas rectas, pensados para tablet.
-  **«COMENZAR PARTIDA»** ahora es oscuro, cuadrado y grande.
-- **Color con iconos de pieza**: el selector de color global usa el rey blanco,
-  el rey negro y el icono de aleatorio en lugar de letras.
-- **Ajustes agrupado por temática**: cabeceras de grupo — Interfaz y tablero,
-  Sonido y vibración, Partida, Red y privacidad, Cuenta y datos, Aplicación —
-  con todos los controles más grandes y cuadrados (chips, interruptores,
-  filas de acción y steppers).
-- **Actualización visible en Inicio**: mientras se busca, descarga o instala
-  una actualización, Inicio muestra la animación de progreso real (barra con
-  porcentaje) y el botón «Actualizar ahora» cuando hay versión nueva.
-- **Conexiones con nuevo estilo**: el centro de conexiones y sus sub-pestañas
-  (Bluetooth/P2P/Red local, Crear/Unirme, modo anfitrión, QR y dispositivos
-  cercanos) usan baldosas y botones grandes y cuadrados en toda la pantalla.
+# B-Chess 1.0.140
 
 ## Correcciones
 
-- La pantalla de configuración VS IA ya tiene scroll en horizontal: el botón
-  de comenzar la partida no queda cortado en tablet.
+- **Premove en orden estricto, sin saltarse movimientos**: la cola de premoves
+  se ejecuta uno por turno, siempre después de la jugada del rival. Si un
+  premove deja de ser legal, se descarta **solo ese** y el resto de la cola
+  se conserva para los turnos siguientes (antes se descartaba toda la cola).
+- El jaque ya no vacía la cola de premoves: el ejecutor comprueba que el
+  premove resuelva el jaque y solo descarta los que no lo resuelven.
+- Una jugada manual ya no borra los premoves encolados: ocupan los turnos
+  siguientes en orden, tras cada jugada del rival.
+- Corregido un fallo de arranque en instalaciones nuevas al migrar ajustes.
+
+Incluye todo lo de la 1.0.139: botones grandes y cuadrados en VS IA,
+«COMENZAR PARTIDA» oscuro, color con iconos de pieza, Ajustes agrupado por
+temática, progreso real de actualización en Inicio y Conexiones con nuevo
+estilo grande y cuadrado en todas sus pantallas.

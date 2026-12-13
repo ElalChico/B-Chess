@@ -250,7 +250,7 @@ fun SettingsScreen(
             ) { prefs.setPremoveEnabled(it) }
             ToggleRow(
                 t("Cancelar solo la jugada imposible", "Cancel only the impossible move"),
-                t("Si una jugada premeditada deja de ser legal, se descarta solo esa y se sigue con el resto de la cola. Desactivado cancela toda la cola al fallar una. El jaque que resuelve el premove se ejecuta siempre; clic fuera cancela.", "If a premoved move becomes illegal, only that one is discarded and the rest of the queue still plays. Off clears the whole queue when one fails. Check-resolving premoves always play; tap outside cancels."),
+                t("Si una jugada premeditada deja de ser legal, se descarta solo esa; el resto de la cola sigue en orden en los turnos siguientes, tras la jugada del rival. Desactivado cancela toda la cola al fallar una. El jaque que resuelve el premove se ejecuta siempre; clic fuera cancela.", "If a premoved move becomes illegal, only that one is discarded; the rest of the queue still plays in order on following turns, after the opponent's move. Off clears the whole queue when one fails. Check-resolving premoves always play; tap outside cancels."),
                 prefs.premoveCancelPartial
             ) { prefs.setPremoveCancelPartial(it) }
             // Paleta de color para el resaltado del último movimiento

@@ -386,10 +386,9 @@ fun PracticeScreen(
         } else null
         selection = BoardSelection(null, lastMove = lastMove, checkKingSquare = checkedKing)
 
-        val current = playerColor
-        if (current != null && engine.sideToMove() == current && engine.isInCheck(current)) {
-            premoves = emptyList()
-        }
+        // Sin vaciar la cola por jaque: el ejecutor ya valida que el premove
+        // resuelva el jaque (legalMovesFor); si no lo resuelve, se descarta
+        // solo ese premove y el resto sigue en orden en los turnos siguientes.
         val detected = engine.detectEnd()
         if (detected != null) {
             finishWith(detected)
@@ -561,20 +560,16 @@ fun PracticeScreen(
                 when (val out = PremoveExecutor.execute(engine, premoves, currentColor)) {
                     is PremoveExecutor.Outcome.Noop -> Log.d("BCHESS_DEBUG", "executePremove → Noop")
                     is PremoveExecutor.Outcome.Invalid -> {
-                        // Modo "solo la jugada imposible": se descarta solo este premove
-                        // y se reintenta con el resto de la cola (el turno sigue siendo
-                        // nuestro). Modo clásico: toda la cola se descarta.
-                        Log.d("BCHESS_DEBUG", "executePremove → Invalid parcial=${prefs.premoveCancelPartial}")
-                        if (prefs.premoveCancelPartial) {
-                            premoves = premoves.drop(1)
-                            if (premoves.isNotEmpty()) executePremoveIfAnyRef?.invoke()
-                        } else {
-                            premoves = emptyList()
-                        }
+                        // Orden estricto, sin saltos: si un premove ya no es legal se
+                        // descarta SOLO ese y el resto de la cola se conserva para los
+                        // turnos siguientes, siempre DESPUÉS de la jugada del rival
+                        // (nunca se ejecuta el siguiente en el mismo turno).
+                        Log.d("BCHESS_DEBUG", "executePremove → Invalid (se descarta solo este; quedan ${premoves.size - 1})")
+                        premoves = premoves.drop(1)
                     }
                     is PremoveExecutor.Outcome.Rejected -> {
-                        Log.d("BCHESS_DEBUG", "executePremove → Rejected (jaque no resuelto)")
-                        premoves = emptyList()
+                        Log.d("BCHESS_DEBUG", "executePremove → Rejected (se descarta solo este)")
+                        premoves = premoves.drop(1)
                         error = "No se pudo aplicar el premove"
                     }
                     is PremoveExecutor.Outcome.Executed -> {
@@ -741,9 +736,10 @@ fun PracticeScreen(
                 uciHistory.add(move.uci())
                 sanHistory.add(if (san.isBlank()) move.uci() else san)
                 clockManager.onMovePlayed(currentColor)
-                // Una jugada real invalida cualquier premove encolado (la posición
-                // ya no es la que se planeó): se descarta la cola entera.
-                premoves = emptyList()
+                // La jugada manual ocupa ESTE turno; la cola de premoves se conserva
+                // para los turnos siguientes (tras la jugada del rival), en orden y
+                // sin saltarse movimientos. El ejecutor validará cada uno al llegar
+                // su turno y descartará solo los que ya no sean legales.
                 refreshAfterMove(move)
                 playMoveSound(captured, gameEnd)
                 if (gameEnd == null && !paused) requestEngineMoveRef?.invoke()
