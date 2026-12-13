@@ -668,8 +668,8 @@ fun SettingsScreen(
             }
             if (onBackToPractice != null) {
                 ActionRow(
-                    title = t("Volver a practicar", "Back to practice"),
-                    subtitle = t("Reanuda la partida contra Stockfish", "Resume the game against Stockfish"),
+                    title = t("Volver a la partida (VS IA)", "Back to the game (vs AI)"),
+                    subtitle = t("Vuelve al tablero sin perder la partida en curso", "Return to the board without losing the current game"),
                     onClick = onBackToPractice
                 )
             }

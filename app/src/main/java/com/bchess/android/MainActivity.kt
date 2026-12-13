@@ -300,6 +300,7 @@ class MainActivity : ComponentActivity() {
         var replayRecord by remember { mutableStateOf<GameRecord?>(null) }
         var rivalProfileFromScreen by remember { mutableStateOf<Screen?>(null) }
         var returnToPracticeFromSettings by remember { mutableStateOf(false) }
+        var practiceResumeSignal by remember { mutableStateOf(0) }
         var broadcastPanelOpen by remember { mutableStateOf(false) }
         var screenCutRelayOpen by remember { mutableStateOf(false) }
         val updateScope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
@@ -581,7 +582,8 @@ class MainActivity : ComponentActivity() {
                         screen = Screen.REPLAY
                     },
                     onGameStateChange = { practiceInProgress = it },
-                    onSetupChange = { practiceSetupVisible = it }
+                    onSetupChange = { practiceSetupVisible = it },
+                    resumeSignal = practiceResumeSignal
                 )
             }
             when (screen) {
@@ -842,9 +844,10 @@ class MainActivity : ComponentActivity() {
                     },
                     onExit = { activity.finish() },
                     activity = activity,
-                    onBackToPractice = if (returnToPracticeFromSettings) {
+                    onBackToPractice = if (returnToPracticeFromSettings || practiceInProgress) {
                         {
                             returnToPracticeFromSettings = false
+                            practiceResumeSignal++
                             screen = Screen.PRACTICE
                         }
                     } else {
@@ -990,6 +993,7 @@ class MainActivity : ComponentActivity() {
                         screen = Screen.GAME
                     } else if (practiceInProgress) {
                         returnToPracticeFromSettings = false
+                        practiceResumeSignal++
                         screen = Screen.PRACTICE
                     }
                 },

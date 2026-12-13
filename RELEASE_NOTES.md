@@ -1,18 +1,23 @@
-# B-Chess 1.0.140
+# B-Chess 1.0.141
+
+## Novedades
+
+- **Reloj personalizado**: en la configuración VS IA, el selector de tiempo
+  incluye «Personalizado…» con minutos (1–120) e incremento en segundos
+  (0–30) mediante botones grandes cuadrados. La elección se guarda y se
+  restaura al abrir la pantalla.
+- **Menú de reloj bien anclado**: la lista de tiempos se abre centrada bajo
+  su botón (ancho acotado, con scroll), ya no pegada al borde izquierdo.
 
 ## Correcciones
 
-- **Premove en orden estricto, sin saltarse movimientos**: la cola de premoves
-  se ejecuta uno por turno, siempre después de la jugada del rival. Si un
-  premove deja de ser legal, se descarta **solo ese** y el resto de la cola
-  se conserva para los turnos siguientes (antes se descartaba toda la cola).
-- El jaque ya no vacía la cola de premoves: el ejecutor comprueba que el
-  premove resuelva el jaque y solo descarta los que no lo resuelven.
-- Una jugada manual ya no borra los premoves encolados: ocupan los turnos
-  siguientes en orden, tras cada jugada del rival.
-- Corregido un fallo de arranque en instalaciones nuevas al migrar ajustes.
+- **Volver a la partida desde Ajustes**: en partida VS IA hay ahora dos
+  accesos claros y separados — el botón verde «CONFIGURACIÓN DE PARTIDA»
+  (ajustes de la IA: motor, fuerza, reloj, color) y el engranaje
+  (configuración global). Al volver desde los ajustes globales —con el botón
+  «Volver a la partida (VS IA)» o con el botón flotante— se aterriza en el
+  **tablero**, nunca en la configuración de la IA, sin perder la partida.
 
-Incluye todo lo de la 1.0.139: botones grandes y cuadrados en VS IA,
-«COMENZAR PARTIDA» oscuro, color con iconos de pieza, Ajustes agrupado por
-temática, progreso real de actualización en Inicio y Conexiones con nuevo
-estilo grande y cuadrado en todas sus pantallas.
+Incluye todo lo de la 1.0.140: premove en orden estricto sin saltarse
+movimientos, y lo de la 1.0.139 (interfaces grandes y cuadradas en VS IA,
+Ajustes por grupos, progreso de actualización en Inicio y Conexiones).

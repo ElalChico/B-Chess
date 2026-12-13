@@ -436,6 +436,18 @@ class AppPreferences(context: Context) {
     fun setClockAI(v: String) { _clockAI = v; p.edit().putString("clock_ai", v).apply() }
     fun setClockOnline(v: String) { _clockOnline = v; p.edit().putString("clock_online", v).apply() }
 
+    // ==== Último reloj elegido en Práctica (incluye personalizado) ====
+    // -1 = sin elección guardada (se usa el inicial por defecto de la pantalla).
+    private var _lastClockTimeMs by mutableLongStateOf(p.getLong("last_clock_ms", -1L))
+    val lastClockTimeMs: Long get() = _lastClockTimeMs
+    private var _lastClockIncMs by mutableLongStateOf(p.getLong("last_clock_inc_ms", 0L))
+    val lastClockIncMs: Long get() = _lastClockIncMs
+
+    fun setLastClock(timeMs: Long, incMs: Long) {
+        _lastClockTimeMs = timeMs; _lastClockIncMs = incMs
+        p.edit().putLong("last_clock_ms", timeMs).putLong("last_clock_inc_ms", incMs).apply()
+    }
+
     // ==== ELO v2.0: nivel declarado en el onboarding ====
     // -1 = sin responder; 0 = principiante; 1 = intermedio; 2 = avanzado.
     // Siembra el rating inicial del perfil Room (800 / 1400 / 2000).

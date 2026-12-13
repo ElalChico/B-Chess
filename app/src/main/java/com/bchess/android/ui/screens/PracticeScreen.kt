@@ -73,6 +73,9 @@ import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.bchess.android.core.ChessEngine
 import com.bchess.android.core.Color as ChessColor
 import com.bchess.android.core.GameEnd
@@ -150,7 +153,10 @@ fun PracticeScreen(
     onGameStateChange: ((Boolean) -> Unit)? = null,
     isFullscreen: Boolean = false,
     onToggleFullscreen: () -> Unit = {},
-    onSetupChange: ((Boolean) -> Unit)? = null
+    onSetupChange: ((Boolean) -> Unit)? = null,
+    // Señal externa de "volver a la partida": al incrementarse, se sale del
+    // setup de la IA y se muestra el tablero (p. ej. al volver de Ajustes globales).
+    resumeSignal: Int = 0
 ) {
     val engine = remember { ChessEngine() }
     val coroutineScope = rememberCoroutineScope()
@@ -203,15 +209,26 @@ fun PracticeScreen(
     }
 
     var timeControl by remember(initialTimeMs, initialIncrementMs) {
+        // Se restaura la última elección (incluido reloj personalizado) si existe.
+        val lastMs = prefs.lastClockTimeMs
+        val lastInc = prefs.lastClockIncMs
         mutableStateOf(
-            PredefinedControls.options.firstOrNull {
-                it.timeMs == initialTimeMs && it.incrementMs == initialIncrementMs
-            } ?: TimeControlOption(
-                label = if (initialTimeMs == 0L) "Ilimitado" else
-                    "${initialTimeMs / 60_000} + ${initialIncrementMs / 1_000}",
-                timeMs = initialTimeMs,
-                incrementMs = initialIncrementMs
-            )
+            if (lastMs >= 0L) {
+                TimeControlOption(
+                    label = if (lastMs == 0L) "Ilimitado" else "${lastMs / 60_000} + ${lastInc / 1_000}",
+                    timeMs = lastMs,
+                    incrementMs = lastInc
+                )
+            } else {
+                PredefinedControls.options.firstOrNull {
+                    it.timeMs == initialTimeMs && it.incrementMs == initialIncrementMs
+                } ?: TimeControlOption(
+                    label = if (initialTimeMs == 0L) "Ilimitado" else
+                        "${initialTimeMs / 60_000} + ${initialIncrementMs / 1_000}",
+                    timeMs = initialTimeMs,
+                    incrementMs = initialIncrementMs
+                )
+            }
         )
     }
     var thinking by remember { mutableStateOf(false) }
@@ -223,6 +240,11 @@ fun PracticeScreen(
     val setupVisible = !gameStarted || forceSetup
     LaunchedEffect(setupVisible) {
         onSetupChange?.invoke(setupVisible)
+    }
+    // Volver desde Ajustes globales (o con el botón flotante) debe caer en el
+    // tablero, nunca en la configuración de la IA.
+    LaunchedEffect(resumeSignal) {
+        if (resumeSignal > 0) forceSetup = false
     }
 
     var lastMove by remember { mutableStateOf<Pair<Int, Int>?>(null) }
@@ -822,7 +844,10 @@ fun PracticeScreen(
             onAiSpeedChange = { prefs.setAiSpeed(it) },
             timeControl = timeControl,
             timeControls = (PredefinedControls.options + timeControl).distinctBy { it.timeMs to it.incrementMs },
-            onTimeControlChange = { timeControl = it },
+            onTimeControlChange = {
+                timeControl = it
+                prefs.setLastClock(it.timeMs, it.incrementMs)
+            },
             playerColor = playerColor,
             onPlayerColorChange = { playerColor = it },
             onBack = onBack,
@@ -1027,7 +1052,7 @@ fun PracticeScreen(
                             timeLabel = timeControl.label,
                             engineShort = if (prefs.engineType == AppPreferences.EngineType.CLOUD) "Nube" else "Local",
                             aiSpeed = prefs.aiSpeed,
-                            onOpenSettings = { forceSetup = true },
+                            onOpenSettings = onOpenSettings,
                             premoveMode = premoveMode,
                             onTogglePremoveMode = {
                                 premoveMode = !premoveMode
@@ -1129,7 +1154,7 @@ fun PracticeScreen(
                                 timeLabel = timeControl.label,
                             engineShort = if (prefs.engineType == AppPreferences.EngineType.CLOUD) "Nube" else "Local",
                                 aiSpeed = prefs.aiSpeed,
-                                onOpenSettings = { forceSetup = true },
+                                onOpenSettings = onOpenSettings,
                                 premoveMode = premoveMode,
                                 onTogglePremoveMode = {
                                     premoveMode = !premoveMode
@@ -1520,7 +1545,7 @@ private fun PracticeHeader(
         ) {
             Icon(
                 Icons.Outlined.Settings,
-                contentDescription = "Configuración",
+                contentDescription = "Configuración global",
                 tint = if (enabled) PracticeGold else PracticeMuted,
                 modifier = Modifier.size(28.dp)
             )
@@ -2211,7 +2236,7 @@ private fun PracticeGameStatus(
     }
 }
 
-/** Botón cuadrado grande para seleccionar tiempo (30dp) */
+/** Botón cuadrado grande para seleccionar tiempo (con reloj personalizado). */
 @Composable
 private fun PracticeTimeControlCard(
     timeControl: TimeControlOption,
@@ -2221,50 +2246,207 @@ private fun PracticeTimeControlCard(
     isTablet: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val space = if (isTablet) 4.dp else 3.dp
-    val padding = if (isTablet) 8.dp else 5.dp
-    val fontSize = if (isTablet) 11.sp else 10.sp
-    val labelSize = if (isTablet) 10.sp else 9.sp
-    
-    OutlinedButton(
-        onClick = { expanded = true },
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(if (isTablet) 60.dp else 52.dp),
-        shape = RoundedCornerShape(2.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2)
-    ) {
-        Text(timeControl.label, color = if (enabled) PracticeText else PracticeMuted, fontSize = fontSize)
-        Spacer(modifier = Modifier.size(8.dp))
-        Icon(Icons.Outlined.ExpandMore, null, tint = PracticeText)
-    }
-    
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = { expanded = false },
-        modifier = Modifier.widthIn(max = 250.dp)
-    ) {
-        timeControls.forEach { option ->
-            val selected = option.label == timeControl.label
+    var showCustom by remember { mutableStateOf(false) }
+    val fontSize = if (isTablet) 13.sp else 11.sp
+    // Ancho real del botón: el menú se ancla a él (misma anchura, bajo el
+    // botón) en vez de abrirse pegado al borde izquierdo de la pantalla.
+    var menuWidthPx by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+            onClick = { expanded = true },
+            enabled = enabled,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isTablet) 60.dp else 52.dp)
+                .onGloballyPositioned { menuWidthPx = it.size.width },
+            shape = RoundedCornerShape(2.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeText)
+        ) {
+            Text(timeControl.label, color = if (enabled) PracticeText else PracticeMuted, fontSize = fontSize, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.size(8.dp))
+            Icon(Icons.Outlined.ExpandMore, null, tint = PracticeText)
+        }
+
+        val buttonWidthDp = if (menuWidthPx > 0) with(density) { menuWidthPx.toDp() } else 280.dp
+        val menuWidthDp = minOf(buttonWidthDp, 420.dp)
+        val menuXOffset = ((buttonWidthDp - menuWidthDp) / 2f).coerceAtLeast(0.dp)
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            offset = androidx.compose.ui.unit.DpOffset(menuXOffset, 4.dp),
+            modifier = Modifier.width(menuWidthDp).heightIn(max = 400.dp)
+        ) {
+            timeControls.forEach { option ->
+                val selected = option.label == timeControl.label
+                DropdownMenuItem(
+                    onClick = {
+                        if (enabled) onTimeControlChange(option)
+                        expanded = false
+                    },
+                    text = {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                option.label,
+                                color = if (enabled) if (selected) PracticeGreen else PracticeText else PracticeMuted,
+                                fontSize = 15.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                )
+            }
+            // Reloj personalizado: minutos + incremento a elegir
             DropdownMenuItem(
                 onClick = {
-                    if (enabled) onTimeControlChange(option)
                     expanded = false
+                    showCustom = true
                 },
+                enabled = enabled,
                 text = {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        Icon(Icons.Outlined.Settings, null, tint = PracticeGold, modifier = Modifier.size(20.dp))
                         Text(
-                            option.label,
-                            color = if (enabled) if (selected) PracticeGreen else PracticeText else PracticeMuted,
-                            fontSize = 14.sp
+                            "Personalizado…",
+                            color = PracticeGold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
             )
         }
+    }
+
+    if (showCustom) {
+        PracticeCustomClockDialog(
+            initialMinutes = if (timeControl.timeMs > 0) (timeControl.timeMs / 60_000).toInt().coerceIn(1, 120) else 10,
+            initialIncrement = (timeControl.incrementMs / 1_000).toInt().coerceIn(0, 30),
+            onDismiss = { showCustom = false },
+            onConfirm = { minutes, increment ->
+                showCustom = false
+                if (enabled) {
+                    onTimeControlChange(
+                        TimeControlOption(
+                            label = "$minutes + $increment",
+                            timeMs = minutes * 60_000L,
+                            incrementMs = increment * 1_000L
+                        )
+                    )
+                }
+            }
+        )
+    }
+}
+
+/** Diálogo de reloj personalizado: minutos e incremento con botones grandes cuadrados. */
+@Composable
+private fun PracticeCustomClockDialog(
+    initialMinutes: Int,
+    initialIncrement: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (minutes: Int, incrementSeconds: Int) -> Unit
+) {
+    var minutes by remember { mutableStateOf(initialMinutes.coerceIn(1, 120)) }
+    var increment by remember { mutableStateOf(initialIncrement.coerceIn(0, 30)) }
+    val square = RoundedCornerShape(2.dp)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().imePadding().padding(12.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .background(PracticeCard2, square)
+                    .border(1.dp, PracticeLine2, square)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Reloj personalizado", color = PracticeText, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Text("$minutes + $increment", color = PracticeMuted, fontSize = 13.sp)
+
+                ClockCustomStepper(
+                    label = "Minutos",
+                    value = minutes,
+                    onChange = { minutes = it.coerceIn(1, 120) }
+                )
+                ClockCustomStepper(
+                    label = "Incremento (s)",
+                    value = increment,
+                    onChange = { increment = it.coerceIn(0, 30) }
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = square,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeText)
+                    ) { Text("Cancelar", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = { onConfirm(minutes, increment) },
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        shape = square,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0C1A12),
+                            contentColor = PracticeGreen
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.5.dp, PracticeGreen.copy(alpha = 0.55f)),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                    ) { Text("Aplicar", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClockCustomStepper(label: String, value: Int, onChange: (Int) -> Unit) {
+    val square = RoundedCornerShape(2.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PracticeCard, square)
+            .border(1.dp, PracticeLine, square)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(label, color = PracticeText, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(PracticeCard2, square)
+                .border(1.dp, PracticeLine2, square)
+                .clickable { onChange(value - 1) },
+            contentAlignment = Alignment.Center
+        ) { Text("−", color = PracticeText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
+        Text("$value", color = PracticeText, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.width(52.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(PracticeCard2, square)
+                .border(1.dp, PracticeLine2, square)
+                .clickable { onChange(value + 1) },
+            contentAlignment = Alignment.Center
+        ) { Text("+", color = PracticeText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold) }
     }
 }
 
