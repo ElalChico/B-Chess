@@ -20,6 +20,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +75,10 @@ private fun decodePhoto(base64: String?): Bitmap? {
 fun SaveGameDialog(
     record: GameRecord,
     onSave: (String) -> Unit,
-    onDiscard: () -> Unit
+    onDiscard: () -> Unit,
+    // compact=true: solo campo de comentario + botón Guardar (flujo Práctica).
+    // El panel de resultado (Victoria/Derrota) se muestra DESPUÉS de guardar.
+    compact: Boolean = false
 ) {
     var note by rememberSaveable { mutableStateOf("") }
 
@@ -93,13 +98,15 @@ fun SaveGameDialog(
     val isWide = LocalConfiguration.current.screenWidthDp >= 600
 
     Dialog(
-        // Si se cierra con Atrás o tocando fuera, se guarda por defecto para no
-        // perder la partida por accidente.
-        onDismissRequest = { onSave(note) },
+        // Normal: si se cierra con Atrás se guarda por defecto (no perder la partida).
+        // Compacto (Práctica): Atrás/tocar fuera = no guardar y seguir al resultado.
+        onDismissRequest = { if (compact) onDiscard() else onSave(note) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            // imePadding: el diálogo sube SOBRE el teclado (clave en horizontal,
+            // donde sin esto el campo quedaba tapado por el teclado).
+            modifier = Modifier.fillMaxSize().imePadding().padding(12.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -114,10 +121,11 @@ fun SaveGameDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 560.dp)
+                        .heightIn(max = if (compact) 420.dp else 560.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                if (!compact) {
                 Text(
                     "¿Guardar esta partida?",
                     fontSize = 20.sp,
@@ -137,6 +145,7 @@ fun SaveGameDialog(
                         fontWeight = FontWeight.Medium
                     )
                 }
+                }
 
                 OutlinedTextField(
                     value = note,
@@ -149,31 +158,33 @@ fun SaveGameDialog(
                     placeholder = { Text("Ej.: buena apertura, error en el final…", fontSize = 12.sp, color = Color(0xFF8B96A5)) }
                 )
 
+                if (!compact) {
                 Text(
                     "El comentario aparecerá en el historial de partidas.",
                     fontSize = 10.5.sp,
                     color = Color(0xFF8B96A5)
                 )
+                }
 
                 Button(
                     onClick = { onSave(note) },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(if (compact) 56.dp else 48.dp),
+                    shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFC9B15A),
                         contentColor = Color(0xFF17130A)
                     )
                 ) {
-                    Text("Guardar partida", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Guardar partida", fontSize = if (compact) 16.sp else 14.sp, fontWeight = FontWeight.ExtraBold)
                 }
 
                 OutlinedButton(
                     onClick = onDiscard,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().height(if (compact) 38.dp else 46.dp),
+                    shape = RoundedCornerShape(8.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3440))
                 ) {
-                    Text("No guardar", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9B9B))
+                    Text("No guardar", fontSize = if (compact) 12.sp else 13.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9B9B))
                 }
                 }
             }

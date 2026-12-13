@@ -396,6 +396,26 @@ fun SettingsScreen(
         // ============ STOCKFISH (PRÁCTICA) ============
         Section(t("STOCKFISH (PRÁCTICA)", "STOCKFISH (PRACTICE)"))
         SectionBody {
+            // --- Tipo de motor: Cloud (API) vs Local ---
+            Text(t("Motor de análisis", "Analysis engine"), color = Text1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                com.bchess.android.data.AppPreferences.EngineType.entries.forEach { type ->
+                    val sel = prefs.engineType == type
+                    val label = if (isEn) type.labelEn else type.labelEs
+                    Chip(label, sel, Modifier.weight(1f)) { prefs.setEngineType(type) }
+                }
+            }
+            Text(
+                t(
+                    "Nube: Stockfish real en servidor (más fuerte, requiere internet). Local: motor integrado (offline, siempre disponible).",
+                    "Cloud: real Stockfish on server (stronger, needs internet). Local: built-in engine (offline, always available)."
+                ),
+                color = Muted, fontSize = 10.sp, lineHeight = 14.sp
+            )
+
             var strength by remember { mutableIntStateOf(prefs.strengthPercent) }
             val levelName = com.bchess.android.data.strengthLevelName(strength, isEn)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

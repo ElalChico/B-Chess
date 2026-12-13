@@ -454,6 +454,26 @@ class AppPreferences(context: Context) {
             .apply()
     }
 
+    // ==== Tipo de motor para Práctica (Cloud/API vs Local) ====
+    enum class EngineType(val labelEs: String, val labelEn: String) {
+        CLOUD("Stockfish API (nube)", "Stockfish API (cloud)"),
+        LOCAL("Motor local (sin internet)", "Local engine (offline)");
+
+        companion object {
+            val DEFAULT = CLOUD
+        }
+    }
+
+    private var _engineType by mutableStateOf(
+        runCatching { EngineType.valueOf(p.getString("engine_type", EngineType.DEFAULT.name)!!) }.getOrDefault(EngineType.DEFAULT)
+    )
+    val engineType: EngineType get() = _engineType
+
+    fun setEngineType(v: EngineType) {
+        _engineType = v
+        p.edit().putString("engine_type", v.name).apply()
+    }
+
     fun t(es: String, en: String): String = if (language == AppLanguage.EN) en else es
 }
 

@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
 import android.util.Log
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,7 +75,7 @@ import com.bchess.android.data.AppPreferences
 import com.bchess.android.data.BtState
 import com.bchess.android.data.GameHistoryStore
 import com.bchess.android.data.GameRecord
-import com.bchess.android.data.LocalChessEngine
+import com.bchess.android.data.HybridEngineManager
 import com.bchess.android.data.DeveloperAvatarCache
 import com.bchess.android.data.UpdateManager
 import com.bchess.android.data.UpdateState
@@ -209,6 +210,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // La ventana se encoge con el teclado (los diálogos usan imePadding):
+        // el campo de comentario queda siempre visible sobre el teclado.
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         prefs = AppPreferences(applicationContext)
 
         val factory = object : ViewModelProvider.Factory {
@@ -300,16 +304,51 @@ class MainActivity : ComponentActivity() {
         var screenCutRelayOpen by remember { mutableStateOf(false) }
         val updateScope = remember { CoroutineScope(Dispatchers.IO + SupervisorJob()) }
 
-        // Gesto de retroceso (botón atrás / swipe desde el borde) vuelve al
-        // modo normal cuando una pantalla está en pantalla completa, en vez
-        // de cerrar la app. Solo actúa si `fullscreen` está activo.
-        BackHandler(enabled = fullscreen) {
+        // Gesto de retroceso (botón atrás / swipe desde el borde):
+        // - Durante un juego activo (fullscreen=true + practiceInProgress=true): DESHABILITADO
+        //   para evitar salir accidentalmente con el dedo.
+        // - Cuando fullscreen=true pero no hay juego: HABILITADO, vuelve al modo normal.
+        val canGoBack = !fullscreen || !practiceInProgress
+        BackHandler(enabled = canGoBack) {
             fullscreen = false
         }
 
         LaunchedEffect(screen) { if (screen == Screen.PROFILE) history = GameHistoryStore.load(activity) }
 
         val ui by vm.ui.collectAsState()
+
+        // Modo inmersivo / bloqueo de gestos del sistema:
+        // Cuando hay partida activa (práctica o online) y fullscreen=true,
+        // ocultar barra de navegación y barra de estado, y bloquear swipes
+        // desde los bordes (gestos de "atrás", "inicio", "recientes").
+        DisposableEffect(practiceInProgress, fullscreen, ui.lobby.gameStarted, ui.gameEnd) {
+            val window = activity.window
+            val decorView = window.decorView
+            val gameActive = practiceInProgress || (ui.lobby.gameStarted && ui.gameEnd == null)
+
+            if (gameActive && fullscreen) {
+                // Modo inmersivo "sticky": oculta barras y bloquea gestos de borde
+                val flags = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+                decorView.systemUiVisibility = flags
+                // También mantener la pantalla encendida
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                // Restaurar barras del sistema
+                decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+
+            onDispose {
+                // Al desmontar: restaurar barras y quitar keep-screen-on
+                decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
         val btState by vm.bluetooth.state.collectAsState()
         val devices by vm.bluetooth.devices.collectAsState()
         val btError by vm.bluetooth.lastError.collectAsState()
@@ -461,7 +500,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val updateManager = remember { UpdateManager.getInstance(activity) }
-        val engineManager = remember { LocalChessEngine.getInstance(activity) }
+        val engineManager = remember { HybridEngineManager(prefs, activity) }
         val updateState by updateManager.updateState.collectAsStateWithLifecycle()
         var dismissedUpdateCode by remember { mutableStateOf<Long?>(null) }
         // Chequeo de actualización y avatar del desarrollador: SOLO al abrir la app.

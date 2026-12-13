@@ -290,6 +290,8 @@ class ChessEngine {
             if (t == sq) return
             val tp = occ(ff, rr)
             if (tp?.type == PieceType.KING) return
+            // No permitir movimientos a casillas ocupadas por piezas propias
+            if (tp != null && tp.color == color) return
             out.add(Move(sq, t, isCapture = tp != null))
         }
         when (p.type) {

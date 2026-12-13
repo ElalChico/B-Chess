@@ -152,6 +152,24 @@ private fun encodeProfilePhoto(cropped: Bitmap): String {
     return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
 }
 
+/** Avatares incluidos en la app: imágenes de B-Chess Desktop (recortadas sin fondo blanco). */
+private val BUILT_IN_AVATAR_IMAGES = listOf(
+    com.bchess.android.R.drawable.avatar_anime,
+    com.bchess.android.R.drawable.avatar_sheet1_1,
+    com.bchess.android.R.drawable.avatar_sheet1_2,
+    com.bchess.android.R.drawable.avatar_sheet1_3,
+    com.bchess.android.R.drawable.avatar_sheet1_5,
+    com.bchess.android.R.drawable.avatar_sheet1_6,
+    com.bchess.android.R.drawable.avatar_sheet1_7,
+    com.bchess.android.R.drawable.avatar_sheet1_8,
+    com.bchess.android.R.drawable.avatar_sheet2_1,
+    com.bchess.android.R.drawable.avatar_sheet2_2,
+    com.bchess.android.R.drawable.avatar_sheet2_3,
+    com.bchess.android.R.drawable.avatar_sheet2_4,
+    com.bchess.android.R.drawable.avatar_sheet2_5,
+    com.bchess.android.R.drawable.avatar_sheet2_6
+)
+
 /** Avatares propios incluidos en la app (dibujo vectorial, sin emojis, sin internet). */
 private val BUILT_IN_AVATARS = listOf(
     AvatarDesign.KING, AvatarDesign.KNIGHT, AvatarDesign.ROOK, AvatarDesign.BISHOP,
@@ -957,22 +975,26 @@ fun LobbyScreen(
                 photoError?.let { Text(it, color = Color(0xFFFF9B9B), fontSize = 10.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
-        // Galería interna de avatares (siluetas profesionales), sin internet.
+        // Galería interna de avatares: imágenes de Desktop recortadas (sin fondo blanco), sin internet.
         Spacer(Modifier.height(6.dp))
         Text("AVATARES", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+        val avatarContext = LocalContext.current
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            BUILT_IN_AVATARS.forEach { avatarId ->
+            BUILT_IN_AVATAR_IMAGES.forEach { resId ->
+                val bmp = remember(resId) {
+                    BitmapFactory.decodeResource(avatarContext.resources, resId)
+                }
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF101012))
                         .border(1.dp, Line2, CircleShape)
                         .clickable {
-                            val b64 = encodeProfilePhoto(avatarBitmap(avatarId))
+                            val b64 = if (bmp != null) encodeProfilePhoto(bmp) else ""
                             if (b64.isBlank()) {
                                 photoError = "No se pudo crear el avatar"
                             } else {
@@ -982,7 +1004,14 @@ fun LobbyScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    AvatarMiniIcon(avatarId, sizeDp = 28)
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "Avatar",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    }
                 }
             }
         }

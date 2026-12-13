@@ -155,6 +155,7 @@ fun ChessBoard(
     perspective: ChessColor,
     selection: BoardSelection,
     onSquareTap: (Int) -> Unit,
+    onClearSelection: () -> Unit = {}, // Llamado al cancelar arrastre fuera del tablero o click en fondo
     modifier: Modifier = Modifier,
     theme: BoardTheme = BoardTheme.LICHESS,
     pieceSet: PieceSet = PieceSet.DEFAULT,
@@ -181,6 +182,7 @@ fun ChessBoard(
     // claves del pointerInput (evita closures viejos y gestos cancelados).
     val currentSnapshot by rememberUpdatedState(snapshot)
     val currentOnSquareTap by rememberUpdatedState(onSquareTap)
+    val currentOnClearSelection by rememberUpdatedState(onClearSelection)
 
     fun clearDrag() {
         dragSquare = null
@@ -199,6 +201,9 @@ fun ChessBoard(
     Layout(
         modifier = modifier
             .background(theme.boardBackground)
+            .then(
+                if (interactionEnabled) Modifier.clickable { onClearSelection() } else Modifier
+            )
             .then(
                 if (interactionEnabled) {
                     Modifier.pointerInput(perspective) {
@@ -288,7 +293,12 @@ fun ChessBoard(
                                 change.consume()
                             }
                             val to = finishSquare
-                            if (to != null && to != from) currentOnSquareTap(to)
+                            if (to != null && to != from) {
+                                currentOnSquareTap(to)
+                            } else {
+                                // Arrastre cancelado (soltado fuera del tablero): limpiar selección
+                                currentOnClearSelection()
+                            }
                             clearDrag()
                         }
                     }

@@ -90,7 +90,7 @@ import com.bchess.android.data.EngineInstallState
 import com.bchess.android.data.GAME_TYPE_PRACTICE
 import com.bchess.android.data.GameHistoryStore
 import com.bchess.android.data.GameRecord
-import com.bchess.android.data.LocalChessEngine
+import com.bchess.android.data.ChessEngineManager
 import com.bchess.android.data.PieceSet
 import com.bchess.android.data.PredefinedControls
 import com.bchess.android.data.SoundManager
@@ -121,8 +121,8 @@ private val PracticeGreenBg = Color(0xFF0F1D17) // fondo verde tarjetas
 private val PracticeGreenSoft = Color(0xFF6FAE8F)// verde soft
 private val PracticeRed = Color(0xFFE0705F)     // rojo sutil (no neon)
 private val PracticeRedBg = Color(0xFF1A0E0C)   // fondo rojo claro
-// Redondez tipo Lichess (---ui-roundness:8px)
-private val PracticeShape = RoundedCornerShape(8.dp)
+// Botones cuadrados (panel VS IA): esquinas casi rectas tipo CSS 2px
+private val PracticeShape = RoundedCornerShape(2.dp)
 private val PracticePill = RoundedCornerShape(999.dp)
 
 /** Victorias necesarias en el nivel actual para subir de nivel automáticamente. */
@@ -133,7 +133,7 @@ private const val PROGRESSIVE_STEP = 10
 
 @Composable
 fun PracticeScreen(
-    engineManager: LocalChessEngine,
+    engineManager: ChessEngineManager,
     boardTheme: BoardTheme,
     pieceSet: PieceSet,
     showCoordinates: Boolean,
@@ -174,10 +174,11 @@ fun PracticeScreen(
     var saveHistory by remember { mutableStateOf(true) }
     var paused by remember { mutableStateOf(false) }
     var endSaved by remember { mutableStateOf(false) }
-    // Partida terminada pendiente de que el jugador decida si guardarla.
-    var pendingSave by remember { mutableStateOf<GameRecord?>(null) }
     // Comentario confirmado (para mostrarlo también en la reproducción).
     var savedAnnotation by remember { mutableStateOf("") }
+    // Flujo post-partida en 2 pasos: 1º solo comentario+Guardar, 2º panel de resultado.
+    var pendingSave by remember { mutableStateOf<GameRecord?>(null) }
+    var showResult by remember { mutableStateOf(false) }
     // --- Control del turno del motor -------------------------------------
     // `engineRequestPending`: hay una petición de jugada al motor en vuelo
     //   (evita lanzar dos corrutinas a la vez, que corromperían el motor).
@@ -225,7 +226,6 @@ fun PracticeScreen(
     }
 
     var lastMove by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var endDialogDismissed by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val playerName = prefs.profileName
 
@@ -265,11 +265,10 @@ fun PracticeScreen(
         if (endSaved) return
         endSaved = true
         if (saveHistory) {
-            // No se guarda directamente: se pregunta al jugador y se le deja
-            // escribir un comentario que se verá en el historial.
-            try {
-                pendingSave = buildCurrentRecord(end)
-            } catch (_: Exception) {}
+            // Paso 1: solo comentario + Guardar (SaveGameDialog compacto).
+            try { pendingSave = buildCurrentRecord(end) } catch (_: Exception) { showResult = true }
+        } else {
+            showResult = true
         }
     }
 
@@ -328,9 +327,9 @@ fun PracticeScreen(
     }
 
     fun resetGame() {
-        endDialogDismissed = false
         endSaved = false
         pendingSave = null
+        showResult = false
         savedAnnotation = ""
         premoves = emptyList()
         paused = false
@@ -681,12 +680,18 @@ fun PracticeScreen(
             Log.d("BCHESS_DEBUG", "onSquareTap IGNORADO sq=$square gameStarted=$gameStarted paused=$paused gameEnd=$gameEnd")
             return
         }
-        val myTurn = gameStarted && engine.sideToMove() == currentColor
         val selected = selection
+        // CORRECCIÓN: Si el motor está pensando (thinking=true), el jugador debería
+        // poder mover INMEDIATAMENTE al terminar. No bloquear por "sideToMove != color"
+        // cuando el motor está procesando una jugada.
+        val myTurn = gameStarted && engine.sideToMove() == currentColor
+        // Si el motor está pensando, el jugador puede actuar inmediatamente
+        // (seleccionar pieza o encolar premove)
+        val canAct = myTurn || thinking || premoveMode
         Log.d(
             "BCHESS_DEBUG",
             "onSquareTap sq=$square myTurn=$myTurn s2m=${engine.sideToMove()} player=$currentColor " +
-                "selFrom=${selected.from} targets=${selected.legalTargets} premoves=$premoves " +
+                "selFrom=${selection.from} targets=${selection.legalTargets} premoves=$premoves " +
                 "thinking=$thinking pend=$engineRequestPending premoveMode=$premoveMode"
         )
 
@@ -712,7 +717,7 @@ fun PracticeScreen(
                 error = null
                 return
             }
-            val from = selected.from
+            val from = selection.from
             // Carrera turno/rival: la selección pudo calcularse durante el turno
             // rival (patrón de premove) y el rival ya movió; se RECALCULAN los
             // destinos legales con el estado actual antes de rechazar la jugada.
@@ -747,29 +752,23 @@ fun PracticeScreen(
                 Log.d(
                     "BCHESS_DEBUG",
                     "  → RECHAZADO (ilegal) sq=$square from=$from freshTargets=$freshTargets " +
-                        "selTargets=${selected.legalTargets} s2m=${engine.sideToMove()}"
+                        "selTargets=${selection.legalTargets} s2m=${engine.sideToMove()}"
                 )
-                if (selected.from != null) sound?.play(SoundType.ILLEGAL)
+                if (selection.from != null) sound?.play(SoundType.ILLEGAL)
                 selection = BoardSelection(null, lastMove = lastMove)
             }
             return
         }
 
-        // NO es tu turno: solo selección/encolado de premove (lo único para lo
-        // que sirve el modo premove). Si el modo premove está desactivado, la
-        // selección se permite (para ver destinos legales) pero no se encola.
+        // Permite selección de piezas propias para preparar premoves, incluso cuando no es tu turno.
+        // El destino se calcula por patrón (premoveMovesFor), no valida legalidad completa.
+        // La legalidad se valida AL EJECUTAR el premove (en PremoveExecutor).
         if (engine.pieceAt(square)?.color == currentColor) {
             // Tocar la misma pieza seleccionada la deselecciona.
-            if (selected.from == square) {
+            if (selection.from == square) {
                 selection = BoardSelection(null, lastMove = lastMove)
                 return
             }
-            // premoveMovesFor (patrón, NO legalidad completa de ahora): el destino
-            // debe ser alcanzable por el patrón de la pieza, no legal en la posición
-            // actual (p. ej. pieza clavada que se desclava, doble avance tapado por
-            // pieza que el rival moverá, encimar sobre pieza propia). La legalidad
-            // completa se valida AL EJECUTAR (PremoveExecutor). Con legalMovesFor
-            // el tap recibía ILLEGAL aunque el patrón era correcto.
             val pTargets = engine.premoveMovesFor(currentColor, square).map { it.to }.distinct()
             Log.d("BCHESS_DEBUG", "  → selección premove sq=$square patternTargets=$pTargets")
             selection = BoardSelection(
@@ -779,37 +778,29 @@ fun PracticeScreen(
             )
             return
         }
-        if (premoveMode) {
-            val from = selected.from
-            if (from != null && square in selected.legalTargets) {
-                premoves = premoves + (from to square)
-                Log.d("BCHESS_DEBUG", "  → PREMOVE ENCOLADO ($from→$square) cola=$premoves")
+        if (selection.from != null) {
+            // Permite encolar premove inmediatamente cuando hay selección válida
+            // y el destino está en los targets calculados. Esto cubre el caso donde
+            // thinking=false o premoveMode=false pero el motor acaba de responder
+            // y el usuario quiere premover antes de que su turno llegue.
+            if (square in selection.legalTargets) {
+                premoves = premoves + (selection.from!! to square)
+                Log.d("BCHESS_DEBUG", "  → PREMOVE ENCOLADO AUTOMÁTICO (${selection.from}→$square) cola=$premoves")
                 selection = BoardSelection(null, lastMove = lastMove)
                 sound?.play(SoundType.CLICK)
-                // Queda en cola hasta que vuelva a tocarnos; se ejecuta entonces
-                // (y se valida en ese momento, no ahora).
                 executePremoveIfAnyRef?.invoke()
-            } else if (from != null) {
-                // Destino no válido para premove: antes no pasaba NADA y el
-                // tablero parecía bloqueado. Ahora avisa, marca el error un
-                // instante y limpia la selección para poder elegir otra pieza.
-                Log.d("BCHESS_DEBUG", "  → premove DESTINO INVÁLIDO sq=$square from=$from selTargets=${selected.legalTargets}")
+            } else {
+                Log.d("BCHESS_DEBUG", "  → fuera de turno y sin premoveMode: ILLEGAL sq=$square")
                 sound?.play(SoundType.ILLEGAL)
-                selection = BoardSelection(null, lastMove = lastMove, checkKingSquare = selected.checkKingSquare, errorSquare = square)
-                coroutineScope.launch {
-                    kotlinx.coroutines.delay(700)
-                    selection = selection.copy(errorSquare = null)
-                }
+                selection = BoardSelection(null, lastMove = lastMove)
             }
             return
         }
-        if (selected.from != null) {
-            Log.d("BCHESS_DEBUG", "  → fuera de turno y sin premoveMode: ILLEGAL sq=$square")
-            sound?.play(SoundType.ILLEGAL)
-            selection = BoardSelection(null, lastMove = lastMove)
-        }
+        // Caso: sin selección válida y no es tu turno
+        Log.d("BCHESS_DEBUG", "  → fuera de turno y sin selección: ILLEGAL sq=$square")
+        sound?.play(SoundType.ILLEGAL)
+        selection = BoardSelection(null, lastMove = lastMove)
     }
-
 
     if (!gameStarted || forceSetup) {
         PracticeSetup(
@@ -845,6 +836,8 @@ fun PracticeScreen(
             error = error,
             saveHistory = saveHistory,
             onSaveHistoryChange = { saveHistory = it },
+            engineType = prefs.engineType,
+            onEngineTypeChange = { prefs.setEngineType(it) },
             pieceSet = pieceSet
         )
     } else {
@@ -927,16 +920,7 @@ fun PracticeScreen(
                     Box(modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                         PracticeExitFullscreenButton { onToggleFullscreen() }
                     }
-                    if (gameEnd != null && endDialogDismissed) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(8.dp)
-                                .width(176.dp)
-                        ) {
-                            PracticeReopenResultButton { endDialogDismissed = false }
-                        }
-                    }
+
                 }
             } else if (landscape) {
                 // Normal horizontal: relojes a la IZQUIERDA (arriba/abajo,
@@ -1045,6 +1029,7 @@ fun PracticeScreen(
                             premoveEnabled = gameStarted && !paused && gameEnd == null,
                             strengthPercent = strengthPercent,
                             timeLabel = timeControl.label,
+                            engineShort = if (prefs.engineType == AppPreferences.EngineType.CLOUD) "Nube" else "Local",
                             aiSpeed = prefs.aiSpeed,
                             onOpenSettings = { forceSetup = true },
                             premoveMode = premoveMode,
@@ -1064,9 +1049,6 @@ fun PracticeScreen(
                             onRematch = ::rematchRandom
                         )
                         PracticeFullscreenButton(isFullscreen = false) { onToggleFullscreen() }
-                        if (gameEnd != null && endDialogDismissed) {
-                            PracticeReopenResultButton { endDialogDismissed = false }
-                        }
                         PracticeGameStatus(
                             gameEnd = gameEnd,
                             thinking = thinking,
@@ -1149,6 +1131,7 @@ fun PracticeScreen(
                                 premoveEnabled = gameStarted && !paused && gameEnd == null,
                                 strengthPercent = strengthPercent,
                                 timeLabel = timeControl.label,
+                            engineShort = if (prefs.engineType == AppPreferences.EngineType.CLOUD) "Nube" else "Local",
                                 aiSpeed = prefs.aiSpeed,
                                 onOpenSettings = { forceSetup = true },
                                 premoveMode = premoveMode,
@@ -1206,9 +1189,6 @@ fun PracticeScreen(
                                 onRestart = ::restartSame,
                                 onRematch = ::rematchRandom
                             )
-                            if (gameEnd != null && endDialogDismissed) {
-                                PracticeReopenResultButton { endDialogDismissed = false }
-                            }
                             PracticeGameStatus(
                                 gameEnd = gameEnd,
                                 thinking = thinking,
@@ -1222,9 +1202,33 @@ fun PracticeScreen(
                 }
             }
 
-            if (gameEnd != null && !endDialogDismissed && pendingSave == null) {
+            // Paso 1 (solo): cuadro de comentario + botón Guardar.
+            pendingSave?.let { rec ->
+                SaveGameDialog(
+                    record = rec,
+                    compact = true,
+                    onSave = { note ->
+                        val annotated = rec.copy(annotation = note.trim())
+                        savedAnnotation = note.trim()
+                        try { GameHistoryStore.append(context, annotated) } catch (_: Exception) {}
+                        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            try {
+                                com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(annotated)
+                            } catch (_: Exception) {}
+                        }
+                        pendingSave = null
+                        showResult = true
+                    },
+                    onDiscard = {
+                        pendingSave = null
+                        showResult = true
+                    }
+                )
+            }
+
+            // Paso 2: panel normal de resultado (Victoria/Derrota/Tablas).
+            if (pendingSave == null && showResult && gameEnd != null) {
                 val end = gameEnd!!
-                val record = buildCurrentRecord(end)
                 val localName = playerName
                 val localC = playerColor ?: ChessColor.WHITE
                 GameEndDialog(
@@ -1242,45 +1246,25 @@ fun PracticeScreen(
                         else -> "Stockfish"
                     },
                     localColor = localC,
-                    onNewGameSame = ::restartSame,
-                    onNewGameRandom = ::rematchRandom,
+                    onNewGameSame = { showResult = false; restartSame() },
+                    onNewGameRandom = { showResult = false; rematchRandom() },
                     onTournamentNext = { },
                     onBackToRoom = {
-                        endDialogDismissed = true
+                        showResult = false
                         gameStarted = false
                         forceSetup = false
                         resetGame()
                     },
                     onReplayPgn = {
-                        saveEndIfNeeded(end)
                         onReplay(buildCurrentRecord(end).copy(annotation = savedAnnotation))
                     },
-                    onDismiss = { endDialogDismissed = true }
+                    onDismiss = {
+                        showResult = false
+                        gameStarted = false
+                        forceSetup = false
+                        resetGame()
+                    }
                 )
-            }
-
-            // Preferencia de guardado: se pregunta si guardar y se permite
-            // añadir un comentario que quedará en el historial.
-            if (saveHistory) {
-                pendingSave?.let { rec ->
-                    SaveGameDialog(
-                        record = rec,
-                        onSave = { note ->
-                            val annotated = rec.copy(annotation = note.trim())
-                            savedAnnotation = note.trim()
-                            try { GameHistoryStore.append(context, annotated) } catch (_: Exception) {}
-                            // Registrar en ELO (calibración con bots, no ELO oficial).
-                            // Room no admite escrituras en el hilo principal.
-                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                                try {
-                                    com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(annotated)
-                                } catch (_: Exception) {}
-                            }
-                            pendingSave = null
-                        },
-                        onDiscard = { pendingSave = null }
-                    )
-                }
             }
         }
     }
@@ -1296,43 +1280,54 @@ private fun PracticeControlRow(
     onRestart: () -> Unit,
     onRematch: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+    // Botones grandes y cuadrados (tablet): altura fija, esquinas rectas, sin info extra.
+    val square = RoundedCornerShape(2.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = onPause,
                 enabled = !gameOver,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine)
-            ) { Text(if (paused) "Reanudar" else "Pausar", color = PracticeText, fontSize = 12.sp) }
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = square,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeText)
+            ) { Text(if (paused) "Reanudar" else "Pausar", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             OutlinedButton(
                 onClick = onDraw,
                 enabled = !gameOver,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine)
-            ) { Text("Tablas", color = PracticeText, fontSize = 12.sp) }
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = square,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeText)
+            ) { Text("Tablas", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             OutlinedButton(
                 onClick = onResign,
                 enabled = !gameOver,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeRed.copy(alpha = 0.6f))
-            ) { Text("Rendirse", color = PracticeRed, fontSize = 12.sp) }
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = square,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeRed.copy(alpha = 0.7f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeRed)
+            ) { Text("Rendirse", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = onRestart,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeGold.copy(alpha = 0.6f))
-            ) { Text("Reiniciar", color = PracticeGold, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = square,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeGold.copy(alpha = 0.7f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeGold)
+            ) { Text("Reiniciar", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             Button(
                 onClick = onRematch,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = square,
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PracticeGold, contentColor = Color(0xFF17130A))
-            ) { Text("Rematch", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("Rematch", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
     }
 }
@@ -1360,6 +1355,8 @@ private fun PracticeSetup(
     error: String?,
     saveHistory: Boolean,
     onSaveHistoryChange: (Boolean) -> Unit,
+    engineType: AppPreferences.EngineType = AppPreferences.EngineType.CLOUD,
+    onEngineTypeChange: (AppPreferences.EngineType) -> Unit = {},
     pieceSet: PieceSet
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(PracticeBg)) {
@@ -1368,6 +1365,9 @@ private fun PracticeSetup(
             modifier = Modifier
                 .fillMaxSize()
                 .background(PracticeBg)
+                // Scroll: en horizontal (tablet) el contenido supera el alto y
+                // el botón "Comenzar partida" quedaba cortado/tapado abajo.
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (isTablet) 12.dp else 6.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(if (isTablet) 8.dp else 4.dp)
         ) {
@@ -1388,6 +1388,11 @@ private fun PracticeSetup(
                     }
                 }
             }
+            PracticeEngineTypePicker(
+                selected = engineType,
+                onSelect = onEngineTypeChange,
+                isTablet = isTablet
+            )
              PracticeLevel(strengthPercent, onStrengthChange, enabled = installed, isTablet = isTablet)
             PracticeSpeed(selected = aiSpeed, onSelect = onAiSpeedChange, enabled = installed, isTablet = isTablet)
             PracticeProgressive(
@@ -1426,8 +1431,8 @@ private fun PracticeSetup(
                 enabled = installed,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isTablet) 48.dp else 34.dp),
-                shape = PracticePill,
+                    .height(if (isTablet) 60.dp else 48.dp),
+                shape = PracticeShape,
                 contentPadding = PaddingValues(horizontal = if (isTablet) 16.dp else 8.dp, vertical = if (isTablet) 6.dp else 2.dp),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -1450,6 +1455,7 @@ private fun PracticeHeader(
     strengthPercent: Int,
     timeLabel: String,
     aiSpeed: String = AiSpeed.NORMAL,
+    engineShort: String = "",
     onOpenSettings: () -> Unit,
     premoveMode: Boolean,
     onTogglePremoveMode: () -> Unit,
@@ -1457,41 +1463,59 @@ private fun PracticeHeader(
 ) {
     Row(
         Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Practicar", color = PracticeText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("VS IA", color = PracticeText, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            // Info mínima: solo fuerza, tiempo y motor (nube/local)
             Text(
-                "${strengthLevelName(strengthPercent)} · $strengthPercent% · ${AiSpeed.labelEs(aiSpeed)} · $timeLabel",
+                listOf("$strengthPercent%", timeLabel, engineShort).filter { it.isNotBlank() }.joinToString(" · "),
                 color = PracticeMuted,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
-        IconButton(onClick = onTogglePremoveMode, enabled = premoveEnabled, modifier = Modifier.size(40.dp)) {
+        // Botón premove: grande y cuadrado
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(if (premoveMode) PracticeGreenBg else PracticeCard2, RoundedCornerShape(2.dp))
+                .border(1.dp, if (premoveMode) PracticeGreen else PracticeLine2, RoundedCornerShape(2.dp))
+                .clickable(enabled = premoveEnabled) { onTogglePremoveMode() },
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 Icons.Outlined.SkipNext,
                 contentDescription = if (premoveMode) "Premueve activado" else "Premueve desactivado",
                 tint = if (premoveMode) Color(0xFF3DDC97) else PracticeMuted,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(28.dp)
             )
         }
         if (premoveCount > 0) {
             Box(
                 modifier = Modifier
-                    .background(Color(0xFF1A2E1F), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .background(Color(0xFF1A2E1F), RoundedCornerShape(2.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                Text("$premoveCount", color = Color(0xFF3DDC97), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("$premoveCount", color = Color(0xFF3DDC97), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
-        IconButton(onClick = onOpenSettings, enabled = enabled, modifier = Modifier.size(40.dp)) {
+        // Botón ajustes: grande y cuadrado
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(PracticeCard2, RoundedCornerShape(2.dp))
+                .border(1.dp, if (enabled) PracticeGold.copy(alpha = 0.6f) else PracticeLine2, RoundedCornerShape(2.dp))
+                .clickable(enabled = enabled) { onOpenSettings() },
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 Icons.Outlined.Settings,
                 contentDescription = "Configuración",
-                tint = PracticeGold,
-                modifier = Modifier.size(24.dp)
+                tint = if (enabled) PracticeGold else PracticeMuted,
+                modifier = Modifier.size(28.dp)
             )
         }
     }
@@ -1503,21 +1527,22 @@ private fun PracticeFullscreenButton(isFullscreen: Boolean, onClick: () -> Unit)
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .height(52.dp)
             .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
             .border(
                 1.dp,
-                if (isFullscreen) PracticeGold.copy(alpha = 0.6f) else PracticeLine,
+                if (isFullscreen) PracticeGold.copy(alpha = 0.6f) else PracticeLine2,
                 RoundedCornerShape(2.dp)
             )
-            .clickable { onClick() }
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(
-            if (isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
+            if (isFullscreen) "Salir pantalla completa" else "Pantalla completa",
             color = if (isFullscreen) PracticeGold else Color(0xFFC9D2DE),
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
     }
 }
@@ -1528,18 +1553,19 @@ private fun PracticeBackToSetupButton(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .height(52.dp)
             .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
-            .border(1.dp, Color(0xFF00CA02).copy(alpha = 0.55f), RoundedCornerShape(2.dp))
+            .border(1.dp, Color(0xFF00CA02).copy(alpha = 0.6f), RoundedCornerShape(2.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "CONFIGURACIÓN DE PARTIDA",
             color = Color(0xFF00CA02),
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+            maxLines = 1
         )
     }
 }
@@ -1772,18 +1798,6 @@ private fun PracticeClockCard(
 }
 
 @Composable
-private fun PracticeReopenResultButton(onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(46.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = PracticeGold, contentColor = Color(0xFF17130A))
-    ) {
-        Text("Ver resultado de la partida", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-    }
-}
-
-@Composable
 private fun StockfishPresentation() {
     Row(
         modifier = Modifier.fillMaxWidth().background(PracticeCard, RoundedCornerShape(12.dp))
@@ -1829,6 +1843,52 @@ private fun EngineStatusRow(
     }
 }
 
+/**
+ * Selector de motor: NUBE (API Lichess, prioritaria) vs LOCAL.
+ * Botones grandes y cuadrados. Si la nube no responde, el motor híbrido
+ * cae a local automáticamente sin interrumpir la partida.
+ */
+@Composable
+private fun PracticeEngineTypePicker(
+    selected: AppPreferences.EngineType,
+    onSelect: (AppPreferences.EngineType) -> Unit,
+    isTablet: Boolean = false
+) {
+    val square = RoundedCornerShape(2.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PracticeCard2, square)
+            .border(1.dp, PracticeLine2, square)
+            .padding(if (isTablet) 8.dp else 5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Motor", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = if (isTablet) 11.sp else 10.sp, maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            AppPreferences.EngineType.entries.forEach { type ->
+                val sel = type == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(if (isTablet) 56.dp else 46.dp)
+                        .background(if (sel) PracticeGreenBg else PracticeBg, square)
+                        .border(1.dp, if (sel) PracticeGreen else PracticeLine2, square)
+                        .clickable { onSelect(type) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (type == AppPreferences.EngineType.CLOUD) "NUBE (API)" else "LOCAL",
+                        color = if (sel) PracticeGreen else PracticeMuted,
+                        fontSize = if (isTablet) 14.sp else 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit, enabled: Boolean, isTablet: Boolean = false) {
     val levelName = strengthLevelName(strengthPercent)
@@ -1843,16 +1903,10 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (isTablet) 2.dp else 1.dp)) {
                 Text(
-                    "Fuerza del motor",
+                    "Fuerza",
                     color = PracticeText,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isTablet) 11.sp else 10.sp,
-                    maxLines = 1
-                )
-                Text(
-                    "$levelName · ${strengthBandRange(strengthPercent)}",
-                    color = PracticeMuted,
-                    fontSize = 9.sp,
+                    fontSize = if (isTablet) 12.sp else 11.sp,
                     maxLines = 1
                 )
             }
@@ -1896,16 +1950,10 @@ private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled:
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (isTablet) 2.dp else 1.dp)) {
                 Text(
-                    "Velocidad de respuesta",
+                    "Velocidad",
                     color = PracticeText,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isTablet) 11.sp else 10.sp,
-                    maxLines = 1
-                )
-                Text(
-                    AiSpeed.descriptionEs(selected),
-                    color = PracticeMuted,
-                    fontSize = if (isTablet) 9.sp else 9.sp,
+                    fontSize = if (isTablet) 12.sp else 11.sp,
                     maxLines = 1
                 )
             }
@@ -1923,7 +1971,7 @@ private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled:
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isTablet) 34.dp else 28.dp)
+                        .height(if (isTablet) 48.dp else 40.dp)
                         .clip(PracticeShape)
                         .background(if (selectedChip) PracticeCard2 else PracticeBg)
                         .border(
@@ -1985,16 +2033,10 @@ private fun PracticeProgressive(
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
-            "Subida progresiva",
+            "Progresiva · $wins/$PROGRESSIVE_WINS_NEEDED",
             color = PracticeText,
-            fontSize = if (isTablet) 11.sp else 10.sp,
+            fontSize = if (isTablet) 12.sp else 11.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1
-        )
-        Text(
-            "+$PROGRESSIVE_STEP% tras $PROGRESSIVE_WINS_NEEDED victorias · $wins/$PROGRESSIVE_WINS_NEEDED",
-            color = PracticeMuted,
-            fontSize = if (isTablet) 10.sp else 9.sp,
             maxLines = 1
         )
         Switch(
@@ -2041,6 +2083,7 @@ private fun PracticeBoard(
             perspective = perspective,
             selection = selection,
             onSquareTap = onSquareTap,
+            onClearSelection = onClearSelection,
             modifier = Modifier.size(minOf(maxWidth, maxHeight)),
             theme = boardTheme,
             pieceSet = pieceSet,
@@ -2179,7 +2222,8 @@ private fun PracticeTimeControlCard(
     OutlinedButton(
         onClick = { expanded = true },
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(if (isTablet) 52.dp else 44.dp),
+        shape = RoundedCornerShape(2.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2)
     ) {
         Text(timeControl.label, color = if (enabled) PracticeText else PracticeMuted, fontSize = fontSize)
@@ -2225,7 +2269,7 @@ private fun PracticeColorPicker(
     installed: Boolean,
     isTablet: Boolean = false
 ) {
-    val size = if (isTablet) 34.dp else 28.dp
+    val size = if (isTablet) 52.dp else 44.dp
     val fontSize = if (isTablet) 10.sp else 9.sp
     val headerSize = if (isTablet) 11.sp else 10.sp
     val padding = if (isTablet) 8.dp else 5.dp
@@ -2334,10 +2378,5 @@ private fun PracticeSaveHistoryToggle(
                 )
             )
         }
-        Text(
-            "Las partidas se guardarán automáticamente en tu perfil",
-            color = PracticeMuted,
-            fontSize = descSize
-        )
     }
 }

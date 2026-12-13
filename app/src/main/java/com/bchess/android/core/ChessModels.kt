@@ -92,6 +92,41 @@ data class BoardSnapshot(
         r = 31 * r + fullmoveNumber
         return r
     }
+
+    /** Convierte la posición actual a notación FEN. */
+    fun toFEN(): String {
+        val sb = StringBuilder()
+        for (rank in 7 downTo 0) {
+            var empty = 0
+            for (file in 0..7) {
+                val p = board[rank * 8 + file]
+                if (p == null) empty++
+                else {
+                    if (empty > 0) { sb.append(empty); empty = 0 }
+                    sb.append(when (p.type) {
+                        PieceType.PAWN -> if (p.color == Color.WHITE) "P" else "p"
+                        PieceType.KNIGHT -> if (p.color == Color.WHITE) "N" else "n"
+                        PieceType.BISHOP -> if (p.color == Color.WHITE) "B" else "b"
+                        PieceType.ROOK -> if (p.color == Color.WHITE) "R" else "r"
+                        PieceType.QUEEN -> if (p.color == Color.WHITE) "Q" else "q"
+                        PieceType.KING -> if (p.color == Color.WHITE) "K" else "k"
+                    })
+                }
+            }
+            if (empty > 0) sb.append(empty)
+            if (rank > 0) sb.append('/')
+        }
+        sb.append(if (sideToMove == Color.WHITE) " w " else " b ")
+        val c = StringBuilder()
+        if (castling.whiteKingside) c.append('K')
+        if (castling.whiteQueenside) c.append('Q')
+        if (castling.blackKingside) c.append('k')
+        if (castling.blackQueenside) c.append('q')
+        sb.append(if (c.isEmpty()) "-" else c.toString())
+        sb.append(' ').append(enPassantSquare?.let { Move.squareToAlgebraic(it) } ?: "-")
+        sb.append(' ').append(halfmoveClock).append(' ').append(fullmoveNumber)
+        return sb.toString()
+    }
 }
 
 enum class GameEndReason {

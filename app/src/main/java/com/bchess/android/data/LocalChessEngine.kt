@@ -37,7 +37,7 @@ sealed interface EngineInstallState {
 }
 
 /** Motor de ajedrez local con minimax + alfa-beta. */
-class LocalChessEngine {
+class LocalChessEngine : ChessEngineManager {
 
     // Motor auxiliar reutilizado con loadSnapshot() para generar y aplicar
     // jugadas sobre una posición arbitraria (no muta el estado real).
@@ -55,12 +55,12 @@ class LocalChessEngine {
     private var nodes = 0L
 
     private val _installState = kotlinx.coroutines.flow.MutableStateFlow<EngineInstallState>(EngineInstallState.Ready)
-    val installState: kotlinx.coroutines.flow.StateFlow<EngineInstallState> = _installState
+    override val installState: kotlinx.coroutines.flow.StateFlow<EngineInstallState> = _installState
 
-    fun isInstalled(): Boolean = true
+    override fun isInstalled(): Boolean = true
 
     /** Nada que detener: no hay proceso nativo. */
-    fun stop() { /* no-op (motor integrado en la app) */ }
+    override fun stop() { /* no-op (motor integrado en la app) */ }
 
     companion object {
         private const val MATE_SCORE = 1_000_000
@@ -270,7 +270,7 @@ class LocalChessEngine {
      *
      * Si el historial no se puede reconstruir fielmente devuelve "".
      */
-    suspend fun bestMove(moves: List<String>, strengthPercent: Int, speed: String = AiSpeed.NORMAL): String {
+    override suspend fun bestMove(moves: List<String>, strengthPercent: Int, speed: String): String {
         val state = snapshotOf(moves)?.snapshot
         return bestMoveFromState(state, strengthPercent, speed)
     }
@@ -283,10 +283,10 @@ class LocalChessEngine {
      * que pueda haber divergido del historial (lo que devolvía jugadas
      * inexistentes y bloqueaba la partida).
      */
-    suspend fun bestMoveFromSnapshot(
+    override suspend fun bestMoveFromSnapshot(
         state: BoardSnapshot,
         strengthPercent: Int,
-        speed: String = AiSpeed.NORMAL
+        speed: String
     ): String =
         bestMoveFromState(state, strengthPercent, speed)
 
