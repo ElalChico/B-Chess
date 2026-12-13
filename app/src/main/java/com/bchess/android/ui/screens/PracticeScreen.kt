@@ -1287,7 +1287,7 @@ private fun PracticeControlRow(
             OutlinedButton(
                 onClick = onPause,
                 enabled = !gameOver,
-                modifier = Modifier.weight(1f).height(56.dp),
+                modifier = Modifier.weight(1f).height(64.dp),
                 shape = square,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
@@ -1296,7 +1296,7 @@ private fun PracticeControlRow(
             OutlinedButton(
                 onClick = onDraw,
                 enabled = !gameOver,
-                modifier = Modifier.weight(1f).height(56.dp),
+                modifier = Modifier.weight(1f).height(64.dp),
                 shape = square,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
@@ -1305,7 +1305,7 @@ private fun PracticeControlRow(
             OutlinedButton(
                 onClick = onResign,
                 enabled = !gameOver,
-                modifier = Modifier.weight(1f).height(56.dp),
+                modifier = Modifier.weight(1f).height(64.dp),
                 shape = square,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PracticeRed.copy(alpha = 0.7f)),
@@ -1315,7 +1315,7 @@ private fun PracticeControlRow(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(
                 onClick = onRestart,
-                modifier = Modifier.weight(1f).height(56.dp),
+                modifier = Modifier.weight(1f).height(64.dp),
                 shape = square,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, PracticeGold.copy(alpha = 0.7f)),
@@ -1323,7 +1323,7 @@ private fun PracticeControlRow(
             ) { Text("Reiniciar", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             Button(
                 onClick = onRematch,
-                modifier = Modifier.weight(1f).height(56.dp),
+                modifier = Modifier.weight(1f).height(64.dp),
                 shape = square,
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = PracticeGold, contentColor = Color(0xFF17130A))
@@ -1413,7 +1413,8 @@ private fun PracticeSetup(
                 selectedColor = playerColor,
                 onSelect = onPlayerColorChange,
                 installed = installed,
-                isTablet = isTablet
+                isTablet = isTablet,
+                pieceSet = pieceSet
             )
             // Guardar historial - switch con texto
             PracticeSaveHistoryToggle(
@@ -1425,24 +1426,34 @@ private fun PracticeSetup(
             if (error != null) {
                 Text(error, color = PracticeRed, fontSize = if (isTablet) 11.sp else 10.sp, maxLines = 1)
             }
-            // Botón "Comenzar partida" grande
+            // Botón "Comenzar partida": oscuro, cuadrado y grande
             Button(
                 onClick = onStart,
                 enabled = installed,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isTablet) 60.dp else 48.dp),
+                    .height(if (isTablet) 68.dp else 56.dp),
                 shape = PracticeShape,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.5.dp,
+                    if (installed) PracticeGreen.copy(alpha = 0.55f) else PracticeLine2
+                ),
                 contentPadding = PaddingValues(horizontal = if (isTablet) 16.dp else 8.dp, vertical = if (isTablet) 6.dp else 2.dp),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (installed) PracticeGreen else PracticeLine,
-                    contentColor = PracticeText,
+                    containerColor = if (installed) Color(0xFF0C1A12) else PracticeLine,
+                    contentColor = if (installed) PracticeGreen else PracticeMuted,
                     disabledContainerColor = PracticeLine,
                     disabledContentColor = PracticeMuted
                 )
             ) {
-                Text("Comenzar partida", fontSize = if (isTablet) 14.sp else 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    "COMENZAR PARTIDA",
+                    fontSize = if (isTablet) 17.sp else 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.sp,
+                    maxLines = 1
+                )
             }
         }
     }
@@ -1480,7 +1491,7 @@ private fun PracticeHeader(
         // Botón premove: grande y cuadrado
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(60.dp)
                 .background(if (premoveMode) PracticeGreenBg else PracticeCard2, RoundedCornerShape(2.dp))
                 .border(1.dp, if (premoveMode) PracticeGreen else PracticeLine2, RoundedCornerShape(2.dp))
                 .clickable(enabled = premoveEnabled) { onTogglePremoveMode() },
@@ -1505,7 +1516,7 @@ private fun PracticeHeader(
         // Botón ajustes: grande y cuadrado
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(60.dp)
                 .background(PracticeCard2, RoundedCornerShape(2.dp))
                 .border(1.dp, if (enabled) PracticeGold.copy(alpha = 0.6f) else PracticeLine2, RoundedCornerShape(2.dp))
                 .clickable(enabled = enabled) { onOpenSettings() },
@@ -1870,7 +1881,7 @@ private fun PracticeEngineTypePicker(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isTablet) 56.dp else 46.dp)
+                        .height(if (isTablet) 64.dp else 54.dp)
                         .background(if (sel) PracticeGreenBg else PracticeBg, square)
                         .border(1.dp, if (sel) PracticeGreen else PracticeLine2, square)
                         .clickable { onSelect(type) },
@@ -1924,7 +1935,7 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
             valueRange = 0f..100f,
             steps = 99,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(if (isTablet) 28.dp else 22.dp),
+            modifier = Modifier.fillMaxWidth().height(if (isTablet) 36.dp else 30.dp),
             colors = SliderDefaults.colors(
                 thumbColor = PracticeText,
                 activeTrackColor = PracticeText,
@@ -1971,7 +1982,7 @@ private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled:
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isTablet) 48.dp else 40.dp)
+                        .height(if (isTablet) 56.dp else 48.dp)
                         .clip(PracticeShape)
                         .background(if (selectedChip) PracticeCard2 else PracticeBg)
                         .border(
@@ -2222,7 +2233,7 @@ private fun PracticeTimeControlCard(
     OutlinedButton(
         onClick = { expanded = true },
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(if (isTablet) 52.dp else 44.dp),
+        modifier = Modifier.fillMaxWidth().height(if (isTablet) 60.dp else 52.dp),
         shape = RoundedCornerShape(2.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2)
     ) {
@@ -2261,15 +2272,16 @@ private fun PracticeTimeControlCard(
     }
 }
 
-/** Selector de color para el avatar del jugador (30dp cuadrados) */
+/** Selector de color con iconos de pieza (rey blanco/negro y aleatorio). */
 @Composable
 private fun PracticeColorPicker(
     selectedColor: ChessColor?,
     onSelect: (ChessColor?) -> Unit,
     installed: Boolean,
-    isTablet: Boolean = false
+    isTablet: Boolean = false,
+    pieceSet: PieceSet = PieceSet.DEFAULT
 ) {
-    val size = if (isTablet) 52.dp else 44.dp
+    val size = if (isTablet) 64.dp else 52.dp
     val fontSize = if (isTablet) 10.sp else 9.sp
     val headerSize = if (isTablet) 11.sp else 10.sp
     val padding = if (isTablet) 8.dp else 5.dp
@@ -2310,11 +2322,17 @@ private fun PracticeColorPicker(
                         .clickable { if (installed) onSelect(color) },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        if (color == ChessColor.WHITE) "W" else "B",
-                        color = textColor,
-                        fontSize = fontSize,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    Image(
+                        painter = painterResource(
+                            pieceResource(
+                                LocalContext.current,
+                                Piece(PieceType.KING, color),
+                                pieceSet
+                            )
+                        ),
+                        contentDescription = if (color == ChessColor.WHITE) "Blancas" else "Negras",
+                        modifier = Modifier.size(if (isTablet) 42.dp else 34.dp),
+                        contentScale = ContentScale.Fit
                     )
                 }
             }
@@ -2326,10 +2344,11 @@ private fun PracticeColorPicker(
                     .clickable { if (installed) onSelect(null) },
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    "×",
-                    color = if (installed) if (noneSelected) PracticeGreen else PracticeText else PracticeMuted,
-                    fontSize = fontSize
+                Icon(
+                    Icons.Outlined.Shuffle,
+                    contentDescription = "Aleatorio",
+                    tint = if (installed) if (noneSelected) PracticeGreen else PracticeText else PracticeMuted,
+                    modifier = Modifier.size(if (isTablet) 32.dp else 26.dp)
                 )
             }
         }

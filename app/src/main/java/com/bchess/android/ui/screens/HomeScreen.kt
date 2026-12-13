@@ -16,11 +16,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +42,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bchess.android.data.GitHubProfile
+import com.bchess.android.data.UpdateManager
+import com.bchess.android.data.UpdateState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF0F1113)
@@ -86,6 +95,11 @@ fun HomeScreen(
     }
 
     val name = profileName.ifBlank { "Jugador" }
+
+    // Actualización en vivo en Home: búsqueda, descarga con % real e instalación.
+    val updateManager = remember { UpdateManager.getInstance(context) }
+    val updateState by updateManager.updateState.collectAsState()
+    val updateScope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
@@ -190,6 +204,56 @@ fun HomeScreen(
 
             Spacer(Modifier.height(18.dp))
 
+            // Progreso de actualización (animación real) también en Home.
+            when (val st = updateState) {
+                is UpdateState.Checking -> {
+                    HomeUpdateBanner(
+                        title = "Buscando actualización…",
+                        subtitle = "Consultando GitHub Releases",
+                        progress = null
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                is UpdateState.Downloading -> {
+                    val pct = (st.progress * 100).toInt().coerceIn(0, 100)
+                    HomeUpdateBanner(
+                        title = "Descargando actualización… $pct%",
+                        subtitle = "No cierres la app hasta que termine",
+                        progress = st.progress.coerceIn(0f, 1f)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                is UpdateState.Installing -> {
+                    HomeUpdateBanner(
+                        title = "Instalando actualización…",
+                        subtitle = "Abriendo el instalador del sistema",
+                        progress = null
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                is UpdateState.UpdateAvailable -> {
+                    HomeUpdateBanner(
+                        title = "Actualización ${st.result.remoteVersion.versionName} disponible",
+                        subtitle = st.result.formattedSize(),
+                        progress = null,
+                        buttonLabel = "Actualizar ahora",
+                        onButton = { updateScope.launch { updateManager.downloadAndInstall(st.result) } }
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                is UpdateState.Error -> {
+                    HomeUpdateBanner(
+                        title = "No se pudo actualizar",
+                        subtitle = st.message,
+                        progress = null,
+                        buttonLabel = "Reintentar",
+                        onButton = { updateScope.launch { updateManager.checkForUpdate() } }
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                else -> Unit
+            }
+
             // Botones lado a lado: Stockfish / Conexion
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -291,5 +355,58 @@ private fun HomeActionButton(
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp
         )
+    }
+}
+
+/** Banner cuadrado con barra de progreso real de la actualización. */
+@Composable
+private fun HomeUpdateBanner(
+    title: String,
+    subtitle: String,
+    progress: Float?,
+    buttonLabel: String? = null,
+    onButton: (() -> Unit)? = null
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(2.dp))
+            .background(Panel)
+            .border(1.dp, Accent.copy(alpha = 0.5f), RoundedCornerShape(2.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(title, color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subtitle.isNotBlank()) {
+            Text(subtitle, color = TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (progress != null) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(2.dp)),
+                color = Accent,
+                trackColor = Line
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(2.dp)),
+                color = Accent,
+                trackColor = Line
+            )
+        }
+        if (buttonLabel != null && onButton != null) {
+            Button(
+                onClick = onButton,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                shape = RoundedCornerShape(2.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AccentDark,
+                    contentColor = TextMain
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+            ) {
+                Text(buttonLabel, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
     }
 }

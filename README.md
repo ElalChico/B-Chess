@@ -4,7 +4,7 @@
 
 Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distancia · Motor local de ajedrez.
 
-[![Descargar B-Chess (ESTABLE)](https://img.shields.io/badge/Descargar-ESTABLE_%28recomendada%29-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.138/B-Chess-1.0.138.apk)
+[![Descargar B-Chess (ESTABLE)](https://img.shields.io/badge/Descargar-ESTABLE_%28recomendada%29-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.139/B-Chess-1.0.139.apk)
 [![B-Chess Desktop](https://img.shields.io/badge/Desktop-Windows-2ea043?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/ElalChico/B-Chess-Desktop)
 [![B-Chess Web](https://img.shields.io/badge/Web-Navegador-blue?style=for-the-badge&logo=google-chrome&logoColor=white)](https://elalchico.github.io/B-Chess-Desktop/)
 
@@ -20,12 +20,12 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 | Opción | Cuál elegir? | Descargar |
 |---|---|---|
-| **✅ ESTABLE (recomendada) v1.0.138** | Para casi todo el mundo. Incluye sonidos corregidos y gestos de retroceso en pantalla completa. | [![Descargar estable v1.0.138](https://img.shields.io/badge/Descargar-ESTABLE_v1.0.138-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.138/B-Chess-1.0.138.apk) |
+| **✅ ESTABLE (recomendada) v1.0.139** | Para casi todo el mundo. Incluye sonidos corregidos y gestos de retroceso en pantalla completa. | [![Descargar estable v1.0.139](https://img.shields.io/badge/Descargar-ESTABLE_v1.0.139-2ea043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess/releases/download/v1.0.139/B-Chess-1.0.139.apk) |
 | **📱 APK Tablet (demo)** | Demo nativo Android optimizado para tablets. **No es la versión completa** (sin Bluetooth nativo, sin P2P remoto). | [![Descargar Tablet](https://img.shields.io/badge/Descargar-Tablet_Demo-34a853?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ElalChico/B-Chess-Desktop/releases/latest) |
 
 **Guía rápida**
-- **Quiero instalar y que funcione bien** → **ESTABLE v1.0.138** (recomendada).
-- **Quiero probar lo nuevo** → **v1.0.138** es la última con las correcciones.
+- **Quiero instalar y que funcione bien** → **ESTABLE v1.0.139** (recomendada).
+- **Quiero probar lo nuevo** → **v1.0.139** es la última con las correcciones.
 - **Ya tengo B-Chess instalada** → la app te avisará sola cuando haya actualización. También puedes instalar la nueva encima (no pierdes partidas/perfil/ajustes).
 
 - **Quiero la APK Tablet** → Descarga la demo wrapper web empaquetada como APK nativo para tablets. **No es la versión completa**: sin Bluetooth nativo ni conexión P2P remota, pero con interfaz optimizada para grandes pantallas.
@@ -35,7 +35,7 @@ Bluetooth (SPP) para partidas presenciales · Peer-to-Peer (WebRTC) para distanc
 
 - [📱 APK Tablet demo (ver releases de Desktop)](https://github.com/ElalChico/B-Chess-Desktop/releases/latest)
 - [✓ última publicada (alias fijo: B-Chess-latest.apk)](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk)
-- [Página release v1.0.138](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.138)
+- [Página release v1.0.139](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.139)
 - [Todas las releases](https://github.com/ElalChico/B-Chess/releases)
 
 </details>

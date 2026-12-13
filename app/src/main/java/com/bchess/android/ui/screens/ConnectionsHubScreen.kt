@@ -100,10 +100,10 @@ private val LiveGreenDim = Color(0x142FD36F)   // rgba(47,211,111,0.08)
 private val LiveGreenBorder = Color(0x802FD36F) // rgba(47,211,111,0.5)
 private val Danger = Color(0xFFD08D82)
 
-private val CardShape = RoundedCornerShape(12.dp)
-private val ButtonShape = RoundedCornerShape(8.dp)
-private val TileShape = RoundedCornerShape(12.dp)
-private val ModeShape = RoundedCornerShape(14.dp)
+private val CardShape = RoundedCornerShape(2.dp)
+private val ButtonShape = RoundedCornerShape(2.dp)
+private val TileShape = RoundedCornerShape(2.dp)
+private val ModeShape = RoundedCornerShape(2.dp)
 
 @Composable
 fun ConnectionsHubScreen(
@@ -141,9 +141,11 @@ fun ConnectionsHubScreen(
         // Volver
         TextButton(
             onClick = onBack,
-            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
+            shape = RoundedCornerShape(2.dp),
+            border = BorderStroke(1.dp, Line2),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 13.dp)
         ) {
-            Text("‹ Volver", color = TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("‹ Volver", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
 
         // ===== Cabecera =====
@@ -152,7 +154,7 @@ fun ConnectionsHubScreen(
                 Text(
                     "Conexiones",
                     color = TextMain,
-                    fontSize = 24.sp,
+                    fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.2.sp
                 )
@@ -266,9 +268,9 @@ private fun ConnectedContent(
         border = BorderStroke(1.dp, Line)
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             RemoteAvatarMini(remoteProfile?.photoBase64, rivalName)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -276,14 +278,14 @@ private fun ConnectedContent(
                     "Ver perfil de $rivalName",
                     color = TextMain,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     "$networkModeName · ${if (isHost) "Anfitrión" else "Invitado"}",
                     color = TextMuted,
-                    fontSize = 11.sp
+                    fontSize = 12.5.sp
                 )
             }
             Icon(
@@ -302,7 +304,7 @@ private fun ConnectedContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = 68.dp)
                 .background(Color(0xFF0C1A10), RoundedCornerShape(2.dp))
                 .border(1.dp, Color(0xFF00CA02), RoundedCornerShape(2.dp))
                 .clickable(onClick = onBackToGame)
@@ -312,7 +314,7 @@ private fun ConnectedContent(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(46.dp)
                     .background(Color(0xFF00CA02).copy(alpha = 0.16f), RoundedCornerShape(2.dp))
                     .border(1.dp, Color(0xFF00CA02).copy(alpha = 0.5f), RoundedCornerShape(2.dp)),
                 contentAlignment = Alignment.Center
@@ -328,14 +330,14 @@ private fun ConnectedContent(
                 Text(
                     "VOLVER A LA PARTIDA",
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 0.8.sp
                 )
                 Text(
                     "LA PARTIDA SIGUE EN CURSO",
                     color = Color(0xFF00CA02),
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp
                 )
@@ -388,7 +390,7 @@ private fun ModeSelector(selected: TransportMode?, onSelect: (TransportMode) -> 
                     .background(if (active) LiveGreenDim else Panel)
                     .border(1.dp, if (active) LiveGreenBorder else Line, ModeShape)
                     .clickable { onSelect(id) }
-                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                    .padding(vertical = 18.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -396,17 +398,17 @@ private fun ModeSelector(selected: TransportMode?, onSelect: (TransportMode) -> 
                     icon,
                     contentDescription = name,
                     tint = if (active) LiveGreen else TextMuted,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(28.dp)
                 )
                 Text(
                     name.uppercase(),
                     color = if (active) LiveGreenSoft else TextMain,
-                    fontSize = 11.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp,
                     maxLines = 1
                 )
-                Text(sub, color = TextMuted, fontSize = 9.sp, maxLines = 1)
+                Text(sub, color = TextMuted, fontSize = 11.sp, maxLines = 1)
             }
         }
     }
@@ -421,20 +423,20 @@ private fun ActionTile(spec: ActionTileData, modifier: Modifier = Modifier, tint
             .background(Panel)
             .border(1.dp, Line, TileShape)
             .clickable(onClick = spec.onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp)
-            .heightIn(min = 112.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .heightIn(min = 132.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Icon(
             spec.icon,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(28.dp)
+            modifier = Modifier.size(34.dp)
         )
         Text(
             spec.title,
             color = TextMain,
-            fontSize = 13.5.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 0.3.sp,
             maxLines = 2
@@ -442,8 +444,8 @@ private fun ActionTile(spec: ActionTileData, modifier: Modifier = Modifier, tint
         Text(
             spec.subtitle,
             color = TextMuted,
-            fontSize = 10.5.sp,
-            lineHeight = 14.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
             maxLines = 2
         )
     }
@@ -464,13 +466,13 @@ private fun BigAction(
     val titleColor = if (primary) Gold else TextMain
     val chevron = if (primary) Gold else TextDim
     Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp).clickable(onClick = onClick),
         shape = ButtonShape,
         color = Panel,
         border = BorderStroke(1.dp, border)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -499,13 +501,13 @@ private fun BigAction(
 @Composable
 private fun DangerButton(text: String, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = onClick),
         shape = ButtonShape,
         color = Color(0xFF140E0E),
         border = BorderStroke(1.dp, Danger.copy(alpha = 0.45f))
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(text, color = Danger, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+            Text(text, color = Danger, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         }
     }
 }
@@ -518,12 +520,12 @@ private fun IconTile(
     background: Color,
     big: Boolean = false
 ) {
-    val size = if (big) 46.dp else 40.dp
+    val size = if (big) 56.dp else 46.dp
     Box(
         Modifier.size(size).clip(TileShape).background(background),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(if (big) 24.dp else 21.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(if (big) 30.dp else 24.dp))
     }
 }
 
@@ -533,7 +535,7 @@ private fun SectionLabel(text: String) {
     Text(
         text,
         color = TextDim,
-        fontSize = 10.5.sp,
+        fontSize = 12.5.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.6.sp,
         modifier = Modifier.padding(start = 2.dp, top = 2.dp)
@@ -561,12 +563,12 @@ private fun FocusPill(text: String, on: Boolean) {
             .clip(CircleShape)
             .background(bg)
             .border(1.dp, border, CircleShape)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-        Text(text, color = content, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+        Text(text, color = content, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -627,14 +629,14 @@ private fun TournamentChoice(
             .background(PanelDeep)
             .border(1.dp, Line, ButtonShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         IconTile(icon = icon, tint = Gold, background = GoldDim)
         Column(Modifier.weight(1f)) {
-            Text(title, color = TextMain, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = TextMuted, fontSize = 11.sp)
+            Text(title, color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = TextMuted, fontSize = 12.5.sp)
         }
         Icon(Icons.Outlined.ChevronRight, null, tint = Gold, modifier = Modifier.size(18.dp))
     }

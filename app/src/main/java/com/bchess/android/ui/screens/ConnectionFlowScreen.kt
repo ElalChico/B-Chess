@@ -124,19 +124,20 @@ fun ConnectionFlowScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(
                 onClick = onBack,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.height(52.dp),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(2.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
             ) {
-                Text("Volver", fontSize = 12.sp)
+                Text("‹ Volver", fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.weight(1f))
             Text("PASO 2 DE 3", color = ScreenMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("Conectar por Bluetooth", color = ScreenText, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("Conectar por Bluetooth", color = ScreenText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text(
                 if (isHost) "Anfitrión · $playerName" else "Invitado · $playerName",
                 color = ScreenMuted,
@@ -145,12 +146,12 @@ fun ConnectionFlowScreen(
         }
 
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(2.dp),
             color = SurfaceColor,
             border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
@@ -176,7 +177,7 @@ fun ConnectionFlowScreen(
                             else -> if (isHost) "Listo para recibir una conexión" else "Listo para buscar móviles"
                         },
                         color = ScreenText,
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -195,7 +196,7 @@ fun ConnectionFlowScreen(
         if (state == BtState.CONNECTED && remoteProfile != null) {
             // Ver perfil del rival: acceso desde Conexiones
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(2.dp),
                 color = Color(0xFF151C25),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF3A3524))
             ) {
@@ -230,8 +231,8 @@ fun ConnectionFlowScreen(
         Button(
             onClick = if (isHost) onListen else onSearch,
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().height(68.dp),
+            shape = RoundedCornerShape(2.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = ScreenAccent,
                 contentColor = Color.White,
@@ -248,7 +249,7 @@ fun ConnectionFlowScreen(
                     isHost -> "Activar modo anfitrión"
                     else -> "Buscar anfitriones"
                 },
-                fontSize = 14.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -266,29 +267,29 @@ fun ConnectionFlowScreen(
                         name = btVisibleName().ifBlank { playerName.ifBlank { "B-Chess" } }
                     )
                 },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(60.dp),
+                shape = RoundedCornerShape(2.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
             ) {
-                Text("Mostrar QR para unirse", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Mostrar QR para unirse", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         } else {
             OutlinedButton(
                 onClick = { scanningQr = true },
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(60.dp),
+                shape = RoundedCornerShape(2.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
             ) {
-                Text("Escanear QR del anfitrión", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Escanear QR del anfitrión", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
         // Estado de la vinculación automática tras escanear el QR
         pendingQrName?.let { target ->
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(2.dp),
                 color = SurfaceColor,
                 border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine)
             ) {
@@ -323,7 +324,7 @@ fun ConnectionFlowScreen(
         // Aviso del filtro aplicado al escanear un QR
         qrNameFilter?.let { filter ->
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(2.dp),
                 color = SurfaceColor,
                 border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine)
             ) {
@@ -349,8 +350,8 @@ fun ConnectionFlowScreen(
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onCancel,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(60.dp),
+                shape = RoundedCornerShape(2.dp),
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, ScreenError),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = ScreenError,
@@ -473,17 +474,17 @@ private fun NearbyDeviceRow(device: DiscoveredDevice, isHost: Boolean, onConnect
     }
     val highlighted = device.isChessX
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(2.dp),
         color = if (highlighted) Color(0xFF24312C) else SurfaceColor,
         border = androidx.compose.foundation.BorderStroke(1.dp, if (highlighted) Color(0xFF52685C) else ScreenLine)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, color = ScreenText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, color = ScreenText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     if (highlighted) "CHESS-X · $role" else "Dispositivo Bluetooth",
                     color = if (highlighted) Color(0xFFB8D0C2) else ScreenMuted,
@@ -493,12 +494,12 @@ private fun NearbyDeviceRow(device: DiscoveredDevice, isHost: Boolean, onConnect
             if (!isHost) {
                 Button(
                     onClick = { onConnect(device.address) },
-                    shape = RoundedCornerShape(9.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(2.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ScreenAccent, contentColor = Color.White),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
                 ) {
-                    Text("Conectar", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Conectar", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

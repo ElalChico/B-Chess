@@ -82,7 +82,7 @@ private val UpdateAccent = Color(0xFF2DD4BF)
 private val UpdateAccentLight = Color(0xFF5EEAD4)
 private val UpdatePanel = Color(0xFF12262E)
 private val UpdatePanelDeep = Color(0xFF0F242C)
-private val Shape = RoundedCornerShape(8.dp)  // Redondez tipo Lichess (8dp)
+private val Shape = RoundedCornerShape(2.dp)  // Botones cuadrados (panel grande)
 private val Pill = RoundedCornerShape(999.dp)  // botón redondo completo
 
 @Composable
@@ -173,6 +173,9 @@ fun SettingsScreen(
         }
         Text(t("Todo se guarda al instante en este móvil.", "Everything saves instantly on this phone."), color = Muted, fontSize = 11.5.sp)
 
+        // ===== GRUPO: INTERFAZ Y TABLERO =====
+        GroupHeader(t("INTERFAZ Y TABLERO", "INTERFACE & BOARD"))
+
         // ============ IDIOMA ============
         Section(t("IDIOMA", "LANGUAGE"))
         SectionBody {
@@ -258,6 +261,9 @@ fun SettingsScreen(
                 onSelect = { color -> prefs.setLastMoveColor(color) }
             )
         }
+
+        // ===== GRUPO: SONIDO Y VIBRACIÓN =====
+        GroupHeader(t("SONIDO Y VIBRACIÓN", "SOUND & VIBRATION"))
 
         // ============ SONIDOS ============
         Section(t("SONIDOS", "SOUND"))
@@ -351,6 +357,9 @@ fun SettingsScreen(
                 prefs.vibrateOnMyTurn
             ) { prefs.setVibrateOnMyTurn(it) }
         }
+
+        // ===== GRUPO: PARTIDA =====
+        GroupHeader(t("PARTIDA", "GAME"))
 
         // ============ RELOJ POR DEFECTO ============
         Section(t("RELOJ POR DEFECTO", "DEFAULT CLOCK"))
@@ -499,6 +508,19 @@ fun SettingsScreen(
             }
         }
 
+        // ============ MODOS DE VISTA ============
+        Section(t("MODOS DE VISTA", "VIEW MODES"))
+        SectionBody {
+            ToggleRow(
+                t("Modo tablet (pantalla dividida)", "Tablet mode (split screen)"),
+                t("Tablero a la izquierda y relojes/historial a la derecha, también en vertical", "Board on the left, clocks/history on the right, even in portrait"),
+                prefs.isTabletMode
+            ) { prefs.setTabletMode(it) }
+        }
+
+        // ===== GRUPO: RED Y PRIVACIDAD =====
+        GroupHeader(t("RED Y PRIVACIDAD", "NETWORK & PRIVACY"))
+
         // ============ PRIVACIDAD Y COMPARTIR ============
         Section(t("COMPARTIR CON EL RIVAL", "SHARING WITH OPPONENT"))
         SectionBody {
@@ -519,16 +541,6 @@ fun SettingsScreen(
             ) { prefs.setPrivacy(prefs.privacy.copy(sharePgn = it)) }
         }
 
-        // ============ MODOS DE VISTA ============
-        Section(t("MODOS DE VISTA", "VIEW MODES"))
-        SectionBody {
-            ToggleRow(
-                t("Modo tablet (pantalla dividida)", "Tablet mode (split screen)"),
-                t("Tablero a la izquierda y relojes/historial a la derecha, también en vertical", "Board on the left, clocks/history on the right, even in portrait"),
-                prefs.isTabletMode
-            ) { prefs.setTabletMode(it) }
-        }
-
         // ============ CONEXIÓN BLUETOOTH ============
         Section(t("CONEXIÓN BLUETOOTH", "BLUETOOTH CONNECTION"))
         SectionBody {
@@ -545,62 +557,15 @@ fun SettingsScreen(
             )
         }
 
+        // ===== GRUPO: CUENTA Y DATOS =====
+        GroupHeader(t("CUENTA Y DATOS", "ACCOUNT & DATA"))
+
         // ============ ELO v2.0 — RATING Y CUENTA ============
         EloSection(
             prefs = prefs,
             scope = scope,
             activity = activity
         )
-
-        // ============ ACTUALIZACIONES ============
-        Section(t("ACTUALIZACIONES", "UPDATES"))
-        SectionBody {
-            UpdateSection(
-                updateState = updateState,
-                updateManager = updateManager,
-                activity = activity,
-                isChecking = checking,
-                isDownloading = downloading,
-                onCheckClick = { scope.launch { updateManager.checkForUpdate() } },
-                onDownloadClick = { downloading = true },
-                onExportBackup = { exportBackup.launch(BackupManager.suggestedFileName()) },
-                onImportBackup = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-                onOpenReleasesClick = { activity?.let { updateManager.openReleasesPage(it) } },
-                onOpenRepoClick = { activity?.let { updateManager.openRepoPage(it) } },
-                translate = { es, en -> t(es, en) },
-                scope = scope,
-                onResetFlags = { checking = false; downloading = false }
-            )
-        }
-
-        // ============ APLICACIÓN ============
-        Section(t("APLICACIÓN", "APP"))
-        SectionBody {
-            if (onBackToGame != null) {
-                ActionRow(
-                    title = t("Volver a la partida", "Back to game"),
-                    subtitle = t("Reanuda la partida en curso contra el rival", "Resume the ongoing game with your opponent"),
-                    onClick = onBackToGame
-                )
-            }
-            if (onBackToPractice != null) {
-                ActionRow(
-                    title = t("Volver a practicar", "Back to practice"),
-                    subtitle = t("Reanuda la partida contra Stockfish", "Resume the game against Stockfish"),
-                    onClick = onBackToPractice
-                )
-            }
-            ActionRow(
-                title = t("Cerrar aplicación", "Exit app"),
-                subtitle = t("Termina la sesión y cierra B-Chess", "Ends the session and closes B-Chess"),
-                danger = true,
-                onClick = onExit
-            )
-            Text(
-                "B-Chess ${updateManager.getCurrentVersion().versionName} · Stockfish · ${t("conexión SPP segura", "secure SPP link")}",
-                color = Muted, fontSize = 10.sp
-            )
-        }
 
         // ============ COPIA DE SEGURIDAD ============
         // Permite desinstalar y reinstalar sin perder perfil, foto, historial ni ajustes.
@@ -667,6 +632,59 @@ fun SettingsScreen(
             }
         }
 
+        // ===== GRUPO: APLICACIÓN =====
+        GroupHeader(t("APLICACIÓN", "APP"))
+
+        // ============ ACTUALIZACIONES ============
+        Section(t("ACTUALIZACIONES", "UPDATES"))
+        SectionBody {
+            UpdateSection(
+                updateState = updateState,
+                updateManager = updateManager,
+                activity = activity,
+                isChecking = checking,
+                isDownloading = downloading,
+                onCheckClick = { scope.launch { updateManager.checkForUpdate() } },
+                onDownloadClick = { downloading = true },
+                onExportBackup = { exportBackup.launch(BackupManager.suggestedFileName()) },
+                onImportBackup = { importBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                onOpenReleasesClick = { activity?.let { updateManager.openReleasesPage(it) } },
+                onOpenRepoClick = { activity?.let { updateManager.openRepoPage(it) } },
+                translate = { es, en -> t(es, en) },
+                scope = scope,
+                onResetFlags = { checking = false; downloading = false }
+            )
+        }
+
+        // ============ APLICACIÓN ============
+        Section(t("APLICACIÓN", "APP"))
+        SectionBody {
+            if (onBackToGame != null) {
+                ActionRow(
+                    title = t("Volver a la partida", "Back to game"),
+                    subtitle = t("Reanuda la partida en curso contra el rival", "Resume the ongoing game with your opponent"),
+                    onClick = onBackToGame
+                )
+            }
+            if (onBackToPractice != null) {
+                ActionRow(
+                    title = t("Volver a practicar", "Back to practice"),
+                    subtitle = t("Reanuda la partida contra Stockfish", "Resume the game against Stockfish"),
+                    onClick = onBackToPractice
+                )
+            }
+            ActionRow(
+                title = t("Cerrar aplicación", "Exit app"),
+                subtitle = t("Termina la sesión y cierra B-Chess", "Ends the session and closes B-Chess"),
+                danger = true,
+                onClick = onExit
+            )
+            Text(
+                "B-Chess ${updateManager.getCurrentVersion().versionName} · Stockfish · ${t("conexión SPP segura", "secure SPP link")}",
+                color = Muted, fontSize = 10.sp
+            )
+        }
+
         // ==== BADGE DE VERSIÓN (configuración) ====
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -704,9 +722,34 @@ fun SettingsScreen(
     }
 }
 
+/** Cabecera de grupo temático: banda grande y cuadrada que agrupa secciones. */
+@Composable
+private fun GroupHeader(title: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 22.dp, bottom = 2.dp)
+            .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
+            .border(1.dp, Line2, RoundedCornerShape(2.dp))
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.width(5.dp).height(26.dp).background(Gold, RoundedCornerShape(2.dp)))
+        Text(
+            title,
+            color = Text1,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.4.sp,
+            maxLines = 1
+        )
+    }
+}
+
 @Composable
 private fun Section(title: String) {
-    Text(title, color = Muted, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 14.dp, start = 2.dp, bottom = 6.dp))
+    Text(title, color = Muted, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 18.dp, start = 2.dp, bottom = 8.dp))
 }
 
 @Composable
@@ -716,24 +759,24 @@ private fun SectionBody(content: @Composable ColumnScope.() -> Unit) {
             .fillMaxWidth()
             .background(Card, Shape)
             .border(1.dp, Line, Shape)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content
     )
 }
 
 @Composable
 private fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val chipShape = RoundedCornerShape(12.dp)
+    val chipShape = RoundedCornerShape(2.dp)
     Box(
         modifier = modifier
             .background(if (selected) Green.copy(alpha = 0.15f) else Card2, chipShape)
             .border(1.dp, if (selected) Green else Line2, chipShape)
             .clickable { onClick() }
-            .padding(vertical = 11.dp, horizontal = 8.dp),
+            .padding(vertical = 16.dp, horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = if (selected) Green else Text1, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (selected) Green else Text1, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -744,12 +787,12 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
             .fillMaxWidth()
             .background(Card2, Shape)
             .border(1.dp, Line, Shape)
-            .padding(12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = Text1, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(title, color = Text1, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Switch(
             checked = checked, onCheckedChange = onChange,
@@ -767,24 +810,24 @@ private fun BackupActionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val iconShape = RoundedCornerShape(8.dp)
+    val iconShape = RoundedCornerShape(2.dp)
     Column(
         modifier = modifier
             .background(Card2, Shape)
             .border(1.dp, Line2, Shape)
             .clickable { onClick() }
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
-            Modifier.size(34.dp).background(Color(0xFF151C25), iconShape).border(1.dp, accent.copy(alpha = 0.35f), iconShape),
+            Modifier.size(44.dp).background(Color(0xFF151C25), iconShape).border(1.dp, accent.copy(alpha = 0.35f), iconShape),
             contentAlignment = Alignment.Center
         ) {
-            androidx.compose.material3.Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+            androidx.compose.material3.Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -798,12 +841,12 @@ private fun ActionRow(
             .background(Card2, Shape)
             .border(1.dp, if (danger) Color(0xFF3A2222) else Line, Shape)
             .clickable { onClick() }
-            .padding(12.dp),
+            .padding(horizontal = 16.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (danger) Color(0xFFFF9B9B) else Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(title, color = if (danger) Color(0xFFFF9B9B) else Gold, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+            Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Text("→", color = if (danger) Color(0xFFFF9B9B) else Gold, fontWeight = FontWeight.ExtraBold)
     }
@@ -811,12 +854,12 @@ private fun ActionRow(
 
 @Composable
 private fun Stepper(label: String, value: Int, min: Int, max: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Int) -> Unit) {
-    Column(modifier.background(Card2, Shape).border(1.dp, Line, Shape).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 10.sp, color = if (enabled) Muted else Muted.copy(alpha = 0.4f), fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.background(Card2, Shape).border(1.dp, Line, Shape).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 11.sp, color = if (enabled) Muted else Muted.copy(alpha = 0.4f), fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SmallBtn("−", enabled) { if (value > min) onChange(value - 1) }
-            Text("$value", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = if (enabled) Text1 else Text1.copy(alpha = 0.4f))
+            Text("$value", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = if (enabled) Text1 else Text1.copy(alpha = 0.4f))
             SmallBtn("+", enabled) { if (value < max) onChange(value + 1) }
         }
     }
@@ -825,9 +868,9 @@ private fun Stepper(label: String, value: Int, min: Int, max: Int, modifier: Mod
 @Composable
 private fun SmallBtn(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        Modifier.size(30.dp).background(Color(0xFF10151C), RoundedCornerShape(8.dp)).border(1.dp, Line2, RoundedCornerShape(8.dp)).clickable(enabled = enabled) { onClick() },
+        Modifier.size(44.dp).background(Color(0xFF10151C), RoundedCornerShape(2.dp)).border(1.dp, Line2, RoundedCornerShape(2.dp)).clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (enabled) Text1 else Text1.copy(alpha = 0.35f), fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+    ) { Text(text, color = if (enabled) Text1 else Text1.copy(alpha = 0.35f), fontWeight = FontWeight.Bold, fontSize = 20.sp) }
 }
 
 @Composable
