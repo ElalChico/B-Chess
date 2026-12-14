@@ -72,6 +72,14 @@ import androidx.compose.material.icons.outlined.ChevronRight
 /** Transporte seleccionado en el selector de modos (como las pestañas del Desktop). */
 private enum class TransportMode { BLUETOOTH, P2P, LAN }
 
+/** Especificación visual de un modo: icono, nombre, subtítulo y color propio. */
+private data class ModeSpec(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val name: String,
+    val sub: String,
+    val accent: Color
+)
+
 /** Dato de una baldosa de acción (patrón .online-tile del Desktop). */
 private data class ActionTileData(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -375,40 +383,41 @@ private fun ConnectedContent(
 @Composable
 private fun ModeSelector(selected: TransportMode?, onSelect: (TransportMode) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        // Cada transporte con su color: Bluetooth=azul, P2P=violeta, LAN=cyan
         val items = listOf(
-            TransportMode.BLUETOOTH to Triple(Icons.Outlined.Bluetooth, "Bluetooth", "Cercanos"),
-            TransportMode.P2P to Triple(Icons.Outlined.Public, "P2P", "Internet"),
-            TransportMode.LAN to Triple(Icons.Outlined.Lan, "Red local", "IP:puerto")
+            TransportMode.BLUETOOTH to ModeSpec(Icons.Outlined.Bluetooth, "Bluetooth", "Cercanos", Color(0xFF60A5FA)),
+            TransportMode.P2P to ModeSpec(Icons.Outlined.Public, "P2P", "Internet", Color(0xFFA78BFA)),
+            TransportMode.LAN to ModeSpec(Icons.Outlined.Lan, "Red local", "IP:puerto", Color(0xFF22D3EE))
         )
         items.forEach { (id, spec) ->
             val active = id == selected
-            val (icon, name, sub) = spec
+            val icon = spec.icon; val name = spec.name; val sub = spec.sub; val accent = spec.accent
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .clip(ModeShape)
-                    .background(if (active) LiveGreenDim else Panel)
-                    .border(1.dp, if (active) LiveGreenBorder else Line, ModeShape)
+                    .background(if (active) accent.copy(alpha = 0.16f) else Panel)
+                    .border(1.5.dp, if (active) accent.copy(alpha = 0.7f) else Line, ModeShape)
                     .clickable { onSelect(id) }
-                    .padding(vertical = 18.dp, horizontal = 4.dp),
+                    .padding(vertical = 20.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     icon,
                     contentDescription = name,
-                    tint = if (active) LiveGreen else TextMuted,
-                    modifier = Modifier.size(28.dp)
+                    tint = if (active) accent else TextMuted,
+                    modifier = Modifier.size(32.dp)
                 )
                 Text(
                     name.uppercase(),
-                    color = if (active) LiveGreenSoft else TextMain,
-                    fontSize = 13.5.sp,
+                    color = if (active) accent else TextMain,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp,
                     maxLines = 1
                 )
-                Text(sub, color = TextMuted, fontSize = 11.sp, maxLines = 1)
+                Text(sub, color = TextMuted, fontSize = 12.sp, maxLines = 1)
             }
         }
     }

@@ -267,22 +267,22 @@ fun ConnectionFlowScreen(
                         name = btVisibleName().ifBlank { playerName.ifBlank { "B-Chess" } }
                     )
                 },
-                modifier = Modifier.fillMaxWidth().height(60.dp),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
                 shape = RoundedCornerShape(2.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF60A5FA).copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFF60A5FA).copy(alpha = 0.14f), contentColor = Color(0xFF93C5FD))
             ) {
-                Text("Mostrar QR para unirse", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Mostrar QR para unirse", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         } else {
             OutlinedButton(
                 onClick = { scanningQr = true },
-                modifier = Modifier.fillMaxWidth().height(60.dp),
+                modifier = Modifier.fillMaxWidth().height(64.dp),
                 shape = RoundedCornerShape(2.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, ScreenLine),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ScreenText)
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFFA78BFA).copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFFA78BFA).copy(alpha = 0.14f), contentColor = Color(0xFFC4B5FD))
             ) {
-                Text("Escanear QR del anfitrión", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Escanear QR del anfitrión", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
 

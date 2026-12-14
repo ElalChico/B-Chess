@@ -875,6 +875,7 @@ fun PracticeScreen(
                 )
         ) {
             val landscape = maxWidth > maxHeight
+            val narrowPortrait = maxWidth < 600.dp
             val myColor = playerColor ?: ChessColor.WHITE
             val oppColor = myColor.opposite()
             val unlimited = timeControl.timeMs == 0L
@@ -1170,7 +1171,8 @@ fun PracticeScreen(
                                 active = sideToMove == oppColor,
                                 isLowTime = oppIsLowTime,
                                 isStockfish = true,
-                                photoBase64 = null
+                                photoBase64 = null,
+                                slim = narrowPortrait
                             )
                         }
                     }
@@ -1197,10 +1199,20 @@ fun PracticeScreen(
                                 active = sideToMove == myColor,
                                 isLowTime = myIsLowTime,
                                 isStockfish = false,
-                                photoBase64 = prefs.profilePhotoBase64
+                                photoBase64 = prefs.profilePhotoBase64,
+                                slim = narrowPortrait
                             )
-                            PracticeFullscreenButton(isFullscreen = false) { onToggleFullscreen() }
-                            PracticeBackToSetupButton { forceSetup = true }
+                            if (narrowPortrait) {
+                                // Móvil vertical: ambos accesos en una sola fila para
+                                // que el tablero conserve el máximo alto posible.
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Box(Modifier.weight(1f)) { PracticeFullscreenButton(isFullscreen = false) { onToggleFullscreen() } }
+                                    Box(Modifier.weight(1f)) { PracticeBackToSetupButton { forceSetup = true } }
+                                }
+                            } else {
+                                PracticeFullscreenButton(isFullscreen = false) { onToggleFullscreen() }
+                                PracticeBackToSetupButton { forceSetup = true }
+                            }
                             PracticeControlRow(
                                 paused = paused,
                                 gameOver = gameEnd != null,
@@ -1216,7 +1228,8 @@ fun PracticeScreen(
                                 sideToMove = sideToMove,
                                 playerColor = playerColor,
                                 error = error,
-                                paused = paused
+                                paused = paused,
+                                slim = narrowPortrait
                             )
                         }
                     }
@@ -1291,6 +1304,44 @@ fun PracticeScreen(
     }
 }
 
+/** Botón de acción grande y cuadrado con color semántico propio. */
+@Composable
+private fun PracticeActionButton(
+    label: String,
+    color: Color,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+    fontSize: androidx.compose.ui.unit.TextUnit = 16.sp,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val square = RoundedCornerShape(2.dp)
+    if (filled) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            shape = square,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+        ) { Text(label, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, maxLines = 1) }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            shape = square,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, color.copy(alpha = 0.65f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = color.copy(alpha = 0.14f),
+                contentColor = color
+            )
+        ) { Text(label, fontSize = fontSize, fontWeight = FontWeight.ExtraBold, maxLines = 1) }
+    }
+}
+
 @Composable
 private fun PracticeControlRow(
     paused: Boolean,
@@ -1301,54 +1352,37 @@ private fun PracticeControlRow(
     onRestart: () -> Unit,
     onRematch: () -> Unit
 ) {
-    // Botones grandes y cuadrados (tablet): altura fija, esquinas rectas, sin info extra.
-    val square = RoundedCornerShape(2.dp)
+    // Responsive: en móvil (<600dp) 2 botones por fila y Rematch a todo ancho
+    // para que nada se vea pequeño; en tablet/horizontal, 3 + 2 en filas anchas.
+    // Cada función con su color: pausa=azul, tablas=ámbar, rendirse=rojo,
+    // reiniciar=pizarra, rematch=verde sólido.
+    val narrow = LocalConfiguration.current.screenWidthDp < 600
+    val btnH = if (narrow) 56.dp else 72.dp
+    val pauseColor = Color(0xFF6FB3FF)
+    val drawColor = Color(0xFFF2C94C)
+    val resignColor = Color(0xFFFF8A75)
+    val restartColor = Color(0xFF9FB4C7)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = onPause,
-                enabled = !gameOver,
-                modifier = Modifier.weight(1f).height(64.dp),
-                shape = square,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeText)
-            ) { Text(if (paused) "Reanudar" else "Pausar", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-            OutlinedButton(
-                onClick = onDraw,
-                enabled = !gameOver,
-                modifier = Modifier.weight(1f).height(64.dp),
-                shape = square,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeText)
-            ) { Text("Tablas", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-            OutlinedButton(
-                onClick = onResign,
-                enabled = !gameOver,
-                modifier = Modifier.weight(1f).height(64.dp),
-                shape = square,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeRed.copy(alpha = 0.7f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeRed)
-            ) { Text("Rendirse", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(
-                onClick = onRestart,
-                modifier = Modifier.weight(1f).height(64.dp),
-                shape = square,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, PracticeGold.copy(alpha = 0.7f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeGold)
-            ) { Text("Reiniciar", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-            Button(
-                onClick = onRematch,
-                modifier = Modifier.weight(1f).height(64.dp),
-                shape = square,
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PracticeGold, contentColor = Color(0xFF17130A))
-            ) { Text("Rematch", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        if (narrow) {
+            // Móvil vertical: UNA sola fila con los 5 controles a todo ancho.
+            // Así el tablero recupera casi todo el alto de la pantalla.
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                PracticeActionButton(if (paused) "Reanudar" else "Pausar", pauseColor, enabled = !gameOver, fontSize = 13.sp, modifier = Modifier.weight(1f).height(btnH)) { onPause() }
+                PracticeActionButton("Tablas", drawColor, enabled = !gameOver, fontSize = 13.sp, modifier = Modifier.weight(1f).height(btnH)) { onDraw() }
+                PracticeActionButton("Rendirse", resignColor, enabled = !gameOver, fontSize = 13.sp, modifier = Modifier.weight(1f).height(btnH)) { onResign() }
+                PracticeActionButton("Reiniciar", restartColor, fontSize = 13.sp, modifier = Modifier.weight(1f).height(btnH)) { onRestart() }
+                PracticeActionButton("Rematch", Color(0xFF1F8A46), filled = true, fontSize = 13.sp, modifier = Modifier.weight(1f).height(btnH)) { onRematch() }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                PracticeActionButton(if (paused) "Reanudar" else "Pausar", pauseColor, enabled = !gameOver, modifier = Modifier.weight(1f).height(btnH)) { onPause() }
+                PracticeActionButton("Tablas", drawColor, enabled = !gameOver, modifier = Modifier.weight(1f).height(btnH)) { onDraw() }
+                PracticeActionButton("Rendirse", resignColor, enabled = !gameOver, modifier = Modifier.weight(1f).height(btnH)) { onResign() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                PracticeActionButton("Reiniciar", restartColor, modifier = Modifier.weight(1f).height(btnH)) { onRestart() }
+                PracticeActionButton("Rematch", Color(0xFF1F8A46), filled = true, modifier = Modifier.weight(1f).height(btnH)) { onRematch() }
+            }
         }
     }
 }
@@ -1394,18 +1428,18 @@ private fun PracticeSetup(
         ) {
             // Cabecera: responsive
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (isTablet) 12.dp else 6.dp)) {
-                Text("VS IA · Stockfish", color = PracticeText, fontSize = if (isTablet) 16.sp else 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                Text("VS IA · Stockfish", color = PracticeText, fontSize = if (isTablet) 20.sp else 17.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1)
                 Box(Modifier.size(if (isTablet) 8.dp else 6.dp).background(if (installed) PracticeGreen else PracticeMuted, CircleShape))
                 if (gameInProgress) {
                     Button(
                         onClick = onBackToGame,
-                        modifier = Modifier.height(if (isTablet) 36.dp else 28.dp),
+                        modifier = Modifier.height(if (isTablet) 48.dp else 44.dp),
                         shape = RoundedCornerShape(0.dp),
                         contentPadding = PaddingValues(horizontal = if (isTablet) 12.dp else 8.dp, vertical = if (isTablet) 4.dp else 2.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PracticeCard2, contentColor = PracticeText),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5B9DF9).copy(alpha = 0.18f), contentColor = Color(0xFF93C5FD)),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
                     ) {
-                        Text("Volver", fontWeight = FontWeight.Bold, fontSize = if (isTablet) 12.sp else 10.sp, maxLines = 1)
+                        Text("Volver", fontWeight = FontWeight.Bold, fontSize = if (isTablet) 14.sp else 13.sp, maxLines = 1)
                     }
                 }
             }
@@ -1453,7 +1487,7 @@ private fun PracticeSetup(
                 enabled = installed,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (isTablet) 68.dp else 56.dp),
+                    .height(if (isTablet) 72.dp else 64.dp),
                 shape = PracticeShape,
                 border = androidx.compose.foundation.BorderStroke(
                     1.5.dp,
@@ -1470,7 +1504,7 @@ private fun PracticeSetup(
             ) {
                 Text(
                     "COMENZAR PARTIDA",
-                    fontSize = if (isTablet) 17.sp else 14.sp,
+                    fontSize = if (isTablet) 19.sp else 16.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.sp,
                     maxLines = 1
@@ -1499,12 +1533,12 @@ private fun PracticeHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("VS IA", color = PracticeText, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            Text("VS IA", color = PracticeText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             // Info mínima: solo fuerza, tiempo y motor (nube/local)
             Text(
                 listOf("$strengthPercent%", timeLabel, engineShort).filter { it.isNotBlank() }.joinToString(" · "),
                 color = PracticeMuted,
-                fontSize = 11.sp,
+                fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
@@ -1512,17 +1546,17 @@ private fun PracticeHeader(
         // Botón premove: grande y cuadrado
         Box(
             modifier = Modifier
-                .size(60.dp)
-                .background(if (premoveMode) PracticeGreenBg else PracticeCard2, RoundedCornerShape(2.dp))
-                .border(1.dp, if (premoveMode) PracticeGreen else PracticeLine2, RoundedCornerShape(2.dp))
+                .size(if (LocalConfiguration.current.screenWidthDp < 600) 54.dp else 68.dp)
+                .background(if (premoveMode) PracticeGreenBg else Color(0xFF8B5CF6).copy(alpha = 0.16f), RoundedCornerShape(2.dp))
+                .border(1.5.dp, if (premoveMode) PracticeGreen else Color(0xFF8B5CF6).copy(alpha = 0.55f), RoundedCornerShape(2.dp))
                 .clickable(enabled = premoveEnabled) { onTogglePremoveMode() },
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 Icons.Outlined.SkipNext,
                 contentDescription = if (premoveMode) "Premueve activado" else "Premueve desactivado",
-                tint = if (premoveMode) Color(0xFF3DDC97) else PracticeMuted,
-                modifier = Modifier.size(28.dp)
+                tint = if (premoveMode) Color(0xFF3DDC97) else Color(0xFFC4B5FD),
+                modifier = Modifier.size(34.dp)
             )
         }
         if (premoveCount > 0) {
@@ -1537,9 +1571,9 @@ private fun PracticeHeader(
         // Botón ajustes: grande y cuadrado
         Box(
             modifier = Modifier
-                .size(60.dp)
-                .background(PracticeCard2, RoundedCornerShape(2.dp))
-                .border(1.dp, if (enabled) PracticeGold.copy(alpha = 0.6f) else PracticeLine2, RoundedCornerShape(2.dp))
+                .size(if (LocalConfiguration.current.screenWidthDp < 600) 54.dp else 68.dp)
+                .background(if (enabled) PracticeGold.copy(alpha = 0.14f) else PracticeCard2, RoundedCornerShape(2.dp))
+                .border(1.5.dp, if (enabled) PracticeGold.copy(alpha = 0.65f) else PracticeLine2, RoundedCornerShape(2.dp))
                 .clickable(enabled = enabled) { onOpenSettings() },
             contentAlignment = Alignment.Center
         ) {
@@ -1547,7 +1581,7 @@ private fun PracticeHeader(
                 Icons.Outlined.Settings,
                 contentDescription = "Configuración global",
                 tint = if (enabled) PracticeGold else PracticeMuted,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(34.dp)
             )
         }
     }
@@ -1559,11 +1593,11 @@ private fun PracticeFullscreenButton(isFullscreen: Boolean, onClick: () -> Unit)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
+            .height(if (LocalConfiguration.current.screenWidthDp < 600) 54.dp else 64.dp)
+            .background(Color(0xFF6366F1).copy(alpha = 0.16f), RoundedCornerShape(2.dp))
             .border(
-                1.dp,
-                if (isFullscreen) PracticeGold.copy(alpha = 0.6f) else PracticeLine2,
+                1.5.dp,
+                Color(0xFF818CF8).copy(alpha = 0.65f),
                 RoundedCornerShape(2.dp)
             )
             .clickable { onClick() },
@@ -1571,8 +1605,8 @@ private fun PracticeFullscreenButton(isFullscreen: Boolean, onClick: () -> Unit)
     ) {
         Text(
             if (isFullscreen) "Salir pantalla completa" else "Pantalla completa",
-            color = if (isFullscreen) PracticeGold else Color(0xFFC9D2DE),
-            fontSize = 14.sp,
+            color = Color(0xFFA5B4FC),
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -1585,16 +1619,16 @@ private fun PracticeBackToSetupButton(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .background(Color(0xFF12171D), RoundedCornerShape(2.dp))
-            .border(1.dp, Color(0xFF00CA02).copy(alpha = 0.6f), RoundedCornerShape(2.dp))
+            .height(if (LocalConfiguration.current.screenWidthDp < 600) 54.dp else 64.dp)
+            .background(Color(0xFF00CA02).copy(alpha = 0.13f), RoundedCornerShape(2.dp))
+            .border(1.5.dp, Color(0xFF00CA02).copy(alpha = 0.65f), RoundedCornerShape(2.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "CONFIGURACIÓN DE PARTIDA",
-            color = Color(0xFF00CA02),
-            fontSize = 13.sp,
+            color = Color(0xFF4ADE80),
+            fontSize = if (LocalConfiguration.current.screenWidthDp < 600) 12.5.sp else 15.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
             maxLines = 1
@@ -1628,7 +1662,8 @@ private fun PracticeClockCard(
     isStockfish: Boolean,
     photoBase64: String?,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    slim: Boolean = false
 ) {
     val sideLabel = if (side == ChessColor.WHITE) "BLANCAS" else "NEGRAS"
     val avatarBitmap = remember(photoBase64, isStockfish) {
@@ -1670,6 +1705,69 @@ private fun PracticeClockCard(
         isWarn -> PracticeGold
         active -> PracticeGreen
         else -> PracticeText
+    }
+
+    if (slim) {
+        // Slim (móvil vertical): una sola fila baja para que el tablero ocupe
+        // todo el ancho disponible sin que los relojes le roben el alto.
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .background(bgColor, RoundedCornerShape(2.dp))
+                .border(1.5.dp, borderColor, RoundedCornerShape(2.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (isStockfish) PracticeGold.copy(alpha = 0.12f) else Color(0xFF15251D))
+                    .border(1.5.dp, if (isStockfish) PracticeGold.copy(alpha = 0.6f) else borderColor.copy(alpha = 0.7f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isStockfish) {
+                    Image(
+                        painter = painterResource(com.bchess.android.R.drawable.stockfish_fish),
+                        contentDescription = "Stockfish",
+                        modifier = Modifier.size(24.dp).clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else if (avatarBitmap != null) {
+                    Image(
+                        painter = BitmapPainter(avatarBitmap),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = (name.firstOrNull() ?: 'T').uppercaseChar().toString(),
+                        color = nameColor,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+            Text(
+                name,
+                color = nameColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (unlimited) "∞" else formatClock(timeMs),
+                color = timeColor,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        return
     }
 
     if (compact) {
@@ -1895,23 +1993,25 @@ private fun PracticeEngineTypePicker(
             .padding(if (isTablet) 8.dp else 5.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text("Motor", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = if (isTablet) 11.sp else 10.sp, maxLines = 1)
+        Text("Motor", color = PracticeText, fontWeight = FontWeight.Bold, fontSize = if (isTablet) 14.sp else 13.sp, maxLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             AppPreferences.EngineType.entries.forEach { type ->
                 val sel = type == selected
+                // Cada motor con su color: nube=celeste, local=verde
+                val accent = if (type == AppPreferences.EngineType.CLOUD) Color(0xFF38BDF8) else PracticeGreen
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isTablet) 64.dp else 54.dp)
-                        .background(if (sel) PracticeGreenBg else PracticeBg, square)
-                        .border(1.dp, if (sel) PracticeGreen else PracticeLine2, square)
+                        .height(if (isTablet) 68.dp else 60.dp)
+                        .background(if (sel) accent.copy(alpha = 0.18f) else PracticeBg, square)
+                        .border(1.5.dp, if (sel) accent else PracticeLine2, square)
                         .clickable { onSelect(type) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         if (type == AppPreferences.EngineType.CLOUD) "NUBE (API)" else "LOCAL",
-                        color = if (sel) PracticeGreen else PracticeMuted,
-                        fontSize = if (isTablet) 14.sp else 12.sp,
+                        color = if (sel) accent else PracticeMuted,
+                        fontSize = if (isTablet) 16.sp else 14.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
@@ -1938,15 +2038,15 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
                     "Fuerza",
                     color = PracticeText,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isTablet) 12.sp else 11.sp,
+                    fontSize = if (isTablet) 14.sp else 13.sp,
                     maxLines = 1
                 )
             }
             Text(
                 "$strengthPercent%",
-                color = PracticeText,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (isTablet) 12.sp else 12.sp,
+                color = PracticeGold,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = if (isTablet) 17.sp else 15.sp,
                 maxLines = 1
             )
         }
@@ -1956,7 +2056,7 @@ private fun PracticeLevel(strengthPercent: Int, onStrengthChange: (Int) -> Unit,
             valueRange = 0f..100f,
             steps = 99,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(if (isTablet) 36.dp else 30.dp),
+            modifier = Modifier.fillMaxWidth().height(if (isTablet) 44.dp else 38.dp),
             colors = SliderDefaults.colors(
                 thumbColor = PracticeText,
                 activeTrackColor = PracticeText,
@@ -1985,7 +2085,7 @@ private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled:
                     "Velocidad",
                     color = PracticeText,
                     fontWeight = FontWeight.Bold,
-                    fontSize = if (isTablet) 12.sp else 11.sp,
+                    fontSize = if (isTablet) 14.sp else 13.sp,
                     maxLines = 1
                 )
             }
@@ -2003,12 +2103,12 @@ private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled:
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isTablet) 56.dp else 48.dp)
+                        .height(if (isTablet) 60.dp else 54.dp)
                         .clip(PracticeShape)
-                        .background(if (selectedChip) PracticeCard2 else PracticeBg)
+                        .background(if (selectedChip) PracticeGold.copy(alpha = 0.18f) else PracticeBg)
                         .border(
-                            1.dp,
-                            if (selectedChip) PracticeText else PracticeLine2,
+                            1.5.dp,
+                            if (selectedChip) PracticeGold else PracticeLine2,
                             PracticeShape
                         )
                         .clickable(enabled = enabled) { onSelect(id) }
@@ -2017,8 +2117,8 @@ private fun PracticeSpeed(selected: String, onSelect: (String) -> Unit, enabled:
                 ) {
                     Text(
                         AiSpeed.labelEs(id),
-                        color = if (selectedChip) PracticeText else PracticeMuted,
-                        fontSize = if (isTablet) 10.sp else 9.sp,
+                        color = if (selectedChip) PracticeGold else PracticeMuted,
+                        fontSize = if (isTablet) 13.sp else 12.sp,
                         fontWeight = if (selectedChip) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1
                     )
@@ -2067,7 +2167,7 @@ private fun PracticeProgressive(
         Text(
             "Progresiva · $wins/$PROGRESSIVE_WINS_NEEDED",
             color = PracticeText,
-            fontSize = if (isTablet) 12.sp else 11.sp,
+            fontSize = if (isTablet) 14.sp else 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
@@ -2187,7 +2287,8 @@ private fun PracticeGameStatus(
     sideToMove: ChessColor,
     playerColor: ChessColor?,
     error: String?,
-    paused: Boolean = false
+    paused: Boolean = false,
+    slim: Boolean = false
 ) {
     val perspective = playerColor ?: ChessColor.WHITE
     val message = when {
@@ -2208,11 +2309,11 @@ private fun PracticeGameStatus(
     // no cambie de tamaño al entrar/salir el estado "pensando" (parpadeo).
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(if (slim) 2.dp else 12.dp),
         color = PracticeCard,
         border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine)
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = if (slim) 5.dp else 7.dp)) {
             Text(
                 message,
                 color = if (gameEnd != null) PracticeGold else PracticeText,
@@ -2225,7 +2326,7 @@ private fun PracticeGameStatus(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 13.dp),
+                    .heightIn(min = if (slim && error == null) 0.dp else 13.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 if (error != null) {
@@ -2247,7 +2348,7 @@ private fun PracticeTimeControlCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showCustom by remember { mutableStateOf(false) }
-    val fontSize = if (isTablet) 13.sp else 11.sp
+    val fontSize = if (isTablet) 15.sp else 13.sp
     // Ancho real del botón: el menú se ancla a él (misma anchura, bajo el
     // botón) en vez de abrirse pegado al borde izquierdo de la pantalla.
     var menuWidthPx by remember { mutableStateOf(0) }
@@ -2262,8 +2363,11 @@ private fun PracticeTimeControlCard(
                 .height(if (isTablet) 60.dp else 52.dp)
                 .onGloballyPositioned { menuWidthPx = it.size.width },
             shape = RoundedCornerShape(2.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, PracticeLine2),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = PracticeText)
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, PracticeGold.copy(alpha = 0.55f)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = PracticeGold.copy(alpha = 0.10f),
+                contentColor = PracticeText
+            )
         ) {
             Text(timeControl.label, color = if (enabled) PracticeText else PracticeMuted, fontSize = fontSize, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.size(8.dp))
@@ -2459,9 +2563,9 @@ private fun PracticeColorPicker(
     isTablet: Boolean = false,
     pieceSet: PieceSet = PieceSet.DEFAULT
 ) {
-    val size = if (isTablet) 64.dp else 52.dp
+    val size = if (isTablet) 72.dp else 60.dp
     val fontSize = if (isTablet) 10.sp else 9.sp
-    val headerSize = if (isTablet) 11.sp else 10.sp
+    val headerSize = if (isTablet) 14.sp else 13.sp
     val padding = if (isTablet) 8.dp else 5.dp
     val space = if (isTablet) 8.dp else 4.dp
     
@@ -2509,7 +2613,7 @@ private fun PracticeColorPicker(
                             )
                         ),
                         contentDescription = if (color == ChessColor.WHITE) "Blancas" else "Negras",
-                        modifier = Modifier.size(if (isTablet) 42.dp else 34.dp),
+                        modifier = Modifier.size(if (isTablet) 48.dp else 40.dp),
                         contentScale = ContentScale.Fit
                     )
                 }
@@ -2526,7 +2630,7 @@ private fun PracticeColorPicker(
                     Icons.Outlined.Shuffle,
                     contentDescription = "Aleatorio",
                     tint = if (installed) if (noneSelected) PracticeGreen else PracticeText else PracticeMuted,
-                    modifier = Modifier.size(if (isTablet) 32.dp else 26.dp)
+                    modifier = Modifier.size(if (isTablet) 38.dp else 32.dp)
                 )
             }
         }
@@ -2562,7 +2666,7 @@ private fun PracticeSaveHistoryToggle(
                 "Guardar historial",
                 color = PracticeText,
                 fontWeight = FontWeight.Bold,
-                fontSize = fontSize
+                fontSize = if (isTablet) 14.sp else 13.sp
             )
             Switch(
                 checked = checked,

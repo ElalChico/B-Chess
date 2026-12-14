@@ -174,7 +174,7 @@ fun SettingsScreen(
         Text(t("Todo se guarda al instante en este móvil.", "Everything saves instantly on this phone."), color = Muted, fontSize = 11.5.sp)
 
         // ===== GRUPO: INTERFAZ Y TABLERO =====
-        GroupHeader(t("INTERFAZ Y TABLERO", "INTERFACE & BOARD"))
+        GroupHeader(t("INTERFAZ Y TABLERO", "INTERFACE & BOARD"), accent = Color(0xFF5B9DF9))
 
         // ============ IDIOMA ============
         Section(t("IDIOMA", "LANGUAGE"))
@@ -263,7 +263,7 @@ fun SettingsScreen(
         }
 
         // ===== GRUPO: SONIDO Y VIBRACIÓN =====
-        GroupHeader(t("SONIDO Y VIBRACIÓN", "SOUND & VIBRATION"))
+        GroupHeader(t("SONIDO Y VIBRACIÓN", "SOUND & VIBRATION"), accent = Color(0xFFB79CFF))
 
         // ============ SONIDOS ============
         Section(t("SONIDOS", "SOUND"))
@@ -359,7 +359,7 @@ fun SettingsScreen(
         }
 
         // ===== GRUPO: PARTIDA =====
-        GroupHeader(t("PARTIDA", "GAME"))
+        GroupHeader(t("PARTIDA", "GAME"), accent = Color(0xFF2FD36F))
 
         // ============ RELOJ POR DEFECTO ============
         Section(t("RELOJ POR DEFECTO", "DEFAULT CLOCK"))
@@ -519,7 +519,7 @@ fun SettingsScreen(
         }
 
         // ===== GRUPO: RED Y PRIVACIDAD =====
-        GroupHeader(t("RED Y PRIVACIDAD", "NETWORK & PRIVACY"))
+        GroupHeader(t("RED Y PRIVACIDAD", "NETWORK & PRIVACY"), accent = Color(0xFF22D3EE))
 
         // ============ PRIVACIDAD Y COMPARTIR ============
         Section(t("COMPARTIR CON EL RIVAL", "SHARING WITH OPPONENT"))
@@ -558,7 +558,7 @@ fun SettingsScreen(
         }
 
         // ===== GRUPO: CUENTA Y DATOS =====
-        GroupHeader(t("CUENTA Y DATOS", "ACCOUNT & DATA"))
+        GroupHeader(t("CUENTA Y DATOS", "ACCOUNT & DATA"), accent = Color(0xFFF2B33D))
 
         // ============ ELO v2.0 — RATING Y CUENTA ============
         EloSection(
@@ -633,7 +633,7 @@ fun SettingsScreen(
         }
 
         // ===== GRUPO: APLICACIÓN =====
-        GroupHeader(t("APLICACIÓN", "APP"))
+        GroupHeader(t("APLICACIÓN", "APP"), accent = Color(0xFFF472B6))
 
         // ============ ACTUALIZACIONES ============
         Section(t("ACTUALIZACIONES", "UPDATES"))
@@ -724,7 +724,7 @@ fun SettingsScreen(
 
 /** Cabecera de grupo temático: banda grande y cuadrada que agrupa secciones. */
 @Composable
-private fun GroupHeader(title: String) {
+private fun GroupHeader(title: String, accent: Color = Gold) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -735,7 +735,7 @@ private fun GroupHeader(title: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.width(5.dp).height(26.dp).background(Gold, RoundedCornerShape(2.dp)))
+        Box(Modifier.width(6.dp).height(28.dp).background(accent, RoundedCornerShape(2.dp)))
         Text(
             title,
             color = Text1,

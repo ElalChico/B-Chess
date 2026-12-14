@@ -1,23 +1,23 @@
-# B-Chess 1.0.141
+# B-Chess 1.0.142
 
 ## Novedades
 
-- **Reloj personalizado**: en la configuración VS IA, el selector de tiempo
-  incluye «Personalizado…» con minutos (1–120) e incremento en segundos
-  (0–30) mediante botones grandes cuadrados. La elección se guarda y se
-  restaura al abrir la pantalla.
-- **Menú de reloj bien anclado**: la lista de tiempos se abre centrada bajo
-  su botón (ancho acotado, con scroll), ya no pegada al borde izquierdo.
+- **Estilo profesional con color por función**: cada botón tiene su color —
+  Pausar azul, Tablas ámbar, Rendirse rojo, Reiniciar pizarra, Rematch verde
+  sólido, Pantalla completa índigo, Configuración de partida verde,
+  premove violeta/verde, ajustes global dorado, motor nube celeste y local
+  verde. Ya no todo es blanco y negro.
+- **Botones más grandes en horizontal y vertical**: controles de partida de
+  72dp en tablet/horizontal y fuentes mayores en todo VS IA (setup, chips,
+  relojes, cabeceras).
+- **Móvil vertical pensado de verdad**: en pantallas estrechas los 5 controles
+  van en **una sola fila** a todo ancho y los relojes en fila slim, para que
+  el **tablero ocupe todo el ancho** de la pantalla, como antes.
+- **Ajustes por grupos con color**: cada grupo temático (Interfaz, Sonido,
+  Partida, Red, Cuenta, Aplicación) lleva su franja de color.
+- **Conexiones con color por transporte**: Bluetooth azul, P2P violeta y
+  Red local cyan al seleccionarlos; botones QR tintados por rol.
 
 ## Correcciones
 
-- **Volver a la partida desde Ajustes**: en partida VS IA hay ahora dos
-  accesos claros y separados — el botón verde «CONFIGURACIÓN DE PARTIDA»
-  (ajustes de la IA: motor, fuerza, reloj, color) y el engranaje
-  (configuración global). Al volver desde los ajustes globales —con el botón
-  «Volver a la partida (VS IA)» o con el botón flotante— se aterriza en el
-  **tablero**, nunca en la configuración de la IA, sin perder la partida.
-
-Incluye todo lo de la 1.0.140: premove en orden estricto sin saltarse
-movimientos, y lo de la 1.0.139 (interfaces grandes y cuadradas en VS IA,
-Ajustes por grupos, progreso de actualización en Inicio y Conexiones).
+- En vertical el tablero ya no queda miniaturizado: recupera el ancho completo.
