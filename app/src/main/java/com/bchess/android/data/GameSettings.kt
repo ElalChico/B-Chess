@@ -45,12 +45,9 @@ data class PlayerUiState(
 
 fun formatClock(ms: Long): String {
     if (ms <= 0) return "0:00"
-    if (ms > 60 * 60 * 1000) {
-        val h = ms / 3600000; val m = (ms % 3600000) / 60000
-        return "${h}:${m.toString().padStart(2, '0')}"
-    }
-    val s = ms / 1000
-    val m = s / 60; val sec = s % 60
-    return if (ms < 10_000) "${m}:${sec.toString().padStart(2, '0')}.${(ms % 1000) / 100}"
-    else "${m}:${sec.toString().padStart(2, '0')}"
+    val totalSeconds = ms / 1000
+    val totalMinutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return if (ms < 10_000) "${totalMinutes}:${seconds.toString().padStart(2, '0')}.${(ms % 1000) / 100}"
+    else "${totalMinutes}:${seconds.toString().padStart(2, '0')}"
 }

@@ -1,23 +1,16 @@
-# B-Chess 1.0.142
+# Release Notes - B-Chess Desktop v1.0.143
 
-## Novedades
+## Fixed
+- `formatClock()`: now always shows `totalMinutos:segundos` (e.g. `92:32`) instead of `horas:minutos` (e.g. `1:32`) when time exceeds 1 hour. Fixes confusion where `1:32` looked like 1 minute 32 seconds.
+- `ReplayScreen.kt` on tablet: board now uses up to 95% of width and 90% of height instead of being limited by `minOf(maxWidth, maxHeight)`. Reduced padding and spacing for larger board on tablets.
+- `SettingsScreen.kt`: replaced `.verticalScroll()` with `.scrollable()` so the settings panel scrolls correctly with touch. Added `!gameInProgress` guard so "Volver a la partida" / "Volver a la partida (VS IA)" buttons only appear when the previous game has ended.
+- Compilation errors in `ReplayScreen.kt`: resolved duplicate imports, missing imports, and `Icons.Filled.*` references.
 
-- **Estilo profesional con color por función**: cada botón tiene su color —
-  Pausar azul, Tablas ámbar, Rendirse rojo, Reiniciar pizarra, Rematch verde
-  sólido, Pantalla completa índigo, Configuración de partida verde,
-  premove violeta/verde, ajustes global dorado, motor nube celeste y local
-  verde. Ya no todo es blanco y negro.
-- **Botones más grandes en horizontal y vertical**: controles de partida de
-  72dp en tablet/horizontal y fuentes mayores en todo VS IA (setup, chips,
-  relojes, cabeceras).
-- **Móvil vertical pensado de verdad**: en pantallas estrechas los 5 controles
-  van en **una sola fila** a todo ancho y los relojes en fila slim, para que
-  el **tablero ocupe todo el ancho** de la pantalla, como antes.
-- **Ajustes por grupos con color**: cada grupo temático (Interfaz, Sonido,
-  Partida, Red, Cuenta, Aplicación) lleva su franja de color.
-- **Conexiones con color por transporte**: Bluetooth azul, P2P violeta y
-  Red local cyan al seleccionarlos; botones QR tintados por rol.
+## Added
+- Responsive UI adjustments for mobile vertical orientation and tablet replay board.
+- Streamlined dialogs and layout improvements.
 
-## Correcciones
-
-- En vertical el tablero ya no queda miniaturizado: recupera el ancho completo.
+## Versioning
+- Version: 1.0.143
+- Tag: v1.0.143
+- Stable release: replaces v1.0.142 as the single stable version (two-slot policy).

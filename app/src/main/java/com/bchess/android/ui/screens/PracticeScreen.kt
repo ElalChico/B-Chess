@@ -182,8 +182,7 @@ fun PracticeScreen(
     var endSaved by remember { mutableStateOf(false) }
     // Comentario confirmado (para mostrarlo también en la reproducción).
     var savedAnnotation by remember { mutableStateOf("") }
-    // Flujo post-partida en 2 pasos: 1º solo comentario+Guardar, 2º panel de resultado.
-    var pendingSave by remember { mutableStateOf<GameRecord?>(null) }
+    // Panel único de resultado (con comentario dentro) al terminar la partida.
     var showResult by remember { mutableStateOf(false) }
     // --- Control del turno del motor -------------------------------------
     // `engineRequestPending`: hay una petición de jugada al motor en vuelo
@@ -286,12 +285,8 @@ fun PracticeScreen(
     fun saveEndIfNeeded(end: GameEnd) {
         if (endSaved) return
         endSaved = true
-        if (saveHistory) {
-            // Paso 1: solo comentario + Guardar (SaveGameDialog compacto).
-            try { pendingSave = buildCurrentRecord(end) } catch (_: Exception) { showResult = true }
-        } else {
-            showResult = true
-        }
+        // El guardado (con comentario) se hace dentro del panel de resultado.
+        showResult = true
     }
 
     val clockRef = remember { object { var cm: ClockManager? = null } }
@@ -350,7 +345,6 @@ fun PracticeScreen(
 
     fun resetGame() {
         endSaved = false
-        pendingSave = null
         showResult = false
         savedAnnotation = ""
         premoves = emptyList()
@@ -1236,35 +1230,13 @@ fun PracticeScreen(
                 }
             }
 
-            // Paso 1 (solo): cuadro de comentario + botón Guardar.
-            pendingSave?.let { rec ->
-                SaveGameDialog(
-                    record = rec,
-                    compact = true,
-                    onSave = { note ->
-                        val annotated = rec.copy(annotation = note.trim())
-                        savedAnnotation = note.trim()
-                        try { GameHistoryStore.append(context, annotated) } catch (_: Exception) {}
-                        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                            try {
-                                com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(annotated)
-                            } catch (_: Exception) {}
-                        }
-                        pendingSave = null
-                        showResult = true
-                    },
-                    onDiscard = {
-                        pendingSave = null
-                        showResult = true
-                    }
-                )
-            }
-
-            // Paso 2: panel normal de resultado (Victoria/Derrota/Tablas).
-            if (pendingSave == null && showResult && gameEnd != null) {
+            // Panel ÚNICO de resultado: comentario dentro del mismo cuadro
+            // (Has ganado/perdido) + acciones en cuadrícula de dos por fila.
+            if (showResult && gameEnd != null) {
                 val end = gameEnd!!
                 val localName = playerName
                 val localC = playerColor ?: ChessColor.WHITE
+                val record = buildCurrentRecord(end)
                 GameEndDialog(
                     end = end,
                     isHost = true,
@@ -1297,6 +1269,20 @@ fun PracticeScreen(
                         gameStarted = false
                         forceSetup = false
                         resetGame()
+                    },
+                    onSaveWithComment = if (saveHistory) {
+                        { note ->
+                            val annotated = record.copy(annotation = note.trim())
+                            savedAnnotation = note.trim()
+                            try { GameHistoryStore.append(context, annotated) } catch (_: Exception) {}
+                            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                try {
+                                    com.bchess.android.data.rating.RatingService.getOrCreate(context).recordGame(annotated)
+                                } catch (_: Exception) {}
+                            }
+                        }
+                    } else {
+                        null
                     }
                 )
             }

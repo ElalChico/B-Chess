@@ -22,6 +22,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -209,8 +213,19 @@ fun GameEndDialog(
     onTournamentNext: () -> Unit,
     onBackToRoom: () -> Unit,
     onReplayPgn: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    // Guardar con comentario DENTRO de este mismo panel (null = sin guardado).
+    // Se guarda al pulsar Guardar o al salir con cualquier acción/cierre.
+    onSaveWithComment: ((String) -> Unit)? = null
 ) {
+    var note by rememberSaveable { mutableStateOf("") }
+    var saved by rememberSaveable { mutableStateOf(false) }
+    fun saveIfNeeded() {
+        if (!saved && onSaveWithComment != null) {
+            onSaveWithComment(note)
+            saved = true
+        }
+    }
     val resultColorStr = if (end.winner == null) "draw" else
         (if (end.winner == ChessColor.WHITE) "white" else "black")
 
@@ -246,11 +261,12 @@ fun GameEndDialog(
     // En tablet el diálogo no debe ocupar todo el ancho; en móvil sí.
     val isWideEnd = LocalConfiguration.current.screenWidthDp >= 600
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { saveIfNeeded(); onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            // imePadding: el teclado no tapa el campo de comentario (horizontal)
+            modifier = Modifier.fillMaxSize().imePadding().padding(12.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -324,6 +340,50 @@ fun GameEndDialog(
                     textAlign = TextAlign.Center
                 )
 
+                // Comentario DENTRO del mismo panel de resultado (si hay guardado).
+                if (onSaveWithComment != null) {
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = { if (it.length <= 500) note = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(2.dp),
+                        label = { Text("Comentario (opcional)", fontSize = 12.sp) },
+                        placeholder = { Text("Ej.: buena partida, error en el final…", fontSize = 12.sp, color = Color(0xFF8B96A5)) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFC9B15A),
+                            unfocusedBorderColor = Color(0xFF2B2C31),
+                            focusedLabelColor = Color(0xFFC9B15A),
+                            cursorColor = Color(0xFFC9B15A)
+                        )
+                    )
+                    if (!saved) {
+                        Button(
+                            onClick = { saveIfNeeded() },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(2.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF0C1A12),
+                                contentColor = Color(0xFF2FD36F)
+                            ),
+                            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF2FD36F).copy(alpha = 0.55f)),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+                        ) {
+                            Text("GUARDAR PARTIDA", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp, maxLines = 1)
+                        }
+                    } else {
+                        Text(
+                            "✓ Guardada en el historial con tu comentario",
+                            color = Color(0xFF2FD36F),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
                 if (tournamentActive && !tournamentFinished) {
                     Box(
                         modifier = Modifier
@@ -349,8 +409,8 @@ fun GameEndDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF26200F), RoundedCornerShape(12.dp))
-                            .border(1.dp, Color(0xFFC9B15A), RoundedCornerShape(12.dp))
+                            .background(Color(0xFF26200F), RoundedCornerShape(2.dp))
+                            .border(1.dp, Color(0xFFC9B15A), RoundedCornerShape(2.dp))
                             .padding(10.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -362,50 +422,35 @@ fun GameEndDialog(
                             textAlign = TextAlign.Center
                         )
                     }
-                } else {
-                    EndGameOption(
-                        title = "Repetir partida",
-                        subtitle = "Mismo color · misma cuenta",
-                        enabled = true,
-                        highlight = false,
-                        onClick = onNewGameSame
-                    )
-                    EndGameOption(
-                        title = "Nuevo color",
-                        subtitle = "Aleatorio · siguiente partida",
-                        enabled = true,
-                        highlight = false,
-                        onClick = onNewGameRandom
-                    )
                 }
 
-                if (tournamentActive && !tournamentFinished) {
-                    EndGameOption(
-                        title = "Siguiente torneo",
-                        subtitle = "Partida N+1 · color alternado",
-                        enabled = true,
-                        highlight = true,
-                        onClick = onTournamentNext
-                    )
+                // Acciones en cuadrícula de DOS por fila, cada una con su estilo
+                // y color: iniciar=verde sólido, nuevo color=ámbar, torneo=violeta,
+                // reproducir=azul, volver=pizarra. Al pulsar cualquiera se guarda
+                // antes el comentario si aún no se guardó.
+                val endActions = mutableListOf<EndAction>()
+                if (isHost || tournamentActive) {
+                    endActions += EndAction("Iniciar partida", "Mismo color", Color(0xFF1F8A46), true, Icons.Filled.Refresh) { onNewGameSame() }
+                    endActions += EndAction("Nuevo color", "Aleatorio", Color(0xFFF2C94C), false, Icons.Outlined.Shuffle) { onNewGameRandom() }
                 }
-                EndGameOption(
-                    title = "Reproducir PGN",
-                    subtitle = "Ver la partida completa",
-                    enabled = true,
-                    highlight = false,
-                    onClick = onReplayPgn
-                )
-                EndGameOption(
-                    title = "Volver a la sala",
-                    subtitle = "Continuar en el lobby del rival",
-                    enabled = true,
-                    highlight = false,
-                    onClick = onBackToRoom
-                )
+                if (tournamentActive && !tournamentFinished) {
+                    endActions += EndAction("Siguiente torneo", "Color alternado", Color(0xFFB79CFF), false, Icons.Filled.Refresh) { onTournamentNext() }
+                }
+                endActions += EndAction("Reproducir PGN", "Ver la partida", Color(0xFF60A5FA), false, Icons.Filled.PlayArrow) { onReplayPgn() }
+                endActions += EndAction("Volver a la sala", "Lobby del rival", Color(0xFF9FB4C7), false, Icons.Filled.Home) { onBackToRoom() }
+
+                endActions.chunked(2).forEach { rowActions ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        rowActions.forEach { act ->
+                            EndGameGridButton(act, Modifier.weight(1f)) { saveIfNeeded(); act.onClick() }
+                        }
+                        if (rowActions.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
 
                 Spacer(Modifier.height(4.dp))
                 Button(
-                    onClick = onDismiss,
+                    onClick = { saveIfNeeded(); onDismiss() },
                     modifier = Modifier.fillMaxWidth(0.7f).height(38.dp),
                     shape = RoundedCornerShape(2.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF161A23), contentColor = Color(0xFFEEF1F5))
@@ -419,6 +464,51 @@ fun GameEndDialog(
                 }
             }
         }
+    }
+}
+
+/** Acción del panel de fin de partida (cuadrícula 2 columnas, color propio). */
+private data class EndAction(
+    val title: String,
+    val subtitle: String,
+    val color: Color,
+    val filled: Boolean,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val onClick: () -> Unit
+)
+
+@Composable
+private fun EndGameGridButton(action: EndAction, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val square = RoundedCornerShape(2.dp)
+    val contentColor = if (action.filled) Color.White else action.color
+    Column(
+        modifier = modifier
+            .heightIn(min = 78.dp)
+            .background(if (action.filled) action.color else action.color.copy(alpha = 0.14f), square)
+            .border(1.5.dp, action.color.copy(alpha = if (action.filled) 0.9f else 0.65f), square)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = action.icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(26.dp)
+        )
+        Text(
+            action.title.uppercase(),
+            color = contentColor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
+        )
+        Text(
+            action.subtitle,
+            color = if (action.filled) Color.White.copy(alpha = 0.85f) else Color(0xFF8B96A5),
+            fontSize = 11.sp,
+            maxLines = 1
+        )
     }
 }
 

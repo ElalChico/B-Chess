@@ -80,6 +80,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
     val localClock = if (localIsWhite) whiteClock else blackClock
     val remoteClock = if (localIsWhite) blackClock else whiteClock
     val san = record.movesSan.getOrNull(idx - 1)
+    val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
 
     // Auto-play logic
     val scope = rememberCoroutineScope()
@@ -98,8 +99,12 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Bg2).padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxSize().background(Bg2)
+            .padding(
+                horizontal = if (isTablet) 4.dp else 8.dp,
+                vertical = if (isTablet) 4.dp else 8.dp
+            ),
+        verticalArrangement = Arrangement.spacedBy(if (isTablet) 6.dp else 8.dp)
     ) {
         // Volver + título en una sola fila compacta -> el tablero queda igual de grande que en juego
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -158,7 +163,12 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
         }
         HudBar(oppName, false, remoteClock, record, oppPhoto)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val boardSize = minOf(maxWidth, maxHeight)
+            val boardSize = if (isTablet) {
+                // En tablet el tablero debe ser grande: usar casi todo el ancho y alto disponible
+                minOf(maxWidth * 0.95f, maxHeight * 0.90f)
+            } else {
+                minOf(maxWidth, maxHeight)
+            }
             ChessBoard(
                 snapshot = snapshot,
                 perspective = if (localIsWhite) ChessColor.WHITE else ChessColor.BLACK,

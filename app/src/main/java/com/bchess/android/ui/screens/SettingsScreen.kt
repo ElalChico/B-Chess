@@ -158,7 +158,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Bg)
-            .verticalScroll(rememberScrollState())
+            .scrollable(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -659,14 +659,14 @@ fun SettingsScreen(
         // ============ APLICACIÓN ============
         Section(t("APLICACIÓN", "APP"))
         SectionBody {
-            if (onBackToGame != null) {
+            if (onBackToGame != null && !gameInProgress) {
                 ActionRow(
                     title = t("Volver a la partida", "Back to game"),
                     subtitle = t("Reanuda la partida en curso contra el rival", "Resume the ongoing game with your opponent"),
                     onClick = onBackToGame
                 )
             }
-            if (onBackToPractice != null) {
+            if (onBackToPractice != null && !gameInProgress) {
                 ActionRow(
                     title = t("Volver a la partida (VS IA)", "Back to the game (vs AI)"),
                     subtitle = t("Vuelve al tablero sin perder la partida en curso", "Return to the board without losing the current game"),
