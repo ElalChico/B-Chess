@@ -115,7 +115,7 @@ PASO 6 — Ejecutar sync-ratings.js para regenerar config_hash
 
 - **Tag:** `v1.0.142`
 - **Release:** [B-Chess Desktop v1.0.142](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.142)
-- **APK:** [B-Chess-1.0.142.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-1.0.142.apk)
+- **APK:** [B-Chess-1.0.142.apk](https://github.com/ElalChico/B-Chess/releases/download/v1.0.142/B-Chess-1.0.142.apk)
 - **Enlace estable:** `https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk`
 - **Enlace versión:** `https://github.com/ElalChico/B-Chess/releases/download/v1.0.142/B-Chess-1.0.142.apk`
 - **Notas:** Todas las mejoras de UI, corrección de compilación y nueva versión estable.
