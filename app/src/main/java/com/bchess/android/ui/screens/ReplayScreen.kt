@@ -1,5 +1,8 @@
 package com.bchess.android.ui.screens
 
+import android.app.Activity
+import android.view.View
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,11 +53,31 @@ private val Green3 = Color(0xFF3DDC97)
  * Includes auto-play with configurable speed (1x/2x/3x).
  */
 @Composable
-fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: () -> Unit) {
+fun ReplayScreen(
+    record: GameRecord,
+    showCoordinates: Boolean = true,
+    onBackToResult: () -> Unit = {},
+    onBackToPracticeSetup: () -> Unit = {},
+    activity: Activity? = null
+) {
     var idx by remember { mutableIntStateOf(0) }
     var autoPlay by remember { mutableStateOf(false) }
     var playSpeed by remember { mutableStateOf(1.0) } // 1x, 2x, 3x
     val total = record.uciMoves.size
+
+    // Mantener la pantalla encendida mientras se ve la reproducción del PGN,
+    // igual que durante una partida activa.
+    DisposableEffect(activity) {
+        val window = activity?.window
+        if (window != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            if (window != null) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
     val snapshot: BoardSnapshot = remember(idx) {
         val engine = ChessEngine()
         engine.reset()
@@ -113,7 +136,7 @@ fun ReplayScreen(record: GameRecord, showCoordinates: Boolean = true, onBack: ()
                     .size(32.dp)
                     .background(Color(0xFF161C24), RoundedCornerShape(9.dp))
                     .border(1.dp, Line3, RoundedCornerShape(9.dp))
-                    .clickable { onBack() },
+                    .clickable { onBackToResult() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

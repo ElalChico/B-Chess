@@ -119,4 +119,12 @@ PASO 6 — Ejecutar sync-ratings.js para regenerar config_hash
 - **Enlace estable:** `https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk`
 - **Enlace versión:** `https://github.com/ElalChico/B-Chess/releases/download/v1.0.142/B-Chess-1.0.142.apk`
 - **Notas:** Todas las mejoras de UI, corrección de compilación y nueva versión estable.
+## Versión 1.0.144 (2026-12-16)
+
+- **Tag:** `v1.0.144`
+- **Release:** [B-Chess Desktop v1.0.144 (stable)](https://github.com/ElalChico/B-Chess/releases/tag/v1.0.144)
+- **APK:** [B-Chess-1.0.144.apk](https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-1.0.144.apk)
+- **Enlace estable:** `https://github.com/ElalChico/B-Chess/releases/latest/download/B-Chess-latest.apk`
+- **Enlace versión:** `https://github.com/ElalChico/B-Chess/releases/download/v1.0.144/B-Chess-1.0.144.apk`
+- **Notas:** `formatClock()` siempre en minutos:segundos; tablero grande en tablet en ReplayScreen; pantalla encendida durante reproducción PGN; settings scrollable; botones de volver solo si partida anterior finalizó.
 ================================================================================

@@ -742,7 +742,8 @@ class MainActivity : ComponentActivity() {
                         rec,
                         showCoordinates = prefs.showCoordinates,
                         onBackToResult = { screen = replayReturnScreen },
-                        onBackToPracticeSetup = { screen = Screen.PRACTICE }
+                        onBackToPracticeSetup = { screen = Screen.PRACTICE },
+                        activity = this@MainActivity
                     )
                     else LobbyScreen(
                         lobby = ui.lobby, localName = ui.localName, remoteName = ui.remoteName,
