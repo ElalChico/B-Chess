@@ -158,7 +158,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Bg)
-            .scrollable(rememberScrollState())
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {

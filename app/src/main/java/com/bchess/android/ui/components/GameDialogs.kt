@@ -350,13 +350,7 @@ fun GameEndDialog(
                         maxLines = 4,
                         shape = RoundedCornerShape(2.dp),
                         label = { Text("Comentario (opcional)", fontSize = 12.sp) },
-                        placeholder = { Text("Ej.: buena partida, error en el final…", fontSize = 12.sp, color = Color(0xFF8B96A5)) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFFC9B15A),
-                            unfocusedBorderColor = Color(0xFF2B2C31),
-                            focusedLabelColor = Color(0xFFC9B15A),
-                            cursorColor = Color(0xFFC9B15A)
-                        )
+                        placeholder = { Text("Ej.: buena partida, error en el final…", fontSize = 12.sp, color = Color(0xFF8B96A5)) }
                     )
                     if (!saved) {
                         Button(
